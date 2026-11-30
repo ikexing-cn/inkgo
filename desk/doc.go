@@ -31,7 +31,7 @@
 // entry_navigation.go: optional setting-entry navigation through the lore extension.
 // errtext.go: localized error formatting and contributed error translators.
 // extension_pages.go: contributed pages, window activity, chapter events, and edit coordination.
-// extension_store.go: extension settings, switches, injection preferences, and shelf-data migration.
+// extension_store.go: extension settings, switches, and injection preferences in settings.json and .inkgo/state.json.
 // extensions.go: extension-host setup, capabilities, contribution tables, commands, panes, and overlays.
 // extensions_lifecycle.go: extension lifecycle, frame hooks, settings, pending groups, and writing tools.
 // host.go: appHost access to book content, editors, dialogs, navigation, and shared UI.

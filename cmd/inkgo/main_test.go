@@ -33,7 +33,7 @@ func newLayoutApp(root string) *desk.App {
 			mods[i], panel = talk.New()
 		}
 	}
-	a := desk.New(filepath.Join(root, "providers.yaml"), append(mods, aimod.New(aimod.Options{ConfigFile: filepath.Join(root, "providers.yaml")}))...)
+	a := desk.New(filepath.Join(root, "ai.json"), append(mods, aimod.New(aimod.Options{ConfigFile: filepath.Join(root, "ai.json")}))...)
 	layoutTalks[a] = panel
 	return a
 }
@@ -80,7 +80,7 @@ func TestLayoutDiscussion(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Left on the discussion page.
-	if err = os.WriteFile(filepath.Join(root, "work", ".writer", "desk.json"), []byte("{}"), 0644); err != nil {
+	if err = os.WriteFile(filepath.Join(root, "work", ".inkgo", "state.json"), []byte("{}"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	a := openLayoutApp(t, root)

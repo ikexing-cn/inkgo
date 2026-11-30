@@ -29,3 +29,35 @@ func TestModelRef(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestValidateSelectionAndEffort(t *testing.T) {
+	for _, e := range []string{"", "low", "high", "max"} {
+		if !ValidEffort(e) {
+			t.Errorf("ValidEffort(%q) = false", e)
+		}
+	}
+	for _, e := range []string{"medium", "xhigh", "none"} {
+		if ValidEffort(e) {
+			t.Errorf("ValidEffort(%q) = true", e)
+		}
+	}
+	for _, sel := range []Selection{
+		{},
+		{Effort: "low"},
+		{Provider: "deepseek", Model: "deepseek-flash"},
+		{Provider: "deepseek", Model: "deepseek-flash", Effort: "high"},
+	} {
+		if err := ValidateSelection(sel); err != nil {
+			t.Errorf("ValidateSelection(%+v) = %v", sel, err)
+		}
+	}
+	for _, sel := range []Selection{
+		{Provider: "deepseek"},
+		{Model: "deepseek-flash"},
+		{Provider: "deepseek", Model: "deepseek-flash", Effort: "xhigh"},
+	} {
+		if err := ValidateSelection(sel); err == nil {
+			t.Errorf("ValidateSelection(%+v) = nil, want error", sel)
+		}
+	}
+}

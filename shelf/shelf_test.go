@@ -1,20 +1,23 @@
 package shelf
 
 import (
-	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
+
+	"writer/config"
 )
 
 func work(t *testing.T, dir string) string {
 	t.Helper()
-	if err := os.MkdirAll(dir, 0755); err != nil {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "work.yaml"), []byte("schema: 1\n"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, config.BookFile), []byte("schema: 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return dir
@@ -23,26 +26,44 @@ func work(t *testing.T, dir string) string {
 // The shelf is saved and read back whole, and lists the works last opened
 // first.
 func TestShelfRoundTrip(t *testing.T) {
-	dir := t.TempDir()
-	path := File(filepath.Join(dir, "providers.yaml"))
-	if _, fresh, err := Load(path); err != nil || !fresh {
-		t.Fatal(fresh, err)
+	dir := filepath.Join(t.TempDir(), "inkgo")
+	path := File(filepath.Join(dir, "ai.json"))
+	if filepath.Base(path) != "shelf.json" {
+		t.Fatalf("File() = %q, want shelf.json", path)
+	}
+	if _, fresh, rec, err := Load(path); err != nil || !fresh || rec != nil {
+		t.Fatal(fresh, rec, err)
 	}
 	now := time.Now().Truncate(time.Second)
-	s := Shelf{Library: dir, Cards: true, Theme: "dark", MovedExport: json.RawMessage(`{"outline":true,"text":true,"pen":"雨声"}`)}
+	s := Shelf{Library: dir, Cards: true}
 	s.Put(Book{Path: filepath.Join(dir, "a"), Name: "甲", Opened: now.Add(-time.Hour)})
 	s.Put(Book{Path: filepath.Join(dir, "b"), Name: "乙", Opened: now})
 	s.Put(Book{Path: filepath.Join(dir, "c"), Name: "丙"})
-	s.Books[s.Find(filepath.Join(dir, "a"))].MovedBackup = json.RawMessage("{\"dir\":\"E:/备份\",\"on_close\":true,\"keep\":10}")
-	s.Put(Book{Path: filepath.Join(dir, "a"), Name: "甲改", Words: 12}) // keeps when it was opened, and its backup
-	if err := s.Save(path); err != nil {
+	s.Put(Book{Path: filepath.Join(dir, "a"), Name: "甲改", Words: 12}) // keeps when it was opened
+	if err := s.Save(path, nil); err != nil {
 		t.Fatal(err)
 	}
-	got, fresh, err := Load(path)
-	oldExport, _ := json.Marshal(s.MovedExport)
-	newExport, _ := json.Marshal(got.MovedExport)
-	if err != nil || fresh || !got.Cards || got.Theme != "dark" || got.Library != dir || len(got.Books) != 3 || string(newExport) != string(oldExport) {
-		t.Fatalf("%+v %v %v", got, fresh, err)
+
+	if runtime.GOOS != "windows" {
+		dirInfo, err := os.Stat(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if dirInfo.Mode().Perm() != config.DirPerm {
+			t.Fatalf("dir perm = %04o, want %04o", dirInfo.Mode().Perm(), config.DirPerm)
+		}
+		fileInfo, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if fileInfo.Mode().Perm() != config.FilePerm {
+			t.Fatalf("file perm = %04o, want %04o", fileInfo.Mode().Perm(), config.FilePerm)
+		}
+	}
+
+	got, fresh, rec, err := Load(path)
+	if err != nil || fresh || rec != nil || !got.Cards || got.Library != dir || len(got.Books) != 3 {
+		t.Fatalf("%+v fresh=%v rec=%v err=%v", got, fresh, rec, err)
 	}
 	var names []string
 	for _, b := range got.Recent() {
@@ -53,9 +74,6 @@ func TestShelfRoundTrip(t *testing.T) {
 	}
 	if b := got.Books[got.Find(filepath.Join(dir, "a"))]; b.Words != 12 || !b.Opened.Equal(now.Add(-time.Hour)) {
 		t.Fatalf("%+v", b)
-	}
-	if len(got.Books[got.Find(filepath.Join(dir, "a"))].MovedBackup) == 0 || len(got.Books[got.Find(filepath.Join(dir, "b"))].MovedBackup) != 0 {
-		t.Fatal("legacy settings lost")
 	}
 
 	got.Relocate(filepath.Join(dir, "a"), filepath.Join(dir, "d"))
@@ -69,85 +87,69 @@ func TestShelfRoundTrip(t *testing.T) {
 	}
 }
 
-// The AI is on unless the shelf says it is off, and only off is written:
-// a shelf from before the switch reads as on.
-func TestShelfHasNoAISwitch(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "works.json")
-	s := Shelf{Schema: 1}
-	if err := s.Save(path); err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile(path)
-	if err != nil || strings.Contains(string(data), "noAI") {
-		t.Fatal(string(data), err)
-	}
-}
-
-// Name links default to on in old shelves and share the color preference file.
-func TestShelfNameHighlights(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "works.json")
-	if err := os.WriteFile(path, []byte(`{"schema":1,"theme":"dark","books":[]}`), 0644); err != nil {
-		t.Fatal(err)
-	}
-	s, _, err := Load(path)
-	if err != nil || s.NoNames {
-		t.Fatalf("old shelf must mark names: %+v %v", s, err)
-	}
-	if err := s.Save(path); err != nil {
-		t.Fatal(err)
-	}
-	if b, _ := os.ReadFile(path); strings.Contains(string(b), "noNames") {
-		t.Fatalf("default must be omitted: %s", b)
-	}
-	s.NoNames = true
-	if err := s.Save(path); err != nil {
-		t.Fatal(err)
-	}
-	if got, _, err := Load(path); err != nil || !got.NoNames || got.Theme != "dark" {
-		t.Fatalf("names and color did not persist together: %+v %v", got, err)
-	}
-	if err := os.WriteFile(path, []byte(`{"schema":1,"noNames":"yes","books":[]}`), 0644); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := Load(path); err == nil {
-		t.Fatal("wrong preference type accepted")
-	}
-}
-
-// The GPU draws unless this machine was told not to, which is kept as
-// noGPU and left out while it is not.
-func TestShelfNoGPU(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "works.json")
-	s := Shelf{Schema: 1, Books: []Book{}}
-	if err := s.Save(path); err != nil {
-		t.Fatal(err)
-	}
-	if b, _ := os.ReadFile(path); strings.Contains(string(b), "noGPU") {
-		t.Fatalf("default must be omitted: %s", b)
-	}
-	s.NoGPU = true
-	if err := s.Save(path); err != nil {
-		t.Fatal(err)
-	}
-	if b, _ := os.ReadFile(path); !strings.Contains(string(b), `"noGPU": true`) {
-		t.Fatalf("not kept as noGPU: %s", b)
-	}
-	if got, _, err := Load(path); err != nil || !got.NoGPU {
-		t.Fatalf("did not persist: %+v %v", got, err)
-	}
-}
-
-// A shelf that does not read is an error, and is never taken for an empty one.
-func TestBrokenShelf(t *testing.T) {
+// A shelf that does not read is an error, returns a Recovery, and is never taken for an empty one.
+func TestBrokenShelfAndRecovery(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "works.json")
-	for _, bad := range []string{`{"schema":1,"books":[`, `{"schema":2,"books":[]}`, `{"schema":1,"shelves":[]}`, `{"schema":1,"books":[{"path":"rel"}]}`, `{"schema":1,"theme":"sepia","books":[]}`} {
-		if err := os.WriteFile(path, []byte(bad), 0644); err != nil {
+	path := filepath.Join(dir, "shelf.json")
+	badInputs := []string{
+		`{"schema":1,"books":[`,
+		`{"schema":2,"books":[]}`,
+		`{"schema":1,"shelves":[]}`,
+		`{"schema":1,"books":[{"path":"rel"}]}`,
+		`{"schema":1,"theme":"dark","books":[]}`,
+		`{"schema":1,"noNames":true,"books":[]}`,
+		`{"schema":1,"noGPU":true,"books":[]}`,
+	}
+	for _, bad := range badInputs {
+		if err := os.WriteFile(path, []byte(bad), config.FilePerm); err != nil {
 			t.Fatal(err)
 		}
-		if _, fresh, err := Load(path); err == nil || fresh {
-			t.Fatalf("%s: %v %v", bad, fresh, err)
+		if _, fresh, rec, err := Load(path); err == nil || fresh || rec == nil {
+			t.Fatalf("%s: fresh=%v rec=%v err=%v", bad, fresh, rec, err)
 		}
+	}
+
+	// Saving with the returned Recovery preserves the corrupt original once.
+	corrupt := `{"schema":1,"books":[`
+	if err := os.WriteFile(path, []byte(corrupt), config.FilePerm); err != nil {
+		t.Fatal(err)
+	}
+	_, fresh, rec, err := Load(path)
+	if err == nil || fresh || rec == nil {
+		t.Fatalf("expected error + recovery, got fresh=%v rec=%v err=%v", fresh, rec, err)
+	}
+	replacement := Shelf{Library: dir}
+	if err := replacement.Save(path, rec); err != nil {
+		t.Fatalf("Save with recovery failed: %v", err)
+	}
+	replacement.Cards = true
+	if err := replacement.Save(path, rec); err != nil {
+		t.Fatalf("second Save failed: %v", err)
+	}
+	backup, err := os.ReadFile(path + ".unreadable")
+	if err != nil || string(backup) != corrupt {
+		t.Fatalf(".unreadable = (%q, %v), want %q", backup, err, corrupt)
+	}
+
+	// Save aborts without overwriting if Preserve fails.
+	blockerDir := t.TempDir()
+	blockedPath := filepath.Join(blockerDir, "shelf.json")
+	if err := os.WriteFile(blockedPath, []byte(corrupt), config.FilePerm); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(blockedPath+".unreadable", "keep"), config.DirPerm); err != nil {
+		t.Fatal(err)
+	}
+	_, _, rec2, err := Load(blockedPath)
+	if err == nil || rec2 == nil {
+		t.Fatalf("expected error + recovery, got rec=%v err=%v", rec2, err)
+	}
+	if err := replacement.Save(blockedPath, rec2); err == nil {
+		t.Fatal("Save succeeded despite Preserve failure")
+	}
+	still, err := os.ReadFile(blockedPath)
+	if err != nil || string(still) != corrupt {
+		t.Fatalf("corrupt original overwritten: (%q, %v)", still, err)
 	}
 }
 
@@ -156,7 +158,7 @@ func TestStartScansTheLibrary(t *testing.T) {
 	lib := t.TempDir()
 	a := work(t, filepath.Join(lib, "雨城来信"))
 	work(t, filepath.Join(lib, "深处", "旧城"))
-	if err := os.Mkdir(filepath.Join(lib, "杂物"), 0755); err != nil {
+	if err := os.Mkdir(filepath.Join(lib, "杂物"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	s := Start(lib)
@@ -169,13 +171,23 @@ func TestStartScansTheLibrary(t *testing.T) {
 }
 
 func TestShelfRejectsTrailingContent(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "works.json")
+	path := filepath.Join(t.TempDir(), "shelf.json")
 	for _, tail := range []string{"{}", "null", "trailing", "{"} {
-		if err := os.WriteFile(path, []byte(`{"schema":1,"books":[]}`+tail), 0644); err != nil {
+		if err := os.WriteFile(path, []byte(`{"schema":1,"books":[]}`+tail), config.FilePerm); err != nil {
 			t.Fatal(err)
 		}
-		if _, fresh, err := Load(path); err == nil || fresh || !strings.Contains(err.Error(), path) {
-			t.Fatalf("tail %q: fresh %v, error %v", tail, fresh, err)
+		if _, fresh, rec, err := Load(path); err == nil || fresh || rec == nil || !strings.Contains(err.Error(), path) {
+			t.Fatalf("tail %q: fresh=%v rec=%v err=%v", tail, fresh, rec, err)
 		}
+	}
+}
+
+func TestShelfSaveMissingParentCreatesDir(t *testing.T) {
+	path := config.ShelfPath(filepath.Join(t.TempDir(), "newdir", "inkgo"))
+	if err := (Shelf{Library: "/books"}).Save(path, nil); err != nil {
+		t.Fatalf("Save error: %v", err)
+	}
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("shelf.json not created: %v", err)
 	}
 }

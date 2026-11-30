@@ -140,6 +140,14 @@ type Book interface {
 
 	// Held reports a blocking book operation on the frame thread.
 	Held() bool
+
+	// ModelSelections returns this machine's discussion and writing model
+	// selections for the active book; frame thread only.
+	ModelSelections() (discussion, writing workspace.Selection)
+
+	// SaveModelSelections persists this machine's discussion and writing
+	// model selections for the active book; frame thread only.
+	SaveModelSelections(discussion, writing workspace.Selection) error
 }
 
 // Editing coordinates editors, undo, chapter trees, counts and view preferences.

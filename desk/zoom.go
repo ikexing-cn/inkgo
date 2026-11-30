@@ -1,18 +1,18 @@
 package desk
 
-import "writer/shelf"
+import "writer/config"
 
 // Zoom is the content scale chosen on this machine; zero means actual size.
 func (a *App) Zoom() float32 {
-	if a.shelf.Zoom == 0 {
+	if a.machineSettings.Zoom == 0 {
 		return 1
 	}
-	return a.shelf.Zoom
+	return a.machineSettings.Zoom
 }
 
 // zoomNext is the next step in dir, or zero at the end or beyond the screen.
 func (a *App) zoomNext(dir int) float32 {
-	steps := shelf.ZoomSteps()
+	steps := config.ZoomSteps()
 	if dir > 0 {
 		for _, z := range steps {
 			if z > a.Zoom() && (a.ZoomFits == nil || a.ZoomFits(z)) {
@@ -38,11 +38,14 @@ func (a *App) zoomBy(dir int) {
 	if z == 0 || z == a.Zoom() {
 		return
 	}
-	a.shelf.Zoom = z
+	a.settingsMu.Lock()
+	a.machineSettings.Zoom = z
 	if z == 1 {
-		a.shelf.Zoom = 0
+		a.machineSettings.Zoom = 0
 	}
-	a.saveShelf()
+	err := a.saveMachineSettingsLocked()
+	a.settingsMu.Unlock()
+	a.warn(err)
 	if a.ZoomChanged != nil {
 		a.ZoomChanged(z)
 	}

@@ -27,7 +27,7 @@ func extensionSettingsFixture(t *testing.T) (*App, *ui.Tester) {
 		ext.Module{ID: "unused", Kind: ext.Library, Group: hostapi.GroupWrite, Name: func() string { return "闲置基础" }},
 		ext.Module{ID: "installed", Group: "unknown", Name: func() string { return "另装功能" }},
 	)
-	a := newTestApp(ai.New(filepath.Join(t.TempDir(), "providers.yaml")), mods...)
+	a := newTestApp(ai.New(filepath.Join(t.TempDir(), "ai.json")), mods...)
 	t.Cleanup(func() { a.Close() })
 	requireExtension(t, a.Open(extensionBook(t)))
 	a.openPrefs("extensions")
@@ -188,9 +188,11 @@ func TestExtensionMoreScopesSwitchToBookPersistsAndRestoresLocalDefault(t *testi
 		t.Fatal("no book override")
 	}
 	hasText(t, tt, locales.ModBookOff())
-	data, err := os.ReadFile(filepath.Join(root, "ext.json"))
+	data, err := os.ReadFile(filepath.Join(root, ".inkgo", "state.json"))
 	requireExtension(t, err)
-	var saved extensionFile
+	var saved struct {
+		Switches map[string]bool `json:"switches"`
+	}
 	requireExtension(t, json.Unmarshal(data, &saved))
 	if on, ok := saved.Switches["phone"]; !ok || on {
 		t.Fatal(string(data))
@@ -212,7 +214,7 @@ func TestExtensionMoreScopesSwitchToBookPersistsAndRestoresLocalDefault(t *testi
 	if _, ok := a.extensions.BookOverride("phone"); ok || !a.extensions.Own("phone") || a.settings.askExt {
 		t.Fatal("did not follow local")
 	}
-	data, err = os.ReadFile(filepath.Join(root, "ext.json"))
+	data, err = os.ReadFile(filepath.Join(root, ".inkgo", "state.json"))
 	requireExtension(t, err)
 	if strings.Contains(string(data), "phone") {
 		t.Fatal("default not persisted", string(data))
@@ -367,7 +369,7 @@ func TestBookEnableSaysTheLibrariesItTakesTurnOnForEveryWork(t *testing.T) {
 		ext.Module{ID: "base", Kind: ext.Library, Name: func() string { return "底层" }},
 		ext.Module{ID: "user", Group: hostapi.GroupWrite, Name: func() string { return "上层" }, Requires: []string{"base"}},
 	)
-	a := newTestApp(ai.New(filepath.Join(t.TempDir(), "providers.yaml")), mods...)
+	a := newTestApp(ai.New(filepath.Join(t.TempDir(), "ai.json")), mods...)
 	t.Cleanup(func() { a.Close() })
 	requireExtension(t, a.Open(extensionBook(t)))
 	tt := stillTester(a.View, 1266, 780)

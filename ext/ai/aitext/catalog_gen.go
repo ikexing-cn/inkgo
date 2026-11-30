@@ -987,32 +987,18 @@ func (msgs Messages) SettingsConfigTooLarge() string {
 	return Catalog.Format(msgs.locale, "settingsConfigTooLarge", nil)
 }
 
-// SettingsConfigYAML says "模型配置不是合法的 YAML：请检查语法、字段名和字段类型"
+// SettingsConfigJSON says "模型配置不是合法的 JSON：请检查语法、字段名和字段类型"
 // in the language the app shows.
 //
-// model.ErrConfigYAML failure. Translated by desk for the AI settings form or toast.
-func SettingsConfigYAML() string { return In(i18n.Locale()).SettingsConfigYAML() }
+// model.ErrConfigJSON failure. Translated by desk for the AI settings form or toast.
+func SettingsConfigJSON() string { return In(i18n.Locale()).SettingsConfigJSON() }
 
-// SettingsConfigYAML says "模型配置不是合法的 YAML：请检查语法、字段名和字段类型"
+// SettingsConfigJSON says "模型配置不是合法的 JSON：请检查语法、字段名和字段类型"
 // in the language of msgs.
 //
-// model.ErrConfigYAML failure. Translated by desk for the AI settings form or toast.
-func (msgs Messages) SettingsConfigYAML() string {
-	return Catalog.Format(msgs.locale, "settingsConfigYAML", nil)
-}
-
-// SettingsConfigDocuments says "模型配置只能包含一个 YAML 文档"
-// in the language the app shows.
-//
-// model.ErrConfigDocuments failure. Translated by desk for the AI settings form or toast.
-func SettingsConfigDocuments() string { return In(i18n.Locale()).SettingsConfigDocuments() }
-
-// SettingsConfigDocuments says "模型配置只能包含一个 YAML 文档"
-// in the language of msgs.
-//
-// model.ErrConfigDocuments failure. Translated by desk for the AI settings form or toast.
-func (msgs Messages) SettingsConfigDocuments() string {
-	return Catalog.Format(msgs.locale, "settingsConfigDocuments", nil)
+// model.ErrConfigJSON failure. Translated by desk for the AI settings form or toast.
+func (msgs Messages) SettingsConfigJSON() string {
+	return Catalog.Format(msgs.locale, "settingsConfigJSON", nil)
 }
 
 // SettingsConfigEncode says "无法编码模型配置"

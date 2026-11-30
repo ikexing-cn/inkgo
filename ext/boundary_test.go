@@ -48,7 +48,7 @@ func extensionImport(pkg, imp string, deps []string) error {
 	if (pkg == "writer/ext/usage" && imp == "writer/tokens") || (pkg == "writer/ext/draft" && (imp == "writer/prefs" || imp == "writer/tokens")) {
 		return nil
 	}
-	if (pkg == "writer/ext/ai" || pkg == "writer/ext/ai/aitext") && slices.Contains([]string{"writer/ai", "writer/model", "writer/inference", "writer/writing", "writer/tokens"}, imp) {
+	if (pkg == "writer/ext/ai" || pkg == "writer/ext/ai/aitext") && slices.Contains([]string{"writer/ai", "writer/model", "writer/inference", "writer/writing", "writer/tokens", "writer/prefs", "writer/config"}, imp) {
 		return nil
 	}
 	owner := strings.Split(strings.TrimPrefix(pkg, "writer/ext/"), "/")[0]

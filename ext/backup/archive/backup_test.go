@@ -22,16 +22,16 @@ func put(t *testing.T, root, rel, text string) {
 	}
 }
 
-// A backup holds the work but .writer/, is skipped when nothing changed,
+// A backup holds the work but .inkgo/, is skipped when nothing changed,
 // keeps the latest few, and unpacks as it was.
 func TestMakeListPruneUnpack(t *testing.T) {
 	root, dir := t.TempDir(), filepath.Join(t.TempDir(), "备份")
 	if err := os.Mkdir(dir, 0755); err != nil {
 		t.Fatal(err)
 	}
-	put(t, root, "work.yaml", "name: 雨城来信\n")
+	put(t, root, "book.yaml", "name: 雨城来信\n")
 	put(t, root, "chapters/第一章.txt", "整条街的灯是同时灭的。")
-	put(t, root, ".writer/desk.json", "{}")
+	put(t, root, ".inkgo/state.json", "{}")
 	at := time.Date(2026, 10, 9, 10, 32, 0, 0, time.Local)
 	make1 := func(now time.Time) (Info, bool) {
 		t.Helper()
@@ -82,11 +82,11 @@ func TestMakeListPruneUnpack(t *testing.T) {
 	if err != nil || string(b) != "停电。" {
 		t.Fatalf("unpacked %q, %v", b, err)
 	}
-	if _, err = os.Stat(filepath.Join(into, ".writer", "desk.json")); !os.IsNotExist(err) {
-		t.Fatal(".writer/ was backed up")
+	if _, err = os.Stat(filepath.Join(into, ".inkgo", "state.json")); !os.IsNotExist(err) {
+		t.Fatal(".inkgo/ was backed up")
 	}
-	if st, err := os.Stat(filepath.Join(into, ".writer")); err != nil || !st.IsDir() {
-		t.Fatal("no .writer/ to open it with")
+	if st, err := os.Stat(filepath.Join(into, ".inkgo")); err != nil || !st.IsDir() {
+		t.Fatal("no .inkgo/ to open it with")
 	}
 }
 
@@ -94,7 +94,7 @@ func TestMakeListPruneUnpack(t *testing.T) {
 // being made on whatever disk now has the letter.
 func TestMakeMissingFolder(t *testing.T) {
 	root := t.TempDir()
-	put(t, root, "work.yaml", "name: x\n")
+	put(t, root, "book.yaml", "name: x\n")
 	fl, err := Read(root)
 	if err != nil {
 		t.Fatal(err)
@@ -105,10 +105,10 @@ func TestMakeMissingFolder(t *testing.T) {
 }
 
 // A backup whose entries would be written outside the folder it is
-// unpacked into, or into .writer/, is not unpacked: on Windows, the other
+// unpacked into, or into .inkgo/, is not unpacked: on Windows, the other
 // separator and a drive's letter make a path of what is one name elsewhere.
 func TestUnpackKeepsToItsFolder(t *testing.T) {
-	for _, name := range []string{`..\evil.txt`, `chapters\..\..\evil.txt`, `.writer\desk.json`, `.WRITER/desk.json`, `C:evil.txt`, "../evil.txt", "/evil.txt"} {
+	for _, name := range []string{`..\evil.txt`, `chapters\..\..\evil.txt`, `.inkgo\state.json`, `.INKGO/state.json`, `C:evil.txt`, "../evil.txt", "/evil.txt"} {
 		outer := t.TempDir()
 		into := filepath.Join(outer, "work")
 		if err := os.Mkdir(into, 0755); err != nil {
@@ -138,7 +138,7 @@ func TestUnpackKeepsToItsFolder(t *testing.T) {
 		filepath.WalkDir(outer, func(at string, d fs.DirEntry, _ error) error {
 			rel, _ := filepath.Rel(outer, at)
 			in := strings.HasPrefix(rel, "work"+string(filepath.Separator))
-			if d != nil && !d.IsDir() && rel != "bad.zip" && (!in || strings.HasPrefix(strings.ToLower(rel), filepath.Join("work", ".writer")+string(filepath.Separator))) {
+			if d != nil && !d.IsDir() && rel != "bad.zip" && (!in || strings.HasPrefix(strings.ToLower(rel), filepath.Join("work", ".inkgo")+string(filepath.Separator))) {
 				stray = append(stray, rel)
 			}
 			return nil

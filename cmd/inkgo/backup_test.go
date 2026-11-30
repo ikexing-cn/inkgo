@@ -23,7 +23,7 @@ func TestApplicationBackupAssemblyAsksButTestAssemblyDoesNot(t *testing.T) {
 				t.Fatal(err)
 			}
 			st.Close()
-			a := newModuleApp(filepath.Join(root, "providers.yaml"), tc.mods...)
+			a := newModuleApp(filepath.Join(root, "ai.json"), tc.mods...)
 			defer a.Close()
 			if err := a.Open(dir); err != nil {
 				t.Fatal(err)

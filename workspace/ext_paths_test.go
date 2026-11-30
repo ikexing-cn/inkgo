@@ -26,7 +26,7 @@ func TestNewBookGitignoreIncludesExtensionData(t *testing.T) {
 		t.Fatal("root lore file created", err)
 	}
 	b, err := os.ReadFile(filepath.Join(s.Root(), ".gitignore"))
-	if err != nil || string(b) != ".writer/\n" {
+	if err != nil || string(b) != ".inkgo/\n" {
 		t.Fatalf("gitignore = %q, %v", b, err)
 	}
 	if _, err := exec.LookPath("git"); err != nil {
@@ -40,13 +40,13 @@ func TestNewBookGitignoreIncludesExtensionData(t *testing.T) {
 	if out, err := run("init", "-q"); err != nil {
 		t.Fatalf("git init: %s %v", out, err)
 	}
-	for _, p := range []string{"ext/lore/setting.jsonl", "ext/outline/chapter.txt", "ext.json"} {
+	for _, p := range []string{"ext/lore/setting.jsonl", "ext/outline/chapter.txt", "book.yaml"} {
 		out, err := run("check-ignore", "--no-index", p)
 		if e, ok := err.(*exec.ExitError); !ok || e.ExitCode() != 1 {
 			t.Errorf("%s ignored: %s %v", p, out, err)
 		}
 	}
-	if out, err := run("check-ignore", "--no-index", ".writer/desk.json"); err != nil {
+	if out, err := run("check-ignore", "--no-index", ".inkgo/state.json"); err != nil {
 		t.Fatalf("local state not ignored: %s %v", out, err)
 	}
 }
@@ -177,7 +177,7 @@ func TestExternalOutlineChangesDoNotEnterChapterCounts(t *testing.T) {
 func TestLocalExtDirIsPerBookAndRejectsInvalidIDsAndSymlinks(t *testing.T) {
 	s := testStore(t)
 	dir, err := s.LocalExtDir("goal")
-	if err != nil || dir != filepath.Join(s.Root(), ".writer", "ext", "goal") {
+	if err != nil || dir != filepath.Join(s.Root(), ".inkgo", "ext", "goal") {
 		t.Fatal(dir, err)
 	}
 	if _, err = os.Stat(dir); !os.IsNotExist(err) {
@@ -194,7 +194,7 @@ func TestLocalExtDirIsPerBookAndRejectsInvalidIDsAndSymlinks(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	require(os.MkdirAll(filepath.Join(s.Root(), ".writer", "ext"), 0755))
+	require(os.MkdirAll(filepath.Join(s.Root(), ".inkgo", "ext"), 0755))
 	require(os.Symlink(t.TempDir(), dir))
 	if _, err = s.LocalExtDir("goal"); err == nil {
 		t.Fatal("symlink accepted")

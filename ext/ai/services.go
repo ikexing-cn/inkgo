@@ -120,8 +120,10 @@ func (a *View) services(c *ui.Context) {
 							sub = u.Host
 						}
 						sub = aitext.SettingsServiceMeta(sub, len(p.Models))
-						if a.book.Get().Store() != nil && a.book.Get().Store().Work().Discussion.Provider == p.ID {
-							sub += " · " + aitext.SettingsInUse()
+						if a.book.Get().Store() != nil {
+							if discussion, _ := a.book.Get().ModelSelections(); discussion.Provider == p.ID {
+								sub += " · " + aitext.SettingsInUse()
+							}
 						}
 						ui.Text(c, sub).FontSize(kit.FsNote).TextColor(t.TextMuted).LineHeight(kit.LhBody).SingleLine().Ellipsis("…")
 					})

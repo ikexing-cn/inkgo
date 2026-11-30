@@ -31,7 +31,7 @@ func TestPollChapterChangesVersionOnlyWithTree(t *testing.T) {
 		t.Fatal("new chapter did not change version", err)
 	}
 	// A failed scan leaves the last usable tree in place.
-	if err := os.WriteFile(filepath.Join(s.Root(), "work.yaml"), []byte("[broken"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(s.Root(), "book.yaml"), []byte("[broken"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := b.PollChapter(id); err == nil {

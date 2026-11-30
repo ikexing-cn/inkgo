@@ -107,48 +107,6 @@ func TestExportSwitchUpdatesMenusCommandsAndOpenDialogWithoutRestart(t *testing.
 	}
 }
 
-func TestLegacyExportChoicesMoveOnceWithoutReplacingExistingValue(t *testing.T) {
-	for _, existing := range []bool{false, true} {
-		t.Run(map[bool]string{false: "move", true: "keep"}[existing], func(t *testing.T) {
-			dir := t.TempDir()
-			legacy := []byte("{\"outline\":true,\"text\":true,\"pen\":\"雨声\"}")
-			works := filepath.Join(dir, "works.json")
-			if err := os.WriteFile(works, append(append([]byte("{\"schema\":1,\"export\":"), legacy...), '}'), 0644); err != nil {
-				t.Fatal(err)
-			}
-			want := exportext.Choices{Pen: "雨声"}
-			want.Outline, want.Text = true, true
-			if existing {
-				want = exportext.Choices{Pen: "已有"}
-				want.Prose = true
-				data, _ := json.Marshal(want)
-				newExtensionStore(dir, func(err error) { t.Fatal(err) }).Save(ext.Book{}, "export.choices", data)
-			}
-			a := newApp(filepath.Join(dir, "providers.yaml"))
-			defer a.Close()
-			if got := choicesOf(t, a); got != want {
-				t.Fatalf("got %+v want %+v", got, want)
-			}
-			data, err := os.ReadFile(works)
-			if err != nil {
-				t.Fatal(err)
-			}
-			var fields map[string]json.RawMessage
-			if err := json.Unmarshal(data, &fields); err != nil {
-				t.Fatal(err)
-			}
-			if _, ok := fields["export"]; ok {
-				t.Fatal("legacy export retained")
-			}
-			b := newApp(filepath.Join(dir, "providers.yaml"))
-			defer b.Close()
-			if got := choicesOf(t, b); got != want {
-				t.Fatal("second load lost choices", got)
-			}
-		})
-	}
-}
-
 func TestExportTracksPageRefreshAndWorkChanges(t *testing.T) {
 	a, tt, id := writingFixture(t, "一二三")
 	runExport(t, a)

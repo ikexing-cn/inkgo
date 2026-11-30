@@ -254,10 +254,10 @@ func (a *App) looksView(c *ui.Context) {
 	a.prefsRow(c, locales.SettingsColor(), func() { a.themeSegments(c, false) })
 	a.prefsRow(c, locales.SettingsLanguage(), func() {
 		values, names := languageOptions()
-		if kit.Dots(c, &a.shelf.Locale, locales.SettingsLanguage(), values, names) {
-			a.saveShelf()
+		if kit.Dots(c, &a.machineSettings.Locale, locales.SettingsLanguage(), values, names) {
+			a.warn(a.saveMachineSettings())
 			if a.SetLocale != nil {
-				a.SetLocale(a.shelf.Locale)
+				a.SetLocale(a.machineSettings.Locale)
 			}
 		}
 	})
@@ -277,7 +277,7 @@ func languageOptions() (values, names []string) {
 }
 
 // Locale returns the language selected on this machine, empty for the system.
-func (a *App) Locale() string { return a.shelf.Locale }
+func (a *App) Locale() string { return a.machineSettings.Locale }
 
 // LocaleChanged schedules translated state to be refreshed on the view thread.
 // MyGo calls listeners on its main thread, independently of drawing a frame.
@@ -293,10 +293,10 @@ var offerNoGPU = true
 // change waits for it to open again, which the link does at once.
 func (a *App) gpuSwitch(c *ui.Context) {
 	ui.Column(c).FillWidth().Gap(8).Children(func() {
-		if ui.Checkbox(c, &a.shelf.NoGPU, locales.SettingsDisableGPU()).Changed() {
-			a.saveShelf()
+		if ui.Checkbox(c, &a.machineSettings.NoGPU, locales.SettingsDisableGPU()).Changed() {
+			a.warn(a.saveMachineSettings())
 		}
-		if a.shelf.NoGPU == a.ranNoGPU {
+		if a.machineSettings.NoGPU == a.ranNoGPU {
 			return
 		}
 		link := locales.SettingsRestartNow()
@@ -311,7 +311,7 @@ func (a *App) gpuSwitch(c *ui.Context) {
 
 // NoGPU reports whether this machine draws the window without the GPU;
 // cmd/inkgo asks before the window draws.
-func (a *App) NoGPU() bool { return offerNoGPU && a.shelf.NoGPU }
+func (a *App) NoGPU() bool { return offerNoGPU && a.machineSettings.NoGPU }
 
 // relaunch opens the software again, on the same work, from the
 // settings, which close first: what the AI proposed and is not decided

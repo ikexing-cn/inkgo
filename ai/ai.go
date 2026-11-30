@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"writer/config"
 	"writer/ext/ai/aiapi"
 	"writer/inference"
 	"writer/model"
@@ -25,11 +26,13 @@ import (
 // file. Its methods but those of what it gives run on the interface's
 // thread.
 type Service struct {
-	life   context.Context
-	cancel context.CancelFunc
-	file   string
-	cfg    model.Config
-	on     func() bool
+	life       context.Context
+	cancel     context.CancelFunc
+	file       string
+	cfg        model.Config
+	recovery   *config.Recovery
+	on         func() bool
+	selections func(*workspace.Store) (discussion, writing workspace.Selection)
 	// Trace, when set, is a folder that gets the whole of each request
 	// and its reply, a file for each; it is for tuning the prompts, and
 	// no work is written to.
@@ -70,6 +73,21 @@ func (s *Service) ConfigFile() string { return s.file }
 // never read it.
 func (s *Service) BindSwitch(on func() bool) { s.on = on }
 
+// BindSelections supplies a book's machine-local discussion and writing model
+// selections, read on the interface's thread when Model or Pen is called.
+func (s *Service) BindSelections(fn func(*workspace.Store) (discussion, writing workspace.Selection)) {
+	s.selections = fn
+}
+
+// WritingSelection resolves the effective writing selection, falling back to
+// discussion's provider and model when writing leaves its provider empty.
+func WritingSelection(discussion, writing workspace.Selection) workspace.Selection {
+	if writing.Provider == "" {
+		writing.Provider, writing.Model = discussion.Provider, discussion.Model
+	}
+	return writing
+}
+
 func (s *Service) Providers() []aiapi.Provider {
 	out := make([]aiapi.Provider, len(s.cfg.Providers))
 	for i, p := range s.cfg.Providers {
@@ -96,11 +114,14 @@ func (s *Service) Limits(id string) (aiapi.Model, bool) {
 }
 
 func (s *Service) Reload() error {
-	cfg, err := model.Load(s.file)
+	cfg, _, rec, err := model.LoadConfig(s.file)
 	if err != nil {
+		s.cfg = cfg
+		s.recovery = rec
 		return setupError(err)
 	}
 	s.cfg = cfg
+	s.recovery = nil
 	return nil
 }
 
@@ -123,10 +144,11 @@ func (s *Service) SaveProvider(p aiapi.Provider) error {
 	if !replaced {
 		cfg.Providers = append(cfg.Providers, provider(p))
 	}
-	if err := model.Save(s.file, cfg); err != nil {
+	if err := model.SaveConfig(s.file, cfg, s.recovery); err != nil {
 		return setupError(err)
 	}
 	s.cfg = cfg
+	s.recovery = nil
 	return nil
 }
 
@@ -186,23 +208,39 @@ func (s *Service) Efforts() []string {
 
 func (s *Service) EffortLabel(effort string) string { return model.Effort(effort).Label() }
 
-// Model selects a model and returns its recorded, traced completer.
+func (s *Service) bookSelections(st *workspace.Store) (discussion, writingSel workspace.Selection) {
+	if s.selections == nil {
+		return workspace.Selection{}, workspace.Selection{}
+	}
+	return s.selections(st)
+}
+
+// Model selects a model using the bound selection provider and returns its recorded, traced completer.
 func (s *Service) Model(st *workspace.Store, role aiapi.Role) (aiapi.Handle, error) {
+	discussion, writingSel := s.bookSelections(st)
+	sel := discussion
+	if role == aiapi.RoleWriting {
+		sel = WritingSelection(discussion, writingSel)
+	}
+	return s.ModelFor(st, sel, role)
+}
+
+// ModelFor selects an explicitly provided model selection for role and returns its recorded, traced completer.
+func (s *Service) ModelFor(st *workspace.Store, sel workspace.Selection, role aiapi.Role) (aiapi.Handle, error) {
 	if s.on != nil && !s.on() {
 		return aiapi.Handle{}, ErrOff
 	}
-	w := st.Work()
-	sel := w.Discussion
-	if role == aiapi.RoleWriting {
-		sel = w.Writing
-		if sel.Provider == "" {
-			sel.Provider, sel.Model = w.Discussion.Provider, w.Discussion.Model
-		}
-	} else if role != aiapi.RoleTalk {
+	var missingErr error
+	switch role {
+	case aiapi.RoleTalk:
+		missingErr = ErrChatModel
+	case aiapi.RoleWriting:
+		missingErr = writing.ErrNoModel
+	default:
 		return aiapi.Handle{}, setupError(fmt.Errorf("unknown model role %q", role))
 	}
 	if sel.Provider == "" || sel.Model == "" {
-		return aiapi.Handle{}, setupError(ErrChatModel)
+		return aiapi.Handle{}, setupError(missingErr)
 	}
 	m, err := s.Open(sel, st)
 	return aiapi.Handle{Model: aiapi.Model(m.Model), Name: m.Name, Effort: m.Effort, Completer: m}, err
@@ -303,14 +341,8 @@ func traced(dir string, r workspace.Record, req model.Request, reply model.Reply
 	}
 }
 
-// writer builds the writer of st with its writing model, or the
-// discussion's when the work leaves it empty.
-func (s *Service) writer(st *workspace.Store) (*writing.Writer, error) {
-	work := st.Work()
-	sel := work.Writing
-	if sel.Provider == "" {
-		sel.Provider, sel.Model = work.Discussion.Provider, work.Discussion.Model
-	}
+// writer builds the writer of st with the given effective selection.
+func (s *Service) writer(st *workspace.Store, sel workspace.Selection) (*writing.Writer, error) {
 	if sel.Provider == "" || sel.Model == "" {
 		return nil, setupError(writing.ErrNoModel)
 	}
@@ -338,10 +370,16 @@ func (p pen) Check(ctx context.Context, chapter string) (workspace.Check, error)
 }
 
 func (s *Service) Pen(st *workspace.Store, material aiapi.Material) (aiapi.Pen, error) {
+	discussion, writingSel := s.bookSelections(st)
+	return s.PenFor(st, WritingSelection(discussion, writingSel), material)
+}
+
+// PenFor builds a pen for st using an explicit model selection.
+func (s *Service) PenFor(st *workspace.Store, sel workspace.Selection, material aiapi.Material) (aiapi.Pen, error) {
 	if s.on != nil && !s.on() {
 		return nil, ErrOff
 	}
-	w, err := s.writer(st)
+	w, err := s.writer(st, sel)
 	if err != nil {
 		return nil, err
 	}

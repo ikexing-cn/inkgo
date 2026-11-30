@@ -68,7 +68,7 @@ func setupView(r *ext.Registrar, s *View) {
 	r.OnStart(func(*ext.Session) error {
 		s.Valid = false
 		if st := s.book.Get().Store(); st != nil {
-			w := st.Work().Writing
+			_, w := s.book.Get().ModelSelections()
 			s.choices = ModelChoices{w.Provider, w.Model, w.Effort}
 		}
 		return nil
@@ -117,10 +117,10 @@ func (s *View) keepPen() {
 	if st == nil {
 		return
 	}
-	w := st.Work()
+	discussion, writing := s.book.Get().ModelSelections()
 	m := s.material.Get()
 	_, setting := m.Entries()
-	key := penKey{w.Writing, w.Discussion, len(s.currentAI().Providers()), aiapi.Material{Setting: setting, Outline: m.HasOutlines()}}
+	key := penKey{writing, discussion, len(s.currentAI().Providers()), aiapi.Material{Setting: setting, Outline: m.HasOutlines()}}
 	if s.Valid && key == s.key {
 		return
 	}

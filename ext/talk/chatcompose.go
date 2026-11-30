@@ -19,25 +19,25 @@ import (
 // Composer runs on the frame thread.
 func (a *Panel) Composer(c *ui.Context) {
 	t := a.palette().Theme
-	work := a.Store.Work()
-	ready := work.Discussion.Provider != "" && work.Discussion.Model != ""
+	discussion, _ := a.bookHost.ModelSelections()
+	ready := discussion.Provider != "" && discussion.Model != ""
 	side := a.desktop.Writing()
 	// The chip names the model and effort the next turn goes to, and
 	// opens a menu to change either; its tooltip says where the words go.
 	chip := func() {
-		chip := ui.ButtonBase(c).Row().Gap(6).AlignItems(ui.Center).Padding(4, 8).Radius(kit.RControl).Label(talktext.ChatCurrentModel()).Tooltip(a.destination(work.Discussion)).Shrink(1).Disabled(a.held())
+		chip := ui.ButtonBase(c).Row().Gap(6).AlignItems(ui.Center).Padding(4, 8).Radius(kit.RControl).Label(talktext.ChatCurrentModel()).Tooltip(a.destination(discussion)).Shrink(1).Disabled(a.held())
 		if chip.Hovered() || a.native.MenuOpen("chat-model") {
 			chip.Background(t.SurfaceHover)
 		}
 		chip.Children(func() {
 			if ready {
 				color := t.Success
-				if !isLocal(a.ProviderURL(work.Discussion.Provider)) {
+				if !isLocal(a.ProviderURL(discussion.Provider)) {
 					color = a.palette().Ink
 				}
 				kit.Dot(c, color, 6)
-				ui.Text(c, work.Discussion.Model).FontSize(kit.FsNote).TextColor(t.TextMuted).SingleLine().Ellipsis("…").Shrink(1)
-				ui.Text(c, a.backend().EffortLabel(work.Discussion.Effort)).FontSize(kit.FsNote).TextColor(a.palette().Faint).SingleLine()
+				ui.Text(c, discussion.Model).FontSize(kit.FsNote).TextColor(t.TextMuted).SingleLine().Ellipsis("…").Shrink(1)
+				ui.Text(c, a.backend().EffortLabel(discussion.Effort)).FontSize(kit.FsNote).TextColor(a.palette().Faint).SingleLine()
 			} else {
 				kit.Dot(c, t.Warning, 6)
 				ui.Text(c, talktext.ChatPickModel()).FontSize(kit.FsNote).TextColor(t.Warning).SingleLine()
@@ -47,7 +47,7 @@ func (a *Panel) Composer(c *ui.Context) {
 		a.native.MenuState().DropMenu(c, a.palette(), chip, "chat-model", func(panel ui.Element) {
 			panel.TransformOrigin(1, 1)
 			panel.AttachTo(chip, ui.AnchorTopRight, ui.AnchorBottomRight).Margin(0, 0, 4, 0).Width(220)
-		}, func(m *kit.Menu) { a.ModelMenu(m, work) })
+		}, func(m *kit.Menu) { a.ModelMenu(m, discussion) })
 	}
 	send := func() {
 		can := !a.jobs.Busy() && kit.Trim(a.Input) != ""
@@ -252,7 +252,7 @@ func (a *Panel) CategoryNames() []string {
 // conversation. Models come from each provider's catalog; one outside it
 // is set in the model settings.
 // ModelMenu runs on the frame thread.
-func (a *Panel) ModelMenu(m *kit.Menu, work workspace.Work) {
+func (a *Panel) ModelMenu(m *kit.Menu, discussion workspace.Selection) {
 	var with []aiapi.Provider
 	for _, p := range a.backend().Providers() {
 		if len(p.Models) > 0 {
@@ -267,7 +267,7 @@ func (a *Panel) ModelMenu(m *kit.Menu, work workspace.Work) {
 		}
 		m.Head(head)
 		for _, id := range modelIDs(p) {
-			on := work.Discussion.Provider == p.ID && work.Discussion.Model == id
+			on := discussion.Provider == p.ID && discussion.Model == id
 			m.Item(id).On(on).Do(func() { a.SetTalk(func(s *workspace.Selection) { s.Provider, s.Model = p.ID, id }) })
 		}
 	}
@@ -275,7 +275,7 @@ func (a *Panel) ModelMenu(m *kit.Menu, work workspace.Work) {
 	m.Separator()
 	m.Head(talktext.ChatEffort())
 	for _, e := range a.backend().Efforts() {
-		m.Item(a.backend().EffortLabel(e)).On(work.Discussion.Effort == e).Do(func() {
+		m.Item(a.backend().EffortLabel(e)).On(discussion.Effort == e).Do(func() {
 			a.SetTalk(func(s *workspace.Selection) { s.Effort = e })
 		})
 	}
@@ -284,11 +284,11 @@ func (a *Panel) ModelMenu(m *kit.Menu, work workspace.Work) {
 // setTalk changes the work's discussion selection and saves it.
 // SetTalk runs on the frame thread.
 func (a *Panel) SetTalk(change func(*workspace.Selection)) {
-	w := a.Store.Work()
-	change(&w.Discussion)
-	err := a.Store.SaveWork(w)
+	discussion, writing := a.bookHost.ModelSelections()
+	change(&discussion)
+	err := a.bookHost.SaveModelSelections(discussion, writing)
 	if err == nil {
-		a.selectionChanged(w.Discussion)
+		a.selectionChanged(discussion)
 	}
 	a.SetError(err)
 }

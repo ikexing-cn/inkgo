@@ -1,4 +1,4 @@
-// Package workspace stores a work as canonical files: work.yaml, a JSONL
+// Package workspace stores a work as canonical files: book.yaml, a JSONL
 // file per session, and ext/lore/setting.jsonl, the revisions of the setting
 // document. Nothing else is authoritative.
 package workspace
@@ -85,11 +85,6 @@ type Work struct {
 	// page of what is exported; empty, none.
 	Pen        string     `yaml:"pen,omitempty" json:"pen,omitempty"`
 	Categories []Category `yaml:"categories" json:"categories"`
-	Discussion Selection  `yaml:"discussion" json:"discussion"`
-	// Writing continues the prose and checks it; left empty, it is the
-	// discussion's model. Drafts and rewrites go through the talk
-	// (writing/rules.go).
-	Writing Selection `yaml:"writing,omitempty" json:"writing,omitempty"`
 }
 
 // Usage is what a request took and gave, in tokens. Input counts all that

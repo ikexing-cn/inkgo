@@ -20,13 +20,12 @@ func (a *service) SaveChoices() error {
 	if st == nil {
 		return nil
 	}
-	w := st.Work()
+	discussion, writing := a.book.Get().ModelSelections()
 	selection := workspace.Selection{Provider: kit.Trim(a.choices.TalkProvider), Model: kit.Trim(a.choices.TalkModel), Effort: a.choices.TalkEffort}
-	if selection.Provider != "" && selection.Model == "" || w.Discussion == selection {
+	if selection.Provider != "" && selection.Model == "" || discussion == selection {
 		return nil
 	}
-	w.Discussion = selection
-	return st.SaveWork(w)
+	return a.book.Get().SaveModelSelections(selection, writing)
 }
 func (a *service) modelSettings(c *ui.Context) {
 	if a.book.Get().Store() == nil {

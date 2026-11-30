@@ -107,7 +107,7 @@ func TestGoalCounterUsesLocalExtensionDirectoryAndNeverDeskPreferences(t *testin
 		t.Fatal("goal not saved")
 	}
 	requireExtension(t, a.savePrefs())
-	b, err := os.ReadFile(a.Store.PrefsPath())
+	b, err := os.ReadFile(a.Store.StatePath())
 	requireExtension(t, err)
 	var prefs map[string]json.RawMessage
 	requireExtension(t, json.Unmarshal(b, &prefs))

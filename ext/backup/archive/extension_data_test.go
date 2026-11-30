@@ -1,7 +1,6 @@
 package archive
 
 import (
-	"bytes"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -12,7 +11,7 @@ import (
 	"writer/workspace"
 )
 
-func TestBackupRoundTripKeepsTalksLoreCardsChapterAndVolumeOutlinesAndBookSettingsAndForeshadowingAndChecks(t *testing.T) {
+func TestBackupRoundTripKeepsTalksLoreCardsChapterAndVolumeOutlinesAndForeshadowingAndChecks(t *testing.T) {
 	root := t.TempDir()
 	s, err := workspace.Create(root, "book", "网文", "zh-Hans")
 	if err != nil {
@@ -41,8 +40,7 @@ func TestBackupRoundTripKeepsTalksLoreCardsChapterAndVolumeOutlinesAndBookSettin
 	check(err)
 	_, err = s.SaveCard(workspace.Card{Title: "card", Chapter: id, Line: line.ID}, "")
 	check(err)
-	settings := []byte(`{"switches":{"lore":false,"outline":true},"settings":{"outline.example":{"value":42}}}`)
-	check(os.WriteFile(workspace.ExtSettingsPath(root), settings, 0600))
+	check(os.WriteFile(s.StatePath(), []byte(`{"switches":{"lore":false}}`), 0600))
 	session, err := s.NewSession()
 	check(err)
 	_, err = s.Append(session, workspace.Event{Role: workspace.RoleUser, Text: "conversation survives backup"})
@@ -60,7 +58,10 @@ func TestBackupRoundTripKeepsTalksLoreCardsChapterAndVolumeOutlinesAndBookSettin
 	}
 	into := t.TempDir()
 	check(Unpack(backup.Path, into))
-	verifyExtensionBook(t, s, into, vol, id, settings)
+	verifyExtensionBook(t, s, into, vol, id)
+	if _, err := os.Stat(filepath.Join(into, ".inkgo", "state.json")); !os.IsNotExist(err) {
+		t.Fatal(".inkgo/state.json was backed up")
+	}
 	if _, err := os.Stat(filepath.Join(into, "ext", "hooks", id+".json")); err != nil {
 		t.Fatal(err)
 	}
@@ -112,10 +113,6 @@ func TestImportingCopiedBookKeepsExtensionDataAndChapterIDs(t *testing.T) {
 	if _, err := s.SaveCard(workspace.Card{Title: "card", Chapter: id, Line: line.ID}, ""); err != nil {
 		t.Fatal(err)
 	}
-	settings := []byte(`{"switches":{"lore":false},"settings":{"outline.example":42}}`)
-	if err := os.WriteFile(workspace.ExtSettingsPath(s.Root()), settings, 0600); err != nil {
-		t.Fatal(err)
-	}
 	into := t.TempDir()
 	if err := os.CopyFS(into, os.DirFS(s.Root())); err != nil {
 		t.Fatal(err)
@@ -124,10 +121,10 @@ func TestImportingCopiedBookKeepsExtensionDataAndChapterIDs(t *testing.T) {
 	if _, added, err := library.Add(into); err != nil || !added {
 		t.Fatal("import copied work", added, err)
 	}
-	verifyExtensionBook(t, s, into, vol, id, settings)
+	verifyExtensionBook(t, s, into, vol, id)
 }
 
-func verifyExtensionBook(t *testing.T, source *workspace.Store, root, vol, id string, settings []byte) {
+func verifyExtensionBook(t *testing.T, source *workspace.Store, root, vol, id string) {
 	t.Helper()
 	s, err := workspace.Open(root)
 	if err != nil {
@@ -183,9 +180,5 @@ func verifyExtensionBook(t *testing.T, source *workspace.Store, root, vol, id st
 		if err != nil || ch.Outline != want.Outline || ch.Text != want.Text {
 			t.Fatal("chapter/volume", ch, err)
 		}
-	}
-	got, err := os.ReadFile(filepath.Join(root, "ext.json"))
-	if err != nil || !bytes.Equal(got, settings) {
-		t.Fatalf("switches/settings = %s, %v", got, err)
 	}
 }

@@ -12,9 +12,11 @@ import (
 
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
+	"writer/config"
 	"writer/desk/kit"
 	"writer/ext/ai/aiapi"
 	"writer/locales"
+	"writer/prefs"
 	"writer/shelf"
 	"writer/workspace"
 )
@@ -25,9 +27,10 @@ var Library = shelf.DefaultLibrary
 
 // shelfView is the state of the shelf and its dialogs.
 type shelfView struct {
-	file    string
-	broken  bool // works.json did not read: it is never written over
-	missing map[string]bool
+	file     string
+	broken   bool // shelf.json did not read: it is never written over automatically
+	recovery *config.Recovery
+	missing  map[string]bool
 	// The new-work dialog: where it goes, and whether the author chose it
 	// rather than following the name; what is there, as last looked at.
 	creating bool
@@ -44,9 +47,10 @@ type shelfView struct {
 // from the library the first time.
 func (a *App) loadShelf() {
 	a.books.file = shelf.File(a.configFile)
-	s, fresh, err := shelf.Load(a.books.file)
+	s, fresh, rec, err := shelf.Load(a.books.file)
 	if err != nil {
 		a.books.broken = true
+		a.books.recovery = rec
 		a.SetError(errors.New(locales.ShelfListUnreadable(a.errText(err))))
 		return
 	}
@@ -69,7 +73,11 @@ func (a *App) saveShelf() {
 	if a.books.broken || a.books.file == "" {
 		return
 	}
-	a.warn(a.shelf.Save(a.books.file))
+	err := a.shelf.Save(a.books.file, a.books.recovery)
+	if err == nil {
+		a.books.recovery = nil
+	}
+	a.warn(err)
 }
 
 // lookForBooks notes the works whose folders are gone.
@@ -163,9 +171,9 @@ func (a *App) create() error {
 		return err
 	}
 	if talk, pen := a.lastModels(); talk.Provider != "" {
-		w := s.Work()
-		w.Discussion, w.Writing = talk, pen
-		a.warn(s.SaveWork(w))
+		p := prefs.Load(s.StatePath())
+		p.Discussion, p.WritingModel = talk, pen
+		a.warn(p.Save(s.StatePath()))
 	}
 	a.books.creating = false
 	return a.attach(s, dir, true)
@@ -178,19 +186,20 @@ func (a *App) lastModels() (talk, pen workspace.Selection) {
 	known := func(sel workspace.Selection) bool {
 		return sel.Model != "" && slices.ContainsFunc(a.ai.Providers(), func(p aiapi.Provider) bool { return p.ID == sel.Provider })
 	}
-	var works []func() (workspace.Work, error)
+	var paths []string
 	if a.Store != nil {
-		works = append(works, func() (workspace.Work, error) { return a.Store.Work(), nil })
+		paths = append(paths, a.Store.StatePath())
 	}
 	for _, b := range a.shelf.Recent() {
-		works = append(works, func() (workspace.Work, error) { return workspace.ReadWork(b.Path) })
+		paths = append(paths, config.BookStatePath(b.Path))
 	}
-	for _, read := range works {
-		if w, err := read(); err == nil && known(w.Discussion) {
-			if !known(w.Writing) {
-				w.Writing = workspace.Selection{}
+	for _, path := range paths {
+		p := prefs.Load(path)
+		if !p.Unreadable() && known(p.Discussion) {
+			if !known(p.WritingModel) {
+				p.WritingModel = workspace.Selection{}
 			}
-			return w.Discussion, w.Writing
+			return p.Discussion, p.WritingModel
 		}
 	}
 	return

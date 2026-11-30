@@ -137,13 +137,9 @@
   "@settingsConfigTooLarge": {
     "description": "model.ErrConfigTooLarge failure. Translated by desk for the AI settings form or toast."
   },
-  "settingsConfigYAML": "Invalid configuration YAML",
-  "@settingsConfigYAML": {
-    "description": "model.ErrConfigYAML failure. Translated by desk for the AI settings form or toast."
-  },
-  "settingsConfigDocuments": "Configuration contains multiple YAML documents",
-  "@settingsConfigDocuments": {
-    "description": "model.ErrConfigDocuments failure. Translated by desk for the AI settings form or toast."
+  "settingsConfigJSON": "Invalid configuration JSON",
+  "@settingsConfigJSON": {
+    "description": "model.ErrConfigJSON failure. Translated by desk for the AI settings form or toast."
   },
   "settingsConfigEncode": "Cannot encode configuration",
   "@settingsConfigEncode": {

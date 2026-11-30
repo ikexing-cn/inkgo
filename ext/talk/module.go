@@ -89,8 +89,8 @@ func setupPanel(r *ext.Registrar, panel *Panel) {
 		p.Rows = nil
 		p.Store = st
 		if st != nil {
-			w := st.Work()
-			s.choices = talkapi.ModelChoices{TalkProvider: w.Discussion.Provider, TalkModel: w.Discussion.Model, TalkEffort: w.Discussion.Effort}
+			discussion, _ := p.bookHost.ModelSelections()
+			s.choices = talkapi.ModelChoices{TalkProvider: discussion.Provider, TalkModel: discussion.Model, TalkEffort: discussion.Effort}
 		}
 		p.Session = ""
 		p.Sessions = nil

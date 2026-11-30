@@ -38,7 +38,6 @@ func TestDescribeAndShelfWorkDecisions(t *testing.T) {
 	}
 	op := time.Date(2026, 10, 22, 9, 0, 0, 0, time.UTC)
 	s.Books[0].Opened = op
-	s.Books[0].MovedBackup = []byte("{\"dir\":\"backup\"}")
 	moved := root + "-moved"
 	if err = os.Rename(root, moved); err != nil {
 		t.Fatal(err)
@@ -46,7 +45,7 @@ func TestDescribeAndShelfWorkDecisions(t *testing.T) {
 	if err = s.RelocateWork(root, moved); err != nil {
 		t.Fatal(err)
 	}
-	if len(s.Books) != 1 || s.Books[0].Path != moved || !s.Books[0].Opened.Equal(op) || string(s.Books[0].MovedBackup) != "{\"dir\":\"backup\"}" {
+	if len(s.Books) != 1 || s.Books[0].Path != moved || !s.Books[0].Opened.Equal(op) {
 		t.Fatal(s.Books)
 	}
 	s.Remove(moved)
@@ -72,7 +71,7 @@ func TestShelfWorkFailuresDoNotChangeShelf(t *testing.T) {
 			t.Fatal("failure changed shelf")
 		}
 	}
-	if _, _, err := s.Add(missing); err == nil || !strings.Contains(err.Error(), "no work.yaml") {
+	if _, _, err := s.Add(missing); err == nil || !strings.Contains(err.Error(), "no book.yaml") {
 		t.Fatal(err)
 	}
 }
@@ -87,11 +86,11 @@ func TestRelocateToExistingWork(t *testing.T) {
 	var s Shelf
 	s.Put(Book{Path: root + "-old", Name: "旧位置"})
 	op := time.Date(2026, 10, 22, 9, 0, 0, 0, time.UTC)
-	s.Put(Book{Path: root, Name: "旧名字", Opened: op, MovedBackup: []byte("{\"dir\":\"keep\"}")})
+	s.Put(Book{Path: root, Name: "旧名字", Opened: op})
 	if err = s.RelocateWork(root+"-old", root); err != nil {
 		t.Fatal(err)
 	}
-	if len(s.Books) != 1 || s.Books[0].Name != "当前名字" || !s.Books[0].Opened.Equal(op) || string(s.Books[0].MovedBackup) != "{\"dir\":\"keep\"}" {
+	if len(s.Books) != 1 || s.Books[0].Name != "当前名字" || !s.Books[0].Opened.Equal(op) {
 		t.Fatal(s.Books)
 	}
 }

@@ -2,99 +2,75 @@ package desk
 
 import (
 	"encoding/json"
-	"fmt"
-	"os"
-	"path/filepath"
-	"sync"
+	"maps"
 
+	"writer/config"
 	"writer/ext"
-	"writer/internal/atomicfile"
-	"writer/locales"
-	"writer/shelf"
-	"writer/workspace"
 )
 
-// extensionFile is ext.json: off lists disabled local IDs, switches contains
-// book overrides, settings maps qualified IDs to raw JSON, and injections maps
-// hook IDs to order/choice (local only). Reads never write; only a Save replaces
-// a damaged file. Unreadable files are reported and treated as empty.
-type extensionFile struct {
-	Off        []string                           `json:"off,omitempty"`
-	Switches   map[string]bool                    `json:"switches,omitempty"`
-	Settings   map[string]json.RawMessage         `json:"settings,omitempty"`
-	Injections map[string]ext.InjectionPreference `json:"injections,omitempty"`
-}
 type extensionStore struct {
-	mu     sync.Mutex
-	root   string
-	files  map[string]*extensionFile
+	app    *App
 	report func(error)
 }
 
 func newExtensionStore(root string, report func(error)) *extensionStore {
-	return &extensionStore{root: root, files: map[string]*extensionFile{}, report: report}
+	a := &App{machineSettings: config.DefaultSettings()}
+	if root != "" {
+		a.settingsFile = config.SettingsPath(root)
+	}
+	return &extensionStore{app: a, report: report}
 }
 
-func (s *extensionStore) path(b ext.Book) string {
-	if b.Dir != "" {
-		return workspace.ExtSettingsPath(b.Dir)
-	}
-	if s.root == "" {
-		return ""
-	}
-	return filepath.Join(s.root, "ext.json")
-}
-
-func (s *extensionStore) file(b ext.Book) *extensionFile {
-	path := s.path(b)
-	if f := s.files[path]; f != nil {
-		return f
-	}
-	f := &extensionFile{}
-	if path != "" {
-		data, err := os.ReadFile(path)
-		if err == nil {
-			err = json.Unmarshal(data, f)
-		}
-		if err != nil && !os.IsNotExist(err) {
-			s.report(fmt.Errorf("%s", locales.ExtFileUnreadable(fmt.Sprintf("%s: %v", path, err))))
-			f = &extensionFile{}
-		}
-	}
-	if f.Settings == nil {
-		f.Settings = map[string]json.RawMessage{}
-	}
-	s.files[path] = f
-	return f
-}
-
-func (s *extensionStore) save(b ext.Book) error {
-	path := s.path(b)
-	if path == "" {
-		return nil
-	}
-	data, err := json.MarshalIndent(s.file(b), "", "  ")
-	if err != nil {
-		return err
-	}
-	if err = os.MkdirAll(filepath.Dir(path), 0755); err != nil {
-		return err
-	}
-	return atomicfile.Write(path, append(data, '\n'), 0644)
+func newAppExtensionStore(a *App, report func(error)) *extensionStore {
+	return &extensionStore{app: a, report: report}
 }
 
 func (s *extensionStore) Load(b ext.Book, id string) ([]byte, bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	data, ok := s.file(b).Settings[id]
+	if b.Dir == "" {
+		s.app.settingsMu.Lock()
+		defer s.app.settingsMu.Unlock()
+		s.app.loadMachineSettingsLocked(s.report)
+		data, ok := s.app.machineSettings.ModuleSettings[id]
+		return append([]byte(nil), data...), ok
+	}
+	s.app.stateMu.Lock()
+	defer s.app.stateMu.Unlock()
+	p := s.app.readPrefsLocked(config.BookStatePath(b.Dir), s.report)
+	data, ok := p.ModuleSettings[id]
 	return append([]byte(nil), data...), ok
 }
 
 func (s *extensionStore) Save(b ext.Book, id string, data []byte) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.file(b).Settings[id] = append([]byte(nil), data...)
-	if err := s.save(b); err != nil {
+	if b.Dir == "" {
+		s.app.settingsMu.Lock()
+		defer s.app.settingsMu.Unlock()
+		s.app.loadMachineSettingsLocked(s.report)
+		if s.app.machineSettings.ModuleSettings == nil {
+			s.app.machineSettings.ModuleSettings = map[string]json.RawMessage{}
+		}
+		old, existed := s.app.machineSettings.ModuleSettings[id]
+		s.app.machineSettings.ModuleSettings[id] = append(json.RawMessage(nil), data...)
+		if err := s.app.saveMachineSettingsLocked(); err != nil {
+			if existed {
+				s.app.machineSettings.ModuleSettings[id] = old
+			} else {
+				delete(s.app.machineSettings.ModuleSettings, id)
+			}
+			if s.report != nil {
+				s.report(err)
+			}
+		}
+		return
+	}
+	path := config.BookStatePath(b.Dir)
+	s.app.stateMu.Lock()
+	defer s.app.stateMu.Unlock()
+	p := s.app.readPrefsLocked(path, s.report)
+	if p.ModuleSettings == nil {
+		p.ModuleSettings = map[string]json.RawMessage{}
+	}
+	p.ModuleSettings[id] = append(json.RawMessage(nil), data...)
+	if err := s.app.writePrefsLocked(p, path); err != nil && s.report != nil {
 		s.report(err)
 	}
 }
@@ -102,19 +78,20 @@ func (s *extensionStore) Save(b ext.Book, id string, data []byte) {
 type localExtensions struct{ s *extensionStore }
 
 func (l localExtensions) Load() ([]string, error) {
-	l.s.mu.Lock()
-	defer l.s.mu.Unlock()
-	return append([]string(nil), l.s.file(ext.Book{}).Off...), nil
+	l.s.app.settingsMu.Lock()
+	defer l.s.app.settingsMu.Unlock()
+	l.s.app.loadMachineSettingsLocked(l.s.report)
+	return append([]string(nil), l.s.app.machineSettings.Off...), nil
 }
 
 func (l localExtensions) Save(off []string) error {
-	l.s.mu.Lock()
-	defer l.s.mu.Unlock()
-	f := l.s.file(ext.Book{})
-	old := f.Off
-	f.Off = append([]string(nil), off...)
-	if err := l.s.save(ext.Book{}); err != nil {
-		f.Off = old
+	l.s.app.settingsMu.Lock()
+	defer l.s.app.settingsMu.Unlock()
+	l.s.app.loadMachineSettingsLocked(l.s.report)
+	old := l.s.app.machineSettings.Off
+	l.s.app.machineSettings.Off = append([]string(nil), off...)
+	if err := l.s.app.saveMachineSettingsLocked(); err != nil {
+		l.s.app.machineSettings.Off = old
 		return err
 	}
 	return nil
@@ -123,119 +100,70 @@ func (l localExtensions) Save(off []string) error {
 type bookExtensions struct{ s *extensionStore }
 
 func (l bookExtensions) Load(b ext.Book) (map[string]bool, error) {
-	l.s.mu.Lock()
-	defer l.s.mu.Unlock()
-	return copyBookSwitches(l.s.file(b).Switches), nil
+	if b.Dir == "" {
+		return map[string]bool{}, nil
+	}
+	l.s.app.stateMu.Lock()
+	defer l.s.app.stateMu.Unlock()
+	p := l.s.app.readPrefsLocked(config.BookStatePath(b.Dir), l.s.report)
+	return copyBookSwitches(p.Switches), nil
 }
 
 func (l bookExtensions) Save(b ext.Book, v map[string]bool) error {
-	l.s.mu.Lock()
-	defer l.s.mu.Unlock()
-	f := l.s.file(b)
-	old := f.Switches
-	f.Switches = copyBookSwitches(v)
-	if err := l.s.save(b); err != nil {
-		f.Switches = old
-		return err
+	if b.Dir == "" {
+		return nil
 	}
-	return nil
+	path := config.BookStatePath(b.Dir)
+	l.s.app.stateMu.Lock()
+	defer l.s.app.stateMu.Unlock()
+	p := l.s.app.readPrefsLocked(path, l.s.report)
+	p.Switches = copyBookSwitches(v)
+	return l.s.app.writePrefsLocked(p, path)
 }
 
 func copyBookSwitches(v map[string]bool) map[string]bool {
 	out := map[string]bool{}
-	for k, b := range v {
-		out[k] = b
-	}
+	maps.Copy(out, v)
 	return out
 }
 
 type injectionExtensions struct{ s *extensionStore }
 
 func (l injectionExtensions) Load() (map[string]ext.InjectionPreference, error) {
-	l.s.mu.Lock()
-	defer l.s.mu.Unlock()
-	return copyInjections(l.s.file(ext.Book{}).Injections), nil
+	l.s.app.settingsMu.Lock()
+	defer l.s.app.settingsMu.Unlock()
+	l.s.app.loadMachineSettingsLocked(l.s.report)
+	out := map[string]ext.InjectionPreference{}
+	for k, raw := range l.s.app.machineSettings.Injections {
+		var p ext.InjectionPreference
+		if err := json.Unmarshal(raw, &p); err != nil {
+			if l.s.report != nil {
+				l.s.report(err)
+			}
+			continue
+		}
+		out[k] = p
+	}
+	return out, nil
 }
 
 func (l injectionExtensions) Save(v map[string]ext.InjectionPreference) error {
-	l.s.mu.Lock()
-	defer l.s.mu.Unlock()
-	f := l.s.file(ext.Book{})
-	old := f.Injections
-	f.Injections = copyInjections(v)
-	if err := l.s.save(ext.Book{}); err != nil {
-		f.Injections = old
-		return err
-	}
-	return nil
-}
-
-func copyInjections(v map[string]ext.InjectionPreference) map[string]ext.InjectionPreference {
-	out := map[string]ext.InjectionPreference{}
+	l.s.app.settingsMu.Lock()
+	defer l.s.app.settingsMu.Unlock()
+	l.s.app.loadMachineSettingsLocked(l.s.report)
+	encoded := make(map[string]json.RawMessage, len(v))
 	for k, p := range v {
 		p.Order = append([]string(nil), p.Order...)
-		out[k] = p
-	}
-	return out
-}
-
-// migrate copies one-time shelf data; remove after 2026-12. It never replaces
-// existing settings and leaves the shelf data intact if persistence fails.
-func (s *extensionStore) migrate(key string, data json.RawMessage) error {
-	if len(data) == 0 || string(data) == "null" {
-		return nil
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if _, exists := s.file(ext.Book{}).Settings[key]; exists {
-		return nil
-	}
-	return s.persistMigration(key, data)
-}
-
-// mergeMigration imports missing folders using the host platform identity rules.
-func (s *extensionStore) mergeMigration(key string, incoming map[string]json.RawMessage) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	current := map[string]json.RawMessage{}
-	if old, exists := s.file(ext.Book{}).Settings[key]; exists {
-		if err := json.Unmarshal(old, &current); err != nil {
+		data, err := json.Marshal(p)
+		if err != nil {
 			return err
 		}
-		if current == nil {
-			current = map[string]json.RawMessage{}
-		}
+		encoded[k] = data
 	}
-	for folder, value := range incoming {
-		found := false
-		for saved := range current {
-			if shelf.SameFolder(saved, folder) {
-				found = true
-				break
-			}
-		}
-		if !found {
-			current[folder] = value
-		}
-	}
-	data, err := json.Marshal(current)
-	if err != nil {
-		return err
-	}
-	return s.persistMigration(key, data)
-}
-
-// persistMigration requires mu and restores cached data if the write fails.
-func (s *extensionStore) persistMigration(key string, data json.RawMessage) error {
-	f := s.file(ext.Book{})
-	old, exists := f.Settings[key]
-	f.Settings[key] = append([]byte(nil), data...)
-	if err := s.save(ext.Book{}); err != nil {
-		if exists {
-			f.Settings[key] = old
-		} else {
-			delete(f.Settings, key)
-		}
+	old := l.s.app.machineSettings.Injections
+	l.s.app.machineSettings.Injections = encoded
+	if err := l.s.app.saveMachineSettingsLocked(); err != nil {
+		l.s.app.machineSettings.Injections = old
 		return err
 	}
 	return nil

@@ -40,9 +40,8 @@ func TestCachedContinuePenCapturesUsageAtEachRequest(t *testing.T) {
 			t.Setenv("INKGO_USAGE_TEST_KEY", "test")
 			backend := aiOf(a)
 			requireExtension(t, backend.SaveProvider(aiapi.Provider{ID: "usage-test", Name: "Test", BaseURL: "https://usage.example/v1", Protocol: "chat", Env: "INKGO_USAGE_TEST_KEY"}))
-			w := a.Store.Work()
-			w.Writing = workspace.Selection{Provider: "usage-test", Model: "deepseek-flash"}
-			requireExtension(t, a.Store.SaveWork(w))
+			disc, _ := (extensionHost{a}).ModelSelections()
+			requireExtension(t, (extensionHost{a}).SaveModelSelections(disc, workspace.Selection{Provider: "usage-test", Model: "deepseek-flash"}))
 			a.setExtension("usage", initiallyOn, false)
 			continueViews[a].Invalidate()
 			tt.Frame()

@@ -11,6 +11,8 @@ import (
 	"writer/ext/ai/aitext"
 	"writer/ext/hostapi"
 	"writer/model"
+	"writer/prefs"
+	"writer/workspace"
 )
 
 // Options supplies the configuration location, trace destination and an optional
@@ -124,6 +126,20 @@ func New(opts Options) ext.Module {
 				v.updates.SetEnabled(v.modelsAuto)
 			}
 			v.ai.BindSwitch(func() bool { return v.ai != nil })
+			if binder, ok := v.ai.(interface {
+				BindSelections(func(*workspace.Store) (workspace.Selection, workspace.Selection))
+			}); ok {
+				binder.BindSelections(func(st *workspace.Store) (workspace.Selection, workspace.Selection) {
+					if st == nil {
+						return workspace.Selection{}, workspace.Selection{}
+					}
+					if b := v.book.Get(); b != nil && b.Store() == st {
+						return b.ModelSelections()
+					}
+					p := prefs.Load(st.StatePath())
+					return p.Discussion, p.WritingModel
+				})
+			}
 			if v.ai.ConfigFile() != "" {
 				if err := v.ai.Reload(); err != nil {
 					v.status.SetError(err)

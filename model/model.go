@@ -1,9 +1,10 @@
 package model
 
 import (
+	"bytes"
+	"encoding/json"
 	"strings"
 
-	"go.yaml.in/yaml/v3"
 	"writer/tokens"
 )
 
@@ -45,16 +46,16 @@ func (c Config) Model(providerID, id string) Model {
 	return Builtin(id)
 }
 
-// modelYAML is a model as providers.yaml writes it: the two limits as
+// modelJSON is a model as ai.json writes it: the two limits as
 // tokens.Format writes them, digits as numbers.
-type modelYAML struct {
-	ID        string `yaml:"id"`
-	Window    any    `yaml:"context"`
-	Output    any    `yaml:"max_output"`
-	CompactAt int    `yaml:"compact_at"`
+type modelJSON struct {
+	ID        string `json:"id"`
+	Window    any    `json:"context"`
+	Output    any    `json:"max_output"`
+	CompactAt int    `json:"compact_at"`
 }
 
-func yamlCount(n int) any {
+func jsonCount(n int) any {
 	s := tokens.Format(n)
 	if strings.HasSuffix(s, "K") || strings.HasSuffix(s, "M") {
 		return s
@@ -62,58 +63,96 @@ func yamlCount(n int) any {
 	return n
 }
 
-func (m Model) MarshalYAML() (any, error) {
-	return modelYAML{m.ID, yamlCount(m.Window), yamlCount(m.Output), m.CompactAt}, nil
+func (m Model) MarshalJSON() ([]byte, error) {
+	return json.Marshal(modelJSON{m.ID, jsonCount(m.Window), jsonCount(m.Output), m.CompactAt})
 }
 
-// errModelFields survives YAML decoding without being classified as syntax.
+// errModelFields survives JSON decoding without being classified as syntax.
 var errModelFields = ErrModelFields
 
-// UnmarshalYAML reads a model written as MarshalYAML writes it. What it
-// leaves out is as Builtin has it, so a model may be written as its ID
-// alone, in a mapping or bare.
-func (m *Model) UnmarshalYAML(n *yaml.Node) error {
-	if n.Kind == yaml.ScalarNode {
-		*m = Builtin(strings.TrimSpace(n.Value))
-		return nil
-	}
-	if n.Kind != yaml.MappingNode {
+// UnmarshalJSON reads a model written as MarshalJSON writes it, or as a bare
+// model ID string, or as an object with integer or token-formatted limits.
+// Omitted fields default to Builtin(id).
+func (m *Model) UnmarshalJSON(data []byte) error {
+	trimmed := bytes.TrimSpace(data)
+	if len(trimmed) == 0 {
 		return errModelFields
 	}
-	var raw struct {
-		ID        string  `yaml:"id"`
-		Window    *string `yaml:"context"`
-		Output    *string `yaml:"max_output"`
-		CompactAt *int    `yaml:"compact_at"`
+	if trimmed[0] == '"' {
+		var bare string
+		if err := json.Unmarshal(trimmed, &bare); err != nil {
+			return errModelFields
+		}
+		*m = Builtin(strings.TrimSpace(bare))
+		return nil
 	}
-	for i := 0; i < len(n.Content); i += 2 {
-		switch n.Content[i].Value {
+	if trimmed[0] != '{' {
+		return errModelFields
+	}
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(trimmed, &obj); err != nil || obj == nil {
+		return errModelFields
+	}
+	for k := range obj {
+		switch k {
 		case "id", "context", "max_output", "compact_at":
 		default:
 			return errModelFields
 		}
 	}
-	if err := n.Decode(&raw); err != nil {
-		return err
+	var id string
+	if rawID, ok := obj["id"]; ok {
+		if err := json.Unmarshal(rawID, &id); err != nil {
+			return errModelFields
+		}
 	}
-	*m = Builtin(strings.TrimSpace(raw.ID))
+	*m = Builtin(strings.TrimSpace(id))
 	for _, f := range []struct {
-		raw *string
+		key string
 		to  *int
-	}{{raw.Window, &m.Window}, {raw.Output, &m.Output}} {
-		if f.raw == nil {
+	}{{"context", &m.Window}, {"max_output", &m.Output}} {
+		raw, ok := obj[f.key]
+		if !ok {
 			continue
 		}
-		v, ok := tokens.Parse(*f.raw)
-		if !ok {
-			return &LimitsError{ID: m.ID, Rule: "numbers"}
+		v, err := parseModelCount(raw, m.ID)
+		if err != nil {
+			return err
 		}
 		*f.to = v
 	}
-	if raw.CompactAt != nil {
-		m.CompactAt = *raw.CompactAt
+	if rawAt, ok := obj["compact_at"]; ok {
+		rawTrimmed := bytes.TrimSpace(rawAt)
+		var at int
+		if string(rawTrimmed) == "null" || json.Unmarshal(rawTrimmed, &at) != nil {
+			return &LimitsError{ID: m.ID, Rule: "integer"}
+		}
+		m.CompactAt = at
 	}
 	return nil
+}
+
+func parseModelCount(raw json.RawMessage, id string) (int, error) {
+	b := bytes.TrimSpace(raw)
+	if len(b) == 0 || string(b) == "null" {
+		return 0, &LimitsError{ID: id, Rule: "numbers"}
+	}
+	if b[0] == '"' {
+		var s string
+		if err := json.Unmarshal(b, &s); err != nil {
+			return 0, &LimitsError{ID: id, Rule: "numbers"}
+		}
+		v, ok := tokens.Parse(s)
+		if !ok {
+			return 0, &LimitsError{ID: id, Rule: "numbers"}
+		}
+		return v, nil
+	}
+	var n int
+	if err := json.Unmarshal(b, &n); err != nil || n < 1 {
+		return 0, &LimitsError{ID: id, Rule: "numbers"}
+	}
+	return n, nil
 }
 
 // validateModels checks the models of a provider: each has an ID of its

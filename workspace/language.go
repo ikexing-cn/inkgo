@@ -12,7 +12,7 @@ const (
 	English Language = "en"
 )
 
-// LanguageError reports an unsupported book language in work.yaml.
+// LanguageError reports an unsupported book language in book.yaml.
 type LanguageError struct{ Value string }
 
 // Error describes the invalid value for diagnostics.

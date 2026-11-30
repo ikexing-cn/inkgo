@@ -3,7 +3,6 @@ package workspace
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 )
@@ -13,9 +12,9 @@ import (
 // a document's marks are 标题.marks.json. Each directory's .order
 // lists its nodes in order with their IDs and titles, which file names
 // cannot hold; files that appear without an entry, as ones copied in by
-// hand, become nodes of their own. Book switches and settings live in
-// ext.json, lore revisions in ext/lore/setting.jsonl, and story cards in
-// ext/outline/outline.json. Only machine-local state and caches use .writer/.
+// hand, become nodes of their own. Lore revisions live in
+// ext/lore/setting.jsonl, and story cards in ext/outline/outline.json.
+// Only machine-local state and caches use .inkgo/.
 const (
 	chaptersDir      = "chapters"
 	trashDir         = "trash"
@@ -135,9 +134,6 @@ func (s *Store) ExtDir(id string) (string, error) {
 // ExtDir returns extension id's directory in book dir without opening the book.
 func ExtDir(dir, id string) (string, error) { return (&Store{root: dir}).ExtDir(id) }
 
-// ExtSettingsPath returns the per-book switches and settings file.
-func ExtSettingsPath(dir string) string { return filepath.Join(dir, "ext.json") }
-
 func (s *Store) extensionPath(id, name string) (string, error) {
 	if _, err := s.ExtDir(id); err != nil {
 		return "", err
@@ -166,5 +162,5 @@ func (s *Store) LocalExtDir(id string) (string, error) {
 	if _, err := s.ExtDir(id); err != nil {
 		return "", err
 	}
-	return s.path(".writer", "ext", id)
+	return s.path(".inkgo", "ext", id)
 }

@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+
+	"writer/config"
 )
 
 type syncError struct {
@@ -65,7 +67,7 @@ func (u *ModelUpdates) Status() ModelUpdateState { u.mu.Lock(); defer u.mu.Unloc
 func (u *ModelUpdates) OnChange(f func())        { u.mu.Lock(); u.changed = f; u.mu.Unlock() }
 func (u *ModelUpdates) readStatus() ModelUpdateState {
 	var s ModelUpdateState
-	b, _ := os.ReadFile(filepath.Join(u.dir, "models-meta.json"))
+	b, _ := os.ReadFile(config.ModelsMetaPath(u.dir))
 	_ = json.Unmarshal(b, &s)
 	return s
 }

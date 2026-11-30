@@ -83,13 +83,13 @@ func fixture(t *testing.T) (*testApp, *ui.Tester, workspace.Entry) {
 		t.Fatal(err)
 	}
 	st.Close()
-	if err = os.WriteFile(filepath.Join(root, "work", ".writer", "desk.json"), []byte("{}"), 0644); err != nil {
+	if err = os.WriteFile(filepath.Join(root, "work", ".inkgo", "state.json"), []byte("{}"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	was := desk.Library
 	desk.Library = func() string { return filepath.Join(root, "library") }
 	t.Cleanup(func() { desk.Library = was })
-	a := newApp(filepath.Join(root, "providers.yaml"))
+	a := newApp(filepath.Join(root, "ai.json"))
 	if err = a.Open(filepath.Join(root, "work")); err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,7 @@ func (a *testApp) openPrefs(id string) {
 }
 func (a *testApp) flush() { a.panel.editingHost.Flush() }
 func (a *testApp) loadPrefs() {
-	raw, _ := os.ReadFile(a.Store.PrefsPath())
+	raw, _ := os.ReadFile(a.Store.StatePath())
 	var state map[string]json.RawMessage
 	_ = json.Unmarshal(raw, &state)
 	a.panel.loadState(state)
@@ -199,9 +199,7 @@ func shot(t *testing.T, tt *ui.Tester, name string) {
 }
 func penWith(a *testApp, f model.Completer) { penWithin(a, f, model.Builtin("deepseek-flash")) }
 func penWithin(a *testApp, f model.Completer, m model.Model) {
-	w := a.Store.Work()
-	w.Discussion = workspace.Selection{Provider: "deepseek", Model: "deepseek-flash", Effort: string(model.EffortHigh)}
-	if err := a.Store.SaveWork(w); err != nil {
+	if err := a.panel.bookHost.SaveModelSelections(workspace.Selection{Provider: "deepseek", Model: "deepseek-flash", Effort: string(model.EffortHigh)}, workspace.Selection{}); err != nil {
 		panic(err)
 	}
 	a.backend.Open = func(workspace.Selection, *workspace.Store) (inference.Model, error) {

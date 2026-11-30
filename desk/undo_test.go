@@ -136,7 +136,7 @@ func TestIgnorePendingOnlyHidesTheListAndUndoes(t *testing.T) {
 	tt.Frame()
 	tabs := slices.Clone(a.write.tabs)
 	click(t, tt, "撤销提示")
-	saved := prefs.Load(a.Store.PrefsPath())
+	saved := prefs.Load(a.Store.StatePath())
 	if !maps.Equal(before, a.write.ignored) || !slices.Equal(saved.Ignored, a.write.ignoredKeys()) || len(a.pendingGroups()) != 1 {
 		t.Fatal("pending undo did not restore disk and list", tt.Texts())
 	}

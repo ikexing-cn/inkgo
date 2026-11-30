@@ -24,7 +24,7 @@ func TestLayoutPhonePreview(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Close()
-	a := newModuleApp(filepath.Join(root, "providers.yaml"), testModules()...)
+	a := newModuleApp(filepath.Join(root, "ai.json"), testModules()...)
 	if err = a.Open(filepath.Join(root, "work")); err != nil {
 		t.Fatal(err)
 	}

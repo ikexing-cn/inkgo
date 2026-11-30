@@ -75,7 +75,7 @@ func TestNoGPUNotOffered(t *testing.T) {
 	offerNoGPU = false
 	t.Cleanup(func() { offerNoGPU = true })
 	a, tt, _ := fixture(t)
-	a.shelf.NoGPU = true
+	a.machineSettings.NoGPU = true
 	a.openPrefs("appearance")
 	tt.Frame()
 	if tt.HasText("关闭显卡加速") || a.NoGPU() {

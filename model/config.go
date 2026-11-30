@@ -2,7 +2,7 @@
 package model
 
 import (
-	"bytes"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/url"
@@ -11,9 +11,9 @@ import (
 	"regexp"
 	"strings"
 
-	"go.yaml.in/yaml/v3"
-
+	"writer/config"
 	"writer/internal/atomicfile"
+	"writer/internal/strictjson"
 )
 
 const configLimit = 1 << 20
@@ -28,17 +28,17 @@ const (
 
 // Provider describes an API endpoint. Credentials live only in the OS keychain or environment.
 type Provider struct {
-	ID       string   `yaml:"id"`
-	Name     string   `yaml:"name"`
-	BaseURL  string   `yaml:"base_url"`
-	Protocol Protocol `yaml:"protocol"`
-	Env      string   `yaml:"env"`
-	Models   []Model  `yaml:"models"`
+	ID       string   `json:"id"`
+	Name     string   `json:"name"`
+	BaseURL  string   `json:"base_url"`
+	Protocol Protocol `json:"protocol"`
+	Env      string   `json:"env"`
+	Models   []Model  `json:"models"`
 }
 
 type Config struct {
-	Schema    int        `yaml:"schema"`
-	Providers []Provider `yaml:"providers"`
+	Schema    int        `json:"schema"`
+	Providers []Provider `json:"providers"`
 }
 
 func DefaultConfig() Config {
@@ -59,72 +59,90 @@ func builtins(ids ...string) []Model {
 }
 
 func ConfigPath() (string, error) {
-	dir, err := os.UserConfigDir()
+	dir, err := config.Dir()
 	if err != nil {
 		return "", &ConfigError{Op: "locate", Err: err}
 	}
-	return filepath.Join(dir, "writer", "providers.yaml"), nil
+	return config.AIPath(dir), nil
 }
 
-// Load creates and persists the defaults when path does not exist. Unknown YAML
-// fields, duplicate fields, multiple documents, and unsupported schemas fail closed.
+// Load creates and persists the defaults when path does not exist. Unknown JSON
+// fields, trailing values, and unsupported schemas fail closed.
 func Load(path string) (Config, error) {
-	file, err := os.Open(path)
-	if errors.Is(err, os.ErrNotExist) {
-		cfg := DefaultConfig()
-		return cfg, Save(path, cfg)
-	}
+	cfg, _, _, err := LoadConfig(path)
 	if err != nil {
-		return Config{}, &ConfigError{Op: "open", Err: err}
-	}
-	defer file.Close()
-	data, err := io.ReadAll(io.LimitReader(file, configLimit+1))
-	if err != nil {
-		return Config{}, &ConfigError{Op: "read", Err: err}
-	}
-	if len(data) > configLimit {
-		return Config{}, ErrConfigTooLarge
-	}
-	dec := yaml.NewDecoder(bytes.NewReader(data))
-	dec.KnownFields(true)
-	var cfg Config
-	if err := dec.Decode(&cfg); err != nil {
-		var limits *LimitsError
-		if errors.Is(err, ErrModelFields) {
-			return Config{}, ErrModelFields
-		}
-		if errors.As(err, &limits) {
-			return Config{}, limits
-		}
-		return Config{}, ErrConfigYAML
-	}
-	var extra any
-	if err := dec.Decode(&extra); err != io.EOF {
-		return Config{}, ErrConfigDocuments
-	}
-	if err := validateConfig(cfg); err != nil {
 		return Config{}, err
 	}
 	return cfg, nil
 }
 
+// LoadConfig reads path with strict JSON validation. When path does not exist,
+// it persists DefaultConfig() and returns fresh=true. When path exists but is
+// unreadable or invalid, it returns DefaultConfig() along with a one-shot
+// Recovery guard and the validation/decode error.
+func LoadConfig(path string) (cfg Config, fresh bool, recovery *config.Recovery, err error) {
+	file, err := os.Open(path)
+	if errors.Is(err, os.ErrNotExist) {
+		cfg = DefaultConfig()
+		if err := Save(path, cfg); err != nil {
+			return Config{}, false, nil, err
+		}
+		return cfg, true, nil, nil
+	}
+	if err != nil {
+		return DefaultConfig(), false, config.NewRecovery(path), &ConfigError{Op: "open", Err: err}
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, configLimit+1))
+	if err != nil {
+		return DefaultConfig(), false, config.NewRecovery(path), &ConfigError{Op: "read", Err: err}
+	}
+	if len(data) > configLimit {
+		return DefaultConfig(), false, config.NewRecovery(path), ErrConfigTooLarge
+	}
+	if err := strictjson.Decode(data, &cfg); err != nil {
+		var limits *LimitsError
+		if errors.Is(err, ErrModelFields) {
+			return DefaultConfig(), false, config.NewRecovery(path), ErrModelFields
+		}
+		if errors.As(err, &limits) {
+			return DefaultConfig(), false, config.NewRecovery(path), limits
+		}
+		return DefaultConfig(), false, config.NewRecovery(path), ErrConfigJSON
+	}
+	if err := validateConfig(cfg); err != nil {
+		return DefaultConfig(), false, config.NewRecovery(path), err
+	}
+	return cfg, false, nil, nil
+}
+
 // Save atomically replaces a configuration. There is intentionally no key field.
 func Save(path string, cfg Config) error {
+	return SaveConfig(path, cfg, nil)
+}
+
+// SaveConfig validates cfg, preserves any unreadable original guarded by
+// recovery as <path>.unreadable, and atomically writes indented JSON with 0700/0600 permissions.
+func SaveConfig(path string, cfg Config, recovery *config.Recovery) error {
 	if err := validateConfig(cfg); err != nil {
 		return err
 	}
-	data, err := yaml.Marshal(cfg)
+	data, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
 		return ErrConfigEncode
 	}
+	data = append(data, '\n')
 	if len(data) > configLimit {
 		return ErrConfigTooLarge
 	}
+	if err := recovery.Preserve(); err != nil {
+		return &ConfigError{Op: "replace", Err: err}
+	}
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0700); err != nil {
+	if err := os.MkdirAll(dir, config.DirPerm); err != nil {
 		return &ConfigError{Op: "mkdir", Err: err}
 	}
-	if err := atomicfile.Write(path, data, 0600); err != nil {
+	if err := atomicfile.Write(path, data, config.FilePerm); err != nil {
 		var step *atomicfile.Error
 		if errors.As(err, &step) {
 			switch step.Op {

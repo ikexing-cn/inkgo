@@ -190,12 +190,12 @@ func putBytes(t *testing.T, p string, b []byte) {
 func TestCreateAndRoundTrip(t *testing.T) {
 	s := testStore(t)
 	root := s.Root()
-	for _, dir := range []string{"ext/talk/sessions", "chapters", ".writer"} {
+	for _, dir := range []string{"ext/talk/sessions", "chapters", ".inkgo"} {
 		if st, err := os.Stat(filepath.Join(root, dir)); err != nil || !st.IsDir() {
 			t.Fatalf("missing directory %s: %v", dir, err)
 		}
 	}
-	if got := string(readBytes(t, filepath.Join(root, ".gitignore"))); got != ".writer/\n" {
+	if got := string(readBytes(t, filepath.Join(root, ".gitignore"))); got != ".inkgo/\n" {
 		t.Fatal(got)
 	}
 	r := mustRevise(t, s, Revision{By: ByAuthor, Ops: []Op{{Op: OpAdd, Place: PlaceBody, Category: "人物", Text: "第一行\r\n正文保持原样。\n"}}})
@@ -226,30 +226,28 @@ func TestCreateAndRoundTrip(t *testing.T) {
 // A work of schema 1, with idea cards, is refused with a typed schema error.
 func TestOldWorksAreRefused(t *testing.T) {
 	s := testStore(t)
-	p := filepath.Join(s.Root(), "work.yaml")
+	p := filepath.Join(s.Root(), "book.yaml")
 	putBytes(t, p, bytes.Replace(readBytes(t, p), []byte("schema: 2"), []byte("schema: 1"), 1))
 	if _, err := Open(s.Root()); err == nil || !errors.Is(err, ErrLegacySchema) {
 		t.Fatalf("schema 1 opened: %v", err)
 	}
 }
 
-// A work written when it had a budget of its own, or a model for the
-// bookkeeper, opens without them, and is written back without them.
-func TestTheOldBudgetAndBookkeeperAreIgnored(t *testing.T) {
-	s := testStore(t)
-	p := filepath.Join(s.Root(), "work.yaml")
-	putBytes(t, p, append(readBytes(t, p), "token_budget: 16000\nbookkeeping:\n    provider: deepseek\n    model: deepseek-flash\n"...))
-	s.Close()
-	again, err := Open(s.Root())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer again.Close()
-	if err := again.SaveWork(again.Work()); err != nil {
-		t.Fatal(err)
-	}
-	if b := readBytes(t, p); bytes.Contains(b, []byte("token_budget")) || bytes.Contains(b, []byte("bookkeeping")) {
-		t.Fatal("the budget or the bookkeeper was written back")
+// Legacy machine-local or removed fields in book.yaml are rejected under strict YAML decoding.
+func TestBookYAMLRejectsLegacyAndUnknownFields(t *testing.T) {
+	for _, field := range []string{
+		"token_budget: 16000\n",
+		"bookkeeping:\n    provider: deepseek\n    model: deepseek-flash\n",
+		"discussion:\n    provider: deepseek\n    model: deepseek-flash\n",
+		"writing:\n    provider: deepseek\n    model: deepseek-flash\n",
+	} {
+		s := testStore(t)
+		p := filepath.Join(s.Root(), "book.yaml")
+		putBytes(t, p, append(readBytes(t, p), field...))
+		s.Close()
+		if _, err := Open(s.Root()); err == nil {
+			t.Fatalf("expected error for field %q", field)
+		}
 	}
 }
 
@@ -327,7 +325,7 @@ func TestStrictWorkAndSettingValidation(t *testing.T) {
 	if err != nil || len(set.Revisions) != 2 || set.Revisions[1].ID != next.ID || set.Entries[0].Place != PlaceDropped {
 		t.Fatalf("tail recovery: %+v %v", set, err)
 	}
-	wp := filepath.Join(s.Root(), "work.yaml")
+	wp := filepath.Join(s.Root(), "book.yaml")
 	putBytes(t, wp, append(readBytes(t, wp), []byte("typo: true\n")...))
 	if _, err = s.Setting(); err == nil || !strings.Contains(err.Error(), "typo") {
 		t.Fatalf("work not refreshed: %v", err)
@@ -501,10 +499,16 @@ func TestSessionRecoverySnapshotsAndCorruption(t *testing.T) {
 
 func TestSaveWorkValidation(t *testing.T) {
 	s := testStore(t)
+	if s.StatePath() != filepath.Join(s.Root(), ".inkgo", "state.json") {
+		t.Fatalf("StatePath=%q", s.StatePath())
+	}
 	w := s.Work()
-	w.Discussion = Selection{Provider: "custom", Model: "model-id"}
+	w.Pen = "笔名"
 	if err := s.SaveWork(w); err != nil {
 		t.Fatal(err)
+	}
+	if s.Work().Pen != "笔名" {
+		t.Fatal("pen lost")
 	}
 	w.Categories = append(w.Categories, Category{Name: Other, Target: "duplicate"})
 	if err := s.SaveWork(w); err == nil {
@@ -570,19 +574,6 @@ func TestModelOutputKeepsReasoningForReview(t *testing.T) {
 	}
 	if events, err = s.Events(session); err != nil || events[len(events)-1].Through != user.ID {
 		t.Fatalf("the digest was not kept: %+v %v", events, err)
-	}
-	w := s.Work()
-	w.Discussion = Selection{Provider: "deepseek", Model: "deepseek-flash", Effort: "high"}
-	w.Writing = Selection{Effort: "low"}
-	if err = s.SaveWork(w); err != nil {
-		t.Fatal(err)
-	}
-	if s.Work().Writing.Effort != "low" {
-		t.Fatal("writing effort lost")
-	}
-	w.Discussion.Effort = "xhigh"
-	if err = s.SaveWork(w); err == nil {
-		t.Fatal("accepted an unknown effort")
 	}
 }
 
@@ -707,7 +698,7 @@ func TestAWorkWithoutItsEmptyFoldersOpens(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Close()
-	for _, d := range []string{"ext/talk/sessions", "chapters", ".writer"} {
+	for _, d := range []string{"ext/talk/sessions", "chapters", ".inkgo"} {
 		if err = os.RemoveAll(filepath.Join(dir, d)); err != nil {
 			t.Fatal(err)
 		}
@@ -743,12 +734,12 @@ func TestIsWork(t *testing.T) {
 	if IsWork(dir) || IsWork(filepath.Join(dir, "missing")) {
 		t.Fatal("empty folder is a work")
 	}
-	path := filepath.Join(dir, "work.yaml")
+	path := filepath.Join(dir, "book.yaml")
 	if err := os.Mkdir(path, 0755); err != nil {
 		t.Fatal(err)
 	}
 	if IsWork(dir) {
-		t.Fatal("directory named work.yaml is a work")
+		t.Fatal("directory named book.yaml is a work")
 	}
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)

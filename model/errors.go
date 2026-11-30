@@ -62,11 +62,8 @@ var ErrDestination = errors.New("model: request destination differs from configu
 // ErrConfigTooLarge reports configuration exceeds 1 MiB.
 var ErrConfigTooLarge = errors.New("model: configuration exceeds 1 MiB")
 
-// ErrConfigYAML reports invalid configuration YAML.
-var ErrConfigYAML = errors.New("model: invalid configuration YAML")
-
-// ErrConfigDocuments reports configuration contains multiple YAML documents.
-var ErrConfigDocuments = errors.New("model: configuration contains multiple YAML documents")
+// ErrConfigJSON reports invalid configuration JSON.
+var ErrConfigJSON = errors.New("model: invalid configuration JSON")
 
 // ErrConfigEncode reports cannot encode configuration.
 var ErrConfigEncode = errors.New("model: cannot encode configuration")

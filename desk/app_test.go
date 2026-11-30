@@ -61,13 +61,13 @@ func fixture(t *testing.T) (*App, *ui.Tester, workspace.Entry) {
 	}
 	s.Close()
 	// Left on the discussion page, where most tests start.
-	if err = os.WriteFile(filepath.Join(root, "work", ".writer", "desk.json"), []byte("{}"), 0644); err != nil {
+	if err = os.WriteFile(filepath.Join(root, "work", ".inkgo", "state.json"), []byte("{}"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	lib, was := filepath.Join(root, "library"), Library
 	Library = func() string { return lib }
 	t.Cleanup(func() { Library = was })
-	a := newApp(filepath.Join(root, "providers.yaml"))
+	a := newApp(filepath.Join(root, "ai.json"))
 	if err = a.Open(filepath.Join(root, "work")); err != nil {
 		t.Fatal(err)
 	}
@@ -546,12 +546,12 @@ func TestAWorkThatCannotBeOpenedIsNamed(t *testing.T) {
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "work.yaml"), []byte("schema: 一\n"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "book.yaml"), []byte("schema: 一\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	a.SetError(a.Open(dir))
 	tt.Frame()
-	if !tt.HasText("打开作品「青崖问剑」失败") || !tt.HasText("work.yaml") || a.Store.Work().Name != "测试作品" {
+	if !tt.HasText("打开作品「青崖问剑」失败") || !tt.HasText("book.yaml") || a.Store.Work().Name != "测试作品" {
 		t.Fatal(tt.Texts())
 	}
 }
@@ -591,29 +591,27 @@ func TestNewWorkKeepsTheModels(t *testing.T) {
 	if err := saveModelChoices(a); err != nil {
 		t.Fatal(err)
 	}
-	want := a.Store.Work()
-	create := func(name string) workspace.Work {
+	wantDisc, wantWrit := (extensionHost{a}).ModelSelections()
+	create := func(name string) (workspace.Selection, workspace.Selection) {
 		t.Helper()
 		a.openCreate()
 		a.name, a.books.at = name, filepath.Join(t.TempDir(), name)
 		if err := a.create(); err != nil || a.errorText() != "" {
 			t.Fatal(err, a.errorText())
 		}
-		return a.Store.Work()
+		return (extensionHost{a}).ModelSelections()
 	}
-	if w := create("雨城来信"); w.Discussion != want.Discussion || w.Writing != want.Writing {
-		t.Fatalf("from the work open: %+v %+v", w.Discussion, w.Writing)
+	if disc, writ := create("雨城来信"); disc != wantDisc || writ != wantWrit {
+		t.Fatalf("from the work open: %+v %+v", disc, writ)
 	}
 	// The work just made goes to a service since removed; the shelf's
 	// next work still has one set up.
-	w := a.Store.Work()
-	w.Discussion, w.Writing = workspace.Selection{Provider: "gone", Model: "m"}, workspace.Selection{}
-	if err := a.Store.SaveWork(w); err != nil {
+	if err := (extensionHost{a}).SaveModelSelections(workspace.Selection{Provider: "gone", Model: "m"}, workspace.Selection{}); err != nil {
 		t.Fatal(err)
 	}
 	a.closeWork()
-	if w := create("旧城"); w.Discussion != want.Discussion || w.Writing != want.Writing {
-		t.Fatalf("from the shelf: %+v %+v", w.Discussion, w.Writing)
+	if disc, writ := create("旧城"); disc != wantDisc || writ != wantWrit {
+		t.Fatalf("from the shelf: %+v %+v", disc, writ)
 	}
 }
 
@@ -621,24 +619,34 @@ func TestNewWorkKeepsTheModels(t *testing.T) {
 // a service chosen without a model waits for one, unsaved.
 func TestIncompleteFormsExplainInChinese(t *testing.T) {
 	a, _, _ := fixture(t)
-	was := a.Store.Work()
+	wasDisc, _ := (extensionHost{a}).ModelSelections()
+	wasCats := len(a.Store.Work().Categories)
 	talkChoicesOf(a).TalkProvider, talkChoicesOf(a).TalkModel = "deepseek", ""
 	continueViews[a].Choices().PenProvider, continueViews[a].Choices().PenModel = "deepseek", ""
-	if err := saveModelChoices(a); err != nil || a.Store.Work().Discussion != was.Discussion {
-		t.Fatalf("a service without a model: %v %+v", err, a.Store.Work().Discussion)
+	if err := saveModelChoices(a); err != nil {
+		t.Fatal(err)
+	}
+	if disc, _ := (extensionHost{a}).ModelSelections(); disc != wasDisc {
+		t.Fatalf("a service without a model: %+v", disc)
 	}
 	talkChoicesOf(a).TalkModel = "deepseek-flash"
-	if err := saveModelChoices(a); err != nil || a.Store.Work().Discussion != was.Discussion {
-		t.Fatalf("the writing's service without a model: %v %+v", err, a.Store.Work().Discussion)
+	if err := saveModelChoices(a); err != nil {
+		t.Fatal(err)
+	}
+	if disc, _ := (extensionHost{a}).ModelSelections(); disc != wasDisc {
+		t.Fatalf("the writing's service without a model: %+v", disc)
 	}
 	continueViews[a].Choices().PenModel = "deepseek-v4-pro"
-	if err := saveModelChoices(a); err != nil || a.Store.Work().Writing.Model != "deepseek-v4-pro" {
-		t.Fatalf("complete: %v %+v", err, a.Store.Work().Writing)
+	if err := saveModelChoices(a); err != nil {
+		t.Fatal(err)
+	}
+	if _, writ := (extensionHost{a}).ModelSelections(); writ.Model != "deepseek-v4-pro" {
+		t.Fatalf("complete: %+v", writ)
 	}
 	// A category without its target is not saved, and is told as what is
 	// left to fill in, not as a failure.
 	catsOf(a).Name, catsOf(a).Target = "伏笔", ""
-	if err := catsOf(a).Save(); err != nil || hintOf(a) != "请填写落点，例如“设定库”或“大纲”" || len(a.Store.Work().Categories) != len(was.Categories) {
+	if err := catsOf(a).Save(); err != nil || hintOf(a) != "请填写落点，例如“设定库”或“大纲”" || len(a.Store.Work().Categories) != wasCats {
 		t.Fatalf("category target: %v %q", err, hintOf(a))
 	}
 }
@@ -843,8 +851,8 @@ func TestEffortMenuSavesToWork(t *testing.T) {
 	talkOf(a).SetTalk(func(s *workspace.Selection) { s.Provider, s.Model = "deepseek", "deepseek-flash" })
 	talkOf(a).SetTalk(func(s *workspace.Selection) { s.Effort = string(model.EffortMax) })
 	tt.Frame()
-	if w := a.Store.Work().Discussion; w.Effort != "max" || w.Model != "deepseek-flash" || talkChoicesOf(a).TalkEffort != "max" {
-		t.Fatalf("selection %+v", w)
+	if disc, _ := (extensionHost{a}).ModelSelections(); disc.Effort != "max" || disc.Model != "deepseek-flash" || talkChoicesOf(a).TalkEffort != "max" {
+		t.Fatalf("selection %+v", disc)
 	}
 	if !tt.HasText("deepseek-flash") || !tt.HasText("Max") {
 		t.Fatal("chip does not show model and effort", tt.Texts())
@@ -975,8 +983,8 @@ func TestPickAModelFromTheList(t *testing.T) {
 	tt.Key(0, ui.KeyTab)
 	tt.Frame()
 	tt.Frame()
-	if a.Store.Work().Discussion.Model != "deepseek-v4-pro" || tt.HasText("deepseek-flash") {
-		t.Fatal(a.Store.Work().Discussion, tt.Texts())
+	if disc, _ := (extensionHost{a}).ModelSelections(); disc.Model != "deepseek-v4-pro" || tt.HasText("deepseek-flash") {
+		t.Fatal(disc, tt.Texts())
 	}
 	if err := tt.Click("讨论模型"); err != nil {
 		t.Fatal(err)

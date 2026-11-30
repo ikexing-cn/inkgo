@@ -111,7 +111,7 @@ func TestCheckTimingPersistsAcrossActivationAndReopen(t *testing.T) {
 }
 
 func TestUnreadablePreferencesUseDefaultsAndCanSave(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "desk.json")
+	path := filepath.Join(t.TempDir(), "state.json")
 	requireExtension(t, os.WriteFile(path, []byte("{"), 0600))
 	p := prefs.Load(path)
 	if !p.Unreadable() || !p.Writing {
@@ -230,7 +230,7 @@ func TestDeskSavesPreserveUnreadablePreferences(t *testing.T) {
 	for _, extension := range []bool{false, true} {
 		t.Run(map[bool]string{false: "desk", true: "extension"}[extension], func(t *testing.T) {
 			a, _, _ := writingFixture(t, "正文。")
-			path := a.Store.PrefsPath()
+			path := a.Store.StatePath()
 			original := []byte("{ corrupt\n")
 			requireExtension(t, os.WriteFile(path, original, 0600))
 			a.loadPrefs()
@@ -253,7 +253,7 @@ func TestDeskSavesPreserveUnreadablePreferences(t *testing.T) {
 
 func TestDeskRetainsTransientPreferencesReadFailureUntilSave(t *testing.T) {
 	a, _, _ := writingFixture(t, "正文。")
-	path := a.Store.PrefsPath()
+	path := a.Store.StatePath()
 	requireExtension(t, os.Remove(path))
 	requireExtension(t, os.Mkdir(path, 0700))
 	a.loadPrefs()
@@ -265,7 +265,11 @@ func TestDeskRetainsTransientPreferencesReadFailureUntilSave(t *testing.T) {
 	if err != nil || string(b) != string(original) {
 		t.Fatal(string(b), err)
 	}
-	if string(prefs.Load(path).Extensions["inactive"]) != `{"raw":123}` {
-		t.Fatal("inactive namespace lost")
+	var inactive any
+	if err := json.Unmarshal(prefs.Load(path).Extensions["inactive"], &inactive); err != nil {
+		t.Fatal("inactive namespace lost:", err)
+	}
+	if b, _ := json.Marshal(inactive); string(b) != `{"raw":123}` {
+		t.Fatalf("inactive namespace = %s, want {\"raw\":123}", b)
 	}
 }

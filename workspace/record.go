@@ -13,7 +13,7 @@ import (
 	"writer/internal/strictjson"
 )
 
-// logFile is the AI record of the work, beside work.yaml, so that a backup
+// logFile is the AI record of the work, beside book.yaml, so that a backup
 // takes it along: a line for each request made of a model.
 const logFile = "ext/usage/ai-log.jsonl"
 

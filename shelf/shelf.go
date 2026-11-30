@@ -4,8 +4,6 @@
 package shelf
 
 import (
-	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -14,8 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"writer/internal/atomicfile"
-	"writer/internal/strictjson"
+	"writer/config"
 	"writer/workspace"
 )
 
@@ -28,41 +25,19 @@ type Book struct {
 	Genre  string    `json:"genre"`
 	Words  int       `json:"words"`
 	Opened time.Time `json:"opened"`
-	// MovedBackup carries one-time migration data; remove after 2026-12.
-	MovedBackup json.RawMessage `json:"backup,omitempty"`
 }
 
-// Shelf is works.json.
+// Shelf is shelf.json.
 type Shelf struct {
-	Schema int `json:"schema"`
-	// Library is where new works go unless the author picks elsewhere.
+	Schema  int    `json:"schema"`
 	Library string `json:"library"`
-	// Cards shows the works as cards rather than a list.
-	Cards bool `json:"cards,omitempty"`
-	// Theme is the appearance chosen: "light", "dark", or empty to follow
-	// the system.
-	Theme string `json:"theme,omitempty"`
-	// Locale is the interface language on this machine; empty follows the system.
-	Locale string `json:"locale,omitempty"`
-	// Zoom is the window's content scale on this machine, for every work.
-	// Absent or zero, it is actual size.
-	Zoom float32 `json:"zoom,omitempty"`
-	// NoNames hides setting name links in prose on this machine. Absent,
-	// names are marked, including shelves saved before this preference.
-	NoNames bool `json:"noNames,omitempty"`
-	// NoGPU draws the window without the GPU on this machine, from the next
-	// time the software opens. Absent, the GPU draws where there is one.
-	NoGPU bool `json:"noGPU,omitempty"`
-	// MovedExport carries one-time migration data; remove after 2026-12.
-	MovedExport json.RawMessage `json:"export,omitempty"`
-	// MovedPhone carries one-time migration data; remove after 2026-12.
-	MovedPhone json.RawMessage `json:"phone,omitempty"`
-	Books      []Book          `json:"books"`
+	Cards   bool   `json:"cards,omitempty"`
+	Books   []Book `json:"books"`
 }
 
-// File is the shelf beside the model configuration at config.
-func File(config string) string {
-	return filepath.Join(filepath.Dir(config), "works.json")
+// File is the shelf beside the AI configuration at cfgPath.
+func File(cfgPath string) string {
+	return config.ShelfPath(filepath.Dir(cfgPath))
 }
 
 // DefaultLibrary is a 写作 folder in the author's documents.
@@ -84,48 +59,38 @@ func Start(library string) Shelf {
 }
 
 // Load reads the shelf at path; fresh says there is none yet.
-func Load(path string) (s Shelf, fresh bool, err error) {
-	b, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return Shelf{}, true, nil
+// On a read, decode, or validation error, it returns a non-nil Recovery so
+// callers can preserve the unreadable original before saving defaults.
+func Load(path string) (s Shelf, fresh bool, recovery *config.Recovery, err error) {
+	missing, err := config.LoadJSON(path, &s)
+	if missing {
+		return Shelf{}, true, nil, nil
 	}
 	if err != nil {
-		return Shelf{}, false, err
-	}
-	if err = strictjson.Decode(b, &s); err != nil {
-		return Shelf{}, false, fmt.Errorf("%s: %w", path, err)
+		return Shelf{}, false, config.NewRecovery(path), err
 	}
 	if s.Schema != Schema {
-		return Shelf{}, false, fmt.Errorf("%s: unsupported schema %d", path, s.Schema)
-	}
-	if s.Theme != "" && s.Theme != "light" && s.Theme != "dark" {
-		return Shelf{}, false, fmt.Errorf("%s: unknown theme %q", path, s.Theme)
-	}
-	if s.Zoom != 0 {
-		s.Zoom = NearestZoom(s.Zoom)
+		return Shelf{}, false, config.NewRecovery(path), fmt.Errorf("%s: unsupported schema %d", path, s.Schema)
 	}
 	for _, bk := range s.Books {
 		if !filepath.IsAbs(bk.Path) {
-			return Shelf{}, false, fmt.Errorf("%s: work path %q is not absolute", path, bk.Path)
+			return Shelf{}, false, config.NewRecovery(path), fmt.Errorf("%s: work path %q is not absolute", path, bk.Path)
 		}
 	}
-	return s, false, nil
+	return s, false, nil, nil
 }
 
-// Save writes the shelf whole, through a temporary file.
-func (s Shelf) Save(path string) error {
+// Save writes the shelf whole, preserving any unreadable original guarded by
+// recovery before writing with 0700/0600 permissions.
+func (s Shelf) Save(path string, recovery *config.Recovery) error {
 	s.Schema = Schema
 	if s.Books == nil {
 		s.Books = []Book{}
 	}
-	b, err := json.MarshalIndent(s, "", "  ")
-	if err != nil {
+	if err := recovery.Preserve(); err != nil {
 		return err
 	}
-	if err = os.MkdirAll(filepath.Dir(path), 0755); err != nil {
-		return err
-	}
-	return atomicfile.Write(path, append(b, '\n'), 0644)
+	return config.WriteJSON(path, s)
 }
 
 // SameFolder tells whether two work paths are the same folder.
@@ -147,9 +112,6 @@ func (s *Shelf) Put(b Book) {
 	if i := s.Find(b.Path); i >= 0 {
 		if b.Opened.IsZero() {
 			b.Opened = s.Books[i].Opened
-		}
-		if b.MovedBackup == nil {
-			b.MovedBackup = s.Books[i].MovedBackup
 		}
 		s.Books[i] = b
 		return

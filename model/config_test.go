@@ -6,21 +6,47 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/zalando/go-keyring"
-	"go.yaml.in/yaml/v3"
+
+	"writer/config"
 )
 
 func TestConfigRoundTripAndDefaults(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "nested", "providers.yaml")
+	dir := filepath.Join(t.TempDir(), "nested")
+	path := config.AIPath(dir)
 	cfg, err := Load(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(cfg, DefaultConfig()) {
 		t.Fatalf("unexpected defaults: %#v", cfg)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(string(raw), "\n") || !strings.Contains(string(raw), "\n  \"providers\":") || !json.Valid(raw) {
+		t.Fatalf("expected indented JSON with trailing newline, got:\n%s", raw)
+	}
+	if runtime.GOOS != "windows" {
+		dirInfo, err := os.Stat(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if perm := dirInfo.Mode().Perm(); perm != config.DirPerm {
+			t.Fatalf("dir perm = %04o, want %04o", perm, config.DirPerm)
+		}
+		fileInfo, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if perm := fileInfo.Mode().Perm(); perm != config.FilePerm {
+			t.Fatalf("file perm = %04o, want %04o", perm, config.FilePerm)
+		}
 	}
 	cfg.Providers = append(cfg.Providers, Provider{ID: "local", Name: "Local", BaseURL: "http://localhost:11434/v1", Protocol: "chat", Models: []Model{Builtin("manual/model")}})
 	if err := Save(path, cfg); err != nil {
@@ -42,31 +68,32 @@ func TestConfigRoundTripAndDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := ConfigPath()
-	if err != nil || got != filepath.Join(root, "writer", "providers.yaml") {
+	if err != nil || got != filepath.Join(root, "inkgo", "ai.json") {
 		t.Fatalf("ConfigPath = %q, %v", got, err)
 	}
 }
 
 func TestConfigStrictness(t *testing.T) {
-	valid := "schema: 1\nproviders:\n  - id: local\n    name: Local\n    base_url: http://localhost:11434/v1\n    protocol: chat\n    env: LOCAL_KEY\n    models: [manual]\n"
+	valid := `{"schema":1,"providers":[{"id":"local","name":"Local","base_url":"http://localhost:11434/v1","protocol":"chat","env":"LOCAL_KEY","models":["manual"]}]}`
 	cases := map[string]string{
-		"unknown root":       valid + "api_key: secret-do-not-print\n",
-		"unknown provider":   strings.Replace(valid, "    name:", "    key: secret-do-not-print\n    name:", 1),
-		"duplicate field":    valid + "schema: 1\n",
-		"multiple documents": valid + "---\nschema: 1\nproviders: []\n",
-		"bad schema":         strings.Replace(valid, "schema: 1", "schema: 2", 1),
-		"bad protocol":       strings.Replace(valid, "protocol: chat", "protocol: unknown", 1),
-		"bad ID":             strings.Replace(valid, "id: local", "id: ../secret-do-not-print", 1),
-		"URL key":            strings.Replace(valid, "http://localhost:11434/v1", "https://host/v1?key=secret-do-not-print", 1),
-		"URL credentials":    strings.Replace(valid, "http://localhost:11434/v1", "https://secret-do-not-print@host/v1", 1),
-		"URL fragment":       strings.Replace(valid, "http://localhost:11434/v1", "https://host/v1#secret-do-not-print", 1),
-		"type":               strings.Replace(valid, "schema: 1", "schema: secret-do-not-print", 1),
-		"empty":              "",
-		"oversize":           strings.Repeat(" ", configLimit+1),
+		"unknown root":     `{"schema":1,"api_key":"secret-do-not-print","providers":[]}`,
+		"unknown provider": strings.Replace(valid, `"name":`, `"key":"secret-do-not-print","name":`, 1),
+		"unknown model":    strings.Replace(valid, `"manual"`, `{"id":"manual","key":"secret-do-not-print"}`, 1),
+		"trailing json":    valid + "\n" + valid,
+		"bad schema":       strings.Replace(valid, `"schema":1`, `"schema":2`, 1),
+		"bad protocol":     strings.Replace(valid, `"protocol":"chat"`, `"protocol":"unknown"`, 1),
+		"bad ID":           strings.Replace(valid, `"id":"local"`, `"id":"../secret-do-not-print"`, 1),
+		"URL key":          strings.Replace(valid, "http://localhost:11434/v1", "https://host/v1?key=secret-do-not-print", 1),
+		"URL credentials":  strings.Replace(valid, "http://localhost:11434/v1", "https://secret-do-not-print@host/v1", 1),
+		"URL fragment":     strings.Replace(valid, "http://localhost:11434/v1", "https://host/v1#secret-do-not-print", 1),
+		"type":             strings.Replace(valid, `"schema":1`, `"schema":"secret-do-not-print"`, 1),
+		"malformed":        "{",
+		"empty":            "",
+		"oversize":         strings.Repeat(" ", configLimit+1),
 	}
 	for name, data := range cases {
 		t.Run(name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "providers.yaml")
+			path := config.AIPath(t.TempDir())
 			if err := os.WriteFile(path, []byte(data), 0600); err != nil {
 				t.Fatal(err)
 			}
@@ -81,8 +108,64 @@ func TestConfigStrictness(t *testing.T) {
 	}
 }
 
+func TestLoadConfigAndUnreadableRecovery(t *testing.T) {
+	t.Run("fresh config", func(t *testing.T) {
+		path := config.AIPath(filepath.Join(t.TempDir(), "inkgo"))
+		cfg, fresh, rec, err := LoadConfig(path)
+		if err != nil || !fresh || rec != nil || !reflect.DeepEqual(cfg, DefaultConfig()) {
+			t.Fatalf("LoadConfig(missing) = (%+v, fresh=%v, rec=%v, err=%v)", cfg, fresh, rec, err)
+		}
+	})
+
+	t.Run("preserves corrupt file once on SaveConfig", func(t *testing.T) {
+		path := config.AIPath(t.TempDir())
+		corrupt := []byte(`{"schema":99,"broken":`)
+		if err := os.WriteFile(path, corrupt, config.FilePerm); err != nil {
+			t.Fatal(err)
+		}
+		cfg, fresh, rec, err := LoadConfig(path)
+		if err == nil || fresh || rec == nil || !reflect.DeepEqual(cfg, DefaultConfig()) {
+			t.Fatalf("LoadConfig(corrupt) = (%+v, fresh=%v, rec=%v, err=%v)", cfg, fresh, rec, err)
+		}
+		if err := SaveConfig(path, cfg, rec); err != nil {
+			t.Fatalf("SaveConfig with recovery failed: %v", err)
+		}
+		// Second SaveConfig must not overwrite .unreadable.
+		cfg.Providers = append(cfg.Providers, Provider{ID: "local", Name: "Local", BaseURL: "http://localhost:11434/v1", Protocol: ProtocolChat})
+		if err := SaveConfig(path, cfg, rec); err != nil {
+			t.Fatalf("second SaveConfig failed: %v", err)
+		}
+		backup, err := os.ReadFile(path + ".unreadable")
+		if err != nil || string(backup) != string(corrupt) {
+			t.Fatalf(".unreadable = (%q, %v), want %q", backup, err, corrupt)
+		}
+	})
+
+	t.Run("SaveConfig aborts if Preserve fails", func(t *testing.T) {
+		path := config.AIPath(t.TempDir())
+		corrupt := []byte(`{"schema":99}`)
+		if err := os.WriteFile(path, corrupt, config.FilePerm); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Join(path+".unreadable", "keep"), config.DirPerm); err != nil {
+			t.Fatal(err)
+		}
+		cfg, _, rec, err := LoadConfig(path)
+		if err == nil || rec == nil {
+			t.Fatalf("expected error and recovery, got rec=%v err=%v", rec, err)
+		}
+		if err := SaveConfig(path, cfg, rec); err == nil {
+			t.Fatal("SaveConfig succeeded despite Preserve failure")
+		}
+		got, err := os.ReadFile(path)
+		if err != nil || string(got) != string(corrupt) {
+			t.Fatalf("corrupt original overwritten: (%q, %v)", got, err)
+		}
+	})
+}
+
 func TestSaveValidationPreservesExisting(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "providers.yaml")
+	path := config.AIPath(t.TempDir())
 	if err := Save(path, DefaultConfig()); err != nil {
 		t.Fatal(err)
 	}
@@ -112,14 +195,12 @@ func TestCredentialsNeverSerialize(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, value := range []any{cfg, client} {
-		for _, marshal := range []func(any) ([]byte, error){json.Marshal, yaml.Marshal} {
-			data, err := marshal(value)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if strings.Contains(string(data), secret) {
-				t.Fatal("serialized a credential")
-			}
+		data, err := json.Marshal(value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(data), secret) {
+			t.Fatal("serialized a credential")
 		}
 	}
 }
@@ -140,7 +221,7 @@ func TestKeychainAndEnvironment(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := loadKey(p, func(service, id string) (string, error) {
-				if service != "writer" || id != p.ID {
+				if service != config.KeyringService || id != p.ID {
 					t.Fatal("unexpected keychain account")
 				}
 				return tc.key, tc.err
@@ -165,7 +246,7 @@ func TestSetKeyNoPlaintextFallback(t *testing.T) {
 	called := false
 	err := setKey("local", secret, func(service, id, key string) error {
 		called = true
-		if service != "writer" || id != "local" || key != secret {
+		if service != config.KeyringService || id != "local" || key != secret {
 			t.Fatal("incorrect keychain values")
 		}
 		return errors.New(secret)
@@ -196,7 +277,7 @@ func TestSaveErrorsKeepMessages(t *testing.T) {
 	if err := os.WriteFile(blocked, nil, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := Save(filepath.Join(blocked, "providers.yaml"), DefaultConfig()); err == nil || !strings.HasPrefix(err.Error(), "model: mkdir configuration:") {
+	if err := Save(config.AIPath(blocked), DefaultConfig()); err == nil || !strings.HasPrefix(err.Error(), "model: mkdir configuration:") {
 		t.Fatalf("directory error = %v", err)
 	}
 	target := filepath.Join(dir, "target")

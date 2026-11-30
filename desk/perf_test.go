@@ -121,7 +121,7 @@ func streamingBench(b *testing.B, turns int, reasoning bool) {
 		}
 	}
 	s.Close()
-	a := newApp(filepath.Join(root, "providers.yaml"))
+	a := newApp(filepath.Join(root, "ai.json"))
 	if err = a.Open(filepath.Join(root, "work")); err != nil {
 		b.Fatal(err)
 	}

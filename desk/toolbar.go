@@ -29,7 +29,7 @@ func (a *App) themeSegments(c *ui.Context, fill bool) {
 			v, n string
 			s    *ui.SVG
 		}{{"", locales.LookSystem(), kit.IcMonitor}, {"light", locales.LookLight(), kit.IcSun}, {"dark", locales.LookDark(), kit.IcMoon}} {
-			on := a.shelf.Theme == m.v
+			on := a.machineSettings.Theme == m.v
 			b := ui.ButtonBase(c).Row().Height(kit.HSeg).Center().Gap(6).Padding(0, 10).Radius(kit.RXs).Shrink(0).Label("外观-" + m.n)
 			if fill {
 				b.Grow(1)
@@ -52,14 +52,17 @@ func (a *App) themeSegments(c *ui.Context, fill bool) {
 	})
 }
 
-// setTheme keeps the appearance chosen in the shelf, which is this
-// machine's, and applies it.
+// setTheme keeps the appearance chosen in machine settings, and applies it.
 func (a *App) setTheme(v string) {
-	if a.shelf.Theme == v {
+	a.settingsMu.Lock()
+	if a.machineSettings.Theme == v {
+		a.settingsMu.Unlock()
 		return
 	}
-	a.shelf.Theme = v
-	a.saveShelf()
+	a.machineSettings.Theme = v
+	err := a.saveMachineSettingsLocked()
+	a.settingsMu.Unlock()
+	a.warn(err)
 	if a.Appearance != nil {
 		a.Appearance(v)
 	}
@@ -67,7 +70,7 @@ func (a *App) setTheme(v string) {
 
 // Theme is the appearance chosen on this machine: "light", "dark", or
 // empty to follow the system.
-func (a *App) Theme() string { return a.shelf.Theme }
+func (a *App) Theme() string { return a.machineSettings.Theme }
 
 // selectionBar floats over the start of the selection with what acts on
 // it: the AI's rewrite, while it is on, and taking the words into the

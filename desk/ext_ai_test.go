@@ -32,7 +32,9 @@ func TestAIHasNoBookSwitchAndIgnoresPersistedBookOverride(t *testing.T) {
 	if err := a.extensions.SetBook("ai", false); err == nil {
 		t.Fatal("accepted per-book AI switch")
 	}
-	a.extStore.file(ext.Book{Dir: a.Store.Root()}).Switches = map[string]bool{"ai": false}
+	if err := (bookExtensions{a.extStore}).Save(ext.Book{Dir: a.Store.Root()}, map[string]bool{"ai": false}); err != nil {
+		t.Fatal(err)
+	}
 	if err := a.extensions.Open(ext.Book{}); err != nil {
 		t.Fatal(err)
 	}

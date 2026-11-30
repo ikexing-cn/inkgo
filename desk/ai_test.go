@@ -26,7 +26,7 @@ import (
 )
 
 func TestServiceModel(t *testing.T) {
-	a := newApp(filepath.Join(t.TempDir(), "providers.yaml"))
+	a := newApp(filepath.Join(t.TempDir(), "ai.json"))
 	defer a.Close()
 	for name, want := range map[string]string{
 		"deepseek/deepseek-flash":        "DeepSeek/deepseek-flash",
@@ -206,9 +206,8 @@ func penWith(a *App, f model.Completer) { penWithin(a, f, model.Builtin("deepsee
 
 // penWithin is penWith with a model of the limits m.
 func penWithin(a *App, f model.Completer, m model.Model) {
-	w := a.Store.Work()
-	w.Discussion = workspace.Selection{Provider: "deepseek", Model: "deepseek-flash", Effort: string(model.EffortHigh)}
-	if err := a.Store.SaveWork(w); err != nil {
+	_, writ := (extensionHost{a}).ModelSelections()
+	if err := (extensionHost{a}).SaveModelSelections(workspace.Selection{Provider: "deepseek", Model: "deepseek-flash", Effort: string(model.EffortHigh)}, writ); err != nil {
 		panic(err)
 	}
 	aiOf(a).Open = func(workspace.Selection, *workspace.Store) (inference.Model, error) {
@@ -844,18 +843,18 @@ func TestKeepPenBuildsOnlyInChangedFrames(t *testing.T) {
 		t.Fatal("invalidation built the pen")
 	}
 	frames(1)
-	w := a.Store.Work()
+	disc, writ := (extensionHost{a}).ModelSelections()
 	for i, change := range []func(){
-		func() { w.Writing = workspace.Selection{Provider: "deepseek", Model: "deepseek-flash"} },
-		func() { w.Writing.Model = "other" },
-		func() { w.Writing.Provider = "other" },
-		func() { w.Writing.Effort = "high" },
-		func() { w.Discussion.Model = "other" },
-		func() { w.Discussion.Provider = "other" },
-		func() { w.Discussion.Effort = "low" },
+		func() { writ = workspace.Selection{Provider: "deepseek", Model: "deepseek-flash"} },
+		func() { writ.Model = "other" },
+		func() { writ.Provider = "other" },
+		func() { writ.Effort = "high" },
+		func() { disc.Model = "other" },
+		func() { disc.Provider = "other" },
+		func() { disc.Effort = "low" },
 	} {
 		change()
-		if err := a.Store.SaveWork(w); err != nil {
+		if err := (extensionHost{a}).SaveModelSelections(disc, writ); err != nil {
 			t.Fatal(err)
 		}
 		frames(i + 2)

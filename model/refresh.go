@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"writer/config"
 	"writer/internal/atomicfile"
 )
 
@@ -79,7 +80,7 @@ func LoadModelCache(configPath string) {
 }
 
 func loadModelCache(dir string) bool {
-	file, err := os.Open(filepath.Join(dir, "models.json"))
+	file, err := os.Open(config.ModelsCachePath(dir))
 	if os.IsNotExist(err) {
 		return false
 	}
@@ -109,7 +110,7 @@ func refreshModels(ctx context.Context, dir, url string, client *http.Client, no
 func refreshModelsForce(ctx context.Context, dir, url string, client *http.Client, now time.Time, force bool) (result error) {
 	refreshMu.Lock()
 	defer refreshMu.Unlock()
-	statePath := filepath.Join(dir, "models-meta.json")
+	statePath := config.ModelsMetaPath(dir)
 	var state refreshState
 	if data, err := os.ReadFile(statePath); err == nil {
 		_ = json.Unmarshal(data, &state)
@@ -120,7 +121,7 @@ func refreshModelsForce(ctx context.Context, dir, url string, client *http.Clien
 	// Persist attempts too: failures must not produce repeated startup requests.
 	previousETag := state.ETag
 	state.Checked = now
-	if err := os.MkdirAll(dir, 0700); err != nil {
+	if err := os.MkdirAll(dir, config.DirPerm); err != nil {
 		return err
 	}
 	writeState := func() error {
@@ -128,7 +129,7 @@ func refreshModelsForce(ctx context.Context, dir, url string, client *http.Clien
 		if err != nil {
 			return err
 		}
-		return atomicfile.Write(statePath, append(data, '\n'), 0600)
+		return atomicfile.Write(statePath, append(data, '\n'), config.FilePerm)
 	}
 	defer func() {
 		if ctx.Err() != nil {
@@ -153,7 +154,8 @@ func refreshModelsForce(ctx context.Context, dir, url string, client *http.Clien
 		return err
 	}
 	// Do not allow 304 to strand a missing/corrupt cache forever.
-	if data, err := os.ReadFile(filepath.Join(dir, "models.json")); previousETag != "" && err == nil {
+	cachePath := config.ModelsCachePath(dir)
+	if data, err := os.ReadFile(cachePath); previousETag != "" && err == nil {
 		if _, err := parseDirectory(data, false); err == nil {
 			req.Header.Set("If-None-Match", previousETag)
 		}
@@ -176,7 +178,7 @@ func refreshModelsForce(ctx context.Context, dir, url string, client *http.Clien
 	if err != nil {
 		return &syncError{"data", err}
 	}
-	if err := atomicfile.Write(filepath.Join(dir, "models.json"), data, 0600); err != nil {
+	if err := atomicfile.Write(cachePath, data, config.FilePerm); err != nil {
 		return err
 	}
 	d := mustDirectory(data)

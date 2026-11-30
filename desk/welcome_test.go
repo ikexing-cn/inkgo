@@ -11,7 +11,7 @@ import (
 
 func readShelf(t *testing.T, a *App) shelf.Shelf {
 	t.Helper()
-	s, fresh, err := shelf.Load(a.books.file)
+	s, fresh, _, err := shelf.Load(a.books.file)
 	if err != nil || fresh {
 		t.Fatal(fresh, err)
 	}
@@ -245,7 +245,7 @@ func TestShelfFindsMovedWorks(t *testing.T) {
 // A shelf that does not read is reported and left as it was.
 func TestBrokenShelfIsNotOverwritten(t *testing.T) {
 	dir := t.TempDir()
-	config := filepath.Join(dir, "providers.yaml")
+	config := filepath.Join(dir, "ai.json")
 	if err := os.WriteFile(shelf.File(config), []byte("{"), 0644); err != nil {
 		t.Fatal(err)
 	}

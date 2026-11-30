@@ -1,9 +1,11 @@
 package desk
 
 import (
+	"path/filepath"
 	"reflect"
 	"slices"
 	"testing"
+	"writer/config"
 	"writer/ext/backup/backuptext"
 	"writer/ext/lore/loretext"
 
@@ -12,7 +14,6 @@ import (
 	"writer/ext/check/checktext"
 	"writer/internal/testshot"
 	"writer/locales"
-	"writer/shelf"
 )
 
 func TestAppearanceLanguageBelowColorListsOnlyAppLanguagesAndShowsSavedChoice(t *testing.T) {
@@ -25,7 +26,7 @@ func TestAppearanceLanguageBelowColorListsOnlyAppLanguagesAndShowsSavedChoice(t 
 	calls := 0
 	a.SetLocale = func(string) { calls++ }
 	for _, tag := range values {
-		a.shelf.Locale = tag
+		a.machineSettings.Locale = tag
 		tt.Frame()
 		color, ok := tt.Find("颜色")
 		if !ok {
@@ -55,7 +56,7 @@ func TestLanguageChoiceCallsHostAndPersistsEnglishThenSystem(t *testing.T) {
 	tt.Frame()
 	for _, choice := range []struct{ name, tag string }{{"English", "en"}, {"跟随系统", ""}} {
 		clickLanguage(t, tt, choice.name)
-		kept, fresh, err := shelf.Load(shelf.File(a.ai.ConfigFile()))
+		kept, fresh, _, err := config.LoadSettings(config.SettingsPath(filepath.Dir(a.ai.ConfigFile())))
 		if err != nil || fresh || kept.Locale != choice.tag || a.Locale() != choice.tag {
 			t.Fatal(kept.Locale, fresh, err)
 		}

@@ -15,7 +15,7 @@ func TestIsProsePath(t *testing.T) {
 		{"chapters/一.txt", true},
 		{"ext/outline/id.txt", false},
 		{"ext/lore/setting.jsonl", false},
-		{"ext.json", false},
+		{"book.yaml", false},
 		{"chapters/卷/一.txt", true},
 		{"chapters/一.outline.txt", false},
 		{"chapters/卷.outline.txt", false},

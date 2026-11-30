@@ -31,7 +31,7 @@ func TestModelUpdatesManualAndStatus(t *testing.T) {
 		}
 		w.Write([]byte(`{"openai":{"models":{"test":{"limit":{"context":9000,"output":100}}}}}`))
 	})}}
-	u := NewModelUpdates(t.TempDir()+"/providers.yaml", "https://example.com", client)
+	u := NewModelUpdates(filepath.Join(t.TempDir(), "ai.json"), "https://example.com", client)
 	defer u.Close()
 	if err := u.sync(context.Background(), false); err != nil || calls.Load() != 0 {
 		t.Fatal(err, calls.Load())
@@ -57,7 +57,7 @@ func TestModelUpdatesCoalesce(t *testing.T) {
 		<-release
 		w.WriteHeader(503)
 	})}}
-	u := NewModelUpdates(t.TempDir()+"/providers.yaml", "https://example.com", client)
+	u := NewModelUpdates(filepath.Join(t.TempDir(), "ai.json"), "https://example.com", client)
 	defer u.Close()
 	first := make(chan error, 1)
 	u.mu.Lock()
@@ -84,7 +84,7 @@ func TestModelUpdatesResumeAndPersist(t *testing.T) {
 	b, _ := json.Marshal(refreshState{Checked: now, Success: now.Add(-time.Hour), Failure: "connect"})
 	os.WriteFile(filepath.Join(dir, "models-meta.json"), b, 0600)
 	var calls atomic.Int32
-	u := NewModelUpdates(filepath.Join(dir, "providers.yaml"), "https://example.com", &http.Client{Transport: handlerTransport{http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { calls.Add(1); w.WriteHeader(503) })}})
+	u := NewModelUpdates(filepath.Join(dir, "ai.json"), "https://example.com", &http.Client{Transport: handlerTransport{http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { calls.Add(1); w.WriteHeader(503) })}})
 	defer u.Close()
 	if u.Status().Failure != "connect" || u.Status().Success.IsZero() {
 		t.Fatal(u.Status())

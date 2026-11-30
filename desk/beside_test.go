@@ -16,7 +16,7 @@ import (
 func TestPaneTabPreferences(t *testing.T) {
 	a, _, id := writingFixture(t, "灯灭了。")
 	config, root := a.ai.ConfigFile(), a.Store.Root()
-	path := a.Store.PrefsPath()
+	path := a.Store.StatePath()
 	if err := a.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -25,15 +25,15 @@ func TestPaneTabPreferences(t *testing.T) {
 		old  map[string]any
 		want paneTab
 	}{
-		{"legacy talk", map[string]any{"talk_tab": true}, paneTalk},
-		{"legacy fore", map[string]any{"fore_tab": true}, paneFore},
-		{"legacy fore wins", map[string]any{"talk_tab": true, "fore_tab": true}, paneFore},
-		{"named phone wins", map[string]any{"pane_tab": "phone.preview", "talk_tab": true, "fore_tab": true}, paneTab("phone.preview")},
+		{"named talk", map[string]any{"pane_tab": "talk"}, paneTalk},
+		{"named fore", map[string]any{"pane_tab": "fore"}, paneFore},
+		{"named phone", map[string]any{"pane_tab": "phone.preview"}, paneTab("phone.preview")},
 		{"named margin", map[string]any{"pane_tab": "margin"}, paneMargin},
 		{"named setting", map[string]any{"pane_tab": "setting"}, paneSetting},
-		{"empty tab falls back", map[string]any{"pane_tab": "", "talk_tab": true, "fore_tab": true}, paneMargin},
+		{"empty tab falls back", map[string]any{"pane_tab": ""}, paneMargin},
 		{"no remembered tab", map[string]any{}, paneMargin},
 		{"unknown tab falls back", map[string]any{"pane_tab": "unknown"}, paneMargin},
+		{"legacy fields rejected fall back", map[string]any{"talk_tab": true}, paneMargin},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.old["writing"], tc.old["chapter"] = true, id
@@ -99,11 +99,11 @@ func TestPaneTabPreferences(t *testing.T) {
 				t.Fatal("preview not restored", ct.Texts())
 			}
 			click(t, ct, "右栏-设定")
-			data, err = os.ReadFile(filepath.Join(root, ".writer", "desk.json"))
+			data, err = os.ReadFile(filepath.Join(root, ".inkgo", "state.json"))
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !strings.Contains(string(data), `"pane_tab":"setting"`) || strings.Contains(string(data), "talk_tab") || strings.Contains(string(data), "fore_tab") {
+			if !strings.Contains(string(data), `"pane_tab": "setting"`) || strings.Contains(string(data), "talk_tab") || strings.Contains(string(data), "fore_tab") {
 				t.Fatalf("setting should keep its named tab: %s", data)
 			}
 		})
@@ -119,7 +119,7 @@ type inspectedPrefs struct {
 func savedPrefs(t *testing.T, a *App) inspectedPrefs {
 	t.Helper()
 	var p prefs.Prefs
-	b, err := os.ReadFile(a.Store.PrefsPath())
+	b, err := os.ReadFile(a.Store.StatePath())
 	if err != nil {
 		t.Fatal(err)
 	}

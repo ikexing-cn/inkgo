@@ -1696,11 +1696,11 @@ func (msgs Messages) EditorOpenFirst() string {
 	return Catalog.Format(msgs.locale, "editorOpenFirst", nil)
 }
 
-// EditorNoWork says "该文件夹中没有作品（缺少 work.yaml）"
+// EditorNoWork says "该文件夹中没有作品（缺少 book.yaml）"
 // in the language the app shows.
 func EditorNoWork() string { return In(i18n.Locale()).EditorNoWork() }
 
-// EditorNoWork says "该文件夹中没有作品（缺少 work.yaml）"
+// EditorNoWork says "该文件夹中没有作品（缺少 book.yaml）"
 // in the language of msgs.
 func (msgs Messages) EditorNoWork() string {
 	return Catalog.Format(msgs.locale, "editorNoWork", nil)
@@ -5838,13 +5838,13 @@ func (msgs Messages) WorkspaceLegacySchema() string {
 	return Catalog.Format(msgs.locale, "workspaceLegacySchema", nil)
 }
 
-// ShelfNoBook says "该文件夹中没有作品（缺少 work.yaml）：{path}"
+// ShelfNoBook says "该文件夹中没有作品（缺少 book.yaml）：{path}"
 // in the language the app shows.
 //
 // Application error or display text; does not change saved book content.
 func ShelfNoBook(path string) string { return In(i18n.Locale()).ShelfNoBook(path) }
 
-// ShelfNoBook says "该文件夹中没有作品（缺少 work.yaml）：{path}"
+// ShelfNoBook says "该文件夹中没有作品（缺少 book.yaml）：{path}"
 // in the language of msgs.
 //
 // Application error or display text; does not change saved book content.

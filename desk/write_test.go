@@ -197,14 +197,16 @@ func TestExportTheWork(t *testing.T) {
 	if !strings.HasPrefix(noticeOf(a), "已导出 3 个文件到 ") {
 		t.Fatal(noticeOf(a))
 	}
-	data, err := os.ReadFile(filepath.Join(filepath.Dir(a.books.file), "ext.json"))
-	var saved extensionFile
+	data, err := os.ReadFile(a.settingsFile)
+	var saved struct {
+		ModuleSettings map[string]json.RawMessage `json:"module_settings"`
+	}
 	if err == nil {
 		err = json.Unmarshal(data, &saved)
 	}
 	var got exportext.Choices
 	if err == nil {
-		err = json.Unmarshal(saved.Settings["export.choices"], &got)
+		err = json.Unmarshal(saved.ModuleSettings["export.choices"], &got)
 	}
 	if err != nil || got != (exportext.Choices{Options: format.Options{Prose: true, Outline: true, Setting: true, Text: true}, Pen: "雨声"}) {
 		t.Fatalf("this machine keeps %+v %v", got, err)
@@ -226,13 +228,13 @@ func TestExportTheWork(t *testing.T) {
 }
 
 // A work never opened on this machine opens on its prose, as a new one
-// does, as the prototype opens every book; one fetched without .writer/
+// does, as the prototype opens every book; one fetched without .inkgo/
 // keeps where it was left all the same.
 func TestAWorkNewHereOpensOnItsProse(t *testing.T) {
 	a, _, _ := fixture(t)
 	root := a.Store.Root()
 	a.Close()
-	if err := os.RemoveAll(filepath.Join(root, ".writer")); err != nil {
+	if err := os.RemoveAll(filepath.Join(root, ".inkgo")); err != nil {
 		t.Fatal(err)
 	}
 	b := newApp(a.ai.ConfigFile())
@@ -243,14 +245,14 @@ func TestAWorkNewHereOpensOnItsProse(t *testing.T) {
 	if b.page != pageWrite {
 		t.Fatal("opened on", b.page)
 	}
-	// Where it was left is kept, though .writer/ was not there.
+	// Where it was left is kept, though .inkgo/ was not there.
 	tb := stillTester(b.View, 1266, 780)
 	tb.Frame()
 	if err := tb.Click("讨论"); err != nil {
 		t.Fatal(err)
 	}
 	tb.Frame()
-	if _, err := os.Stat(filepath.Join(root, ".writer", "desk.json")); err != nil || b.errorText() != "" {
+	if _, err := os.Stat(filepath.Join(root, ".inkgo", "state.json")); err != nil || b.errorText() != "" {
 		t.Fatal(err, b.errorText())
 	}
 	b.openCreate()
@@ -340,7 +342,7 @@ func TestWritingSwitchesKeepAsTicked(t *testing.T) {
 	if shownEditor(a).PredictOnDemand() {
 		t.Fatal("automatic continuation was not applied")
 	}
-	raw, err := os.ReadFile(filepath.Join(a.Store.Root(), "ext.json"))
+	raw, err := os.ReadFile(filepath.Join(a.Store.Root(), ".inkgo", "state.json"))
 	if err != nil || !strings.Contains(string(raw), "continue.automatic") {
 		t.Fatal(string(raw), err)
 	}

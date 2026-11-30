@@ -1,4 +1,4 @@
-// Package archive copies a work, all of it but .writer/, into one zip file
+// Package archive copies a work, all of it but .inkgo/, into one zip file
 // in a folder of the author's choosing, keeps the latest few, and unpacks
 // one again to compare or restore.
 package archive
@@ -86,7 +86,7 @@ type Files struct {
 	Sum  string // of the paths and contents, to skip a backup like the last
 }
 
-// Read reads the work's files under root, all but .writer/, in order. The
+// Read reads the work's files under root, all but .inkgo/, in order. The
 // caller holds the Store still for a consistent snapshot.
 func Read(root string) (Files, error) {
 	var out Files
@@ -100,7 +100,7 @@ func Read(root string) (Files, error) {
 		}
 		rel = filepath.ToSlash(rel)
 		if d.IsDir() {
-			if rel == ".writer" {
+			if rel == ".inkgo" {
 				return filepath.SkipDir
 			}
 			return nil
@@ -301,23 +301,23 @@ func Prune(dir, work string, keep int) error {
 }
 
 // Unpack writes the files of the backup at p into the empty folder into,
-// with an empty .writer/ beside them, so it opens as a work.
+// with an empty .inkgo/ beside them, so it opens as a work.
 func Unpack(p, into string) error {
 	z, err := zip.OpenReader(p)
 	if err != nil {
 		return err
 	}
 	defer z.Close()
-	if err = os.MkdirAll(filepath.Join(into, ".writer"), 0755); err != nil {
+	if err = os.MkdirAll(filepath.Join(into, ".inkgo"), 0o700); err != nil {
 		return err
 	}
 	for _, f := range z.File {
 		// A name is taken as this system reads it: one that is a path of
 		// its own here, as with the other system's separator or a drive
-		// before it, would be written outside into, or into .writer/.
+		// before it, would be written outside into, or into .inkgo/.
 		local := filepath.FromSlash(f.Name)
 		first, _, _ := strings.Cut(local, string(filepath.Separator))
-		if !fs.ValidPath(f.Name) || !filepath.IsLocal(local) || strings.EqualFold(first, ".writer") || strings.HasSuffix(f.Name, "/") {
+		if !fs.ValidPath(f.Name) || !filepath.IsLocal(local) || strings.EqualFold(first, ".inkgo") || strings.HasSuffix(f.Name, "/") {
 			return fmt.Errorf("%s: unexpected entry %q", p, f.Name)
 		}
 		dst := filepath.Join(into, local)

@@ -1,12 +1,10 @@
 package desk
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 	"writer/ext/backup/backuptext"
 
 	"github.com/egoist/mygo/ui"
@@ -14,7 +12,6 @@ import (
 	"writer/ext"
 	"writer/ext/backup/archive"
 	"writer/ext/hostapi"
-	"writer/shelf"
 )
 
 func TestDeskAssemblyIncludesBackupWithoutFirstOpenQuestion(t *testing.T) {
@@ -237,53 +234,9 @@ func TestBackupFailureIgnoreIsClearedOnlyAfterSuccess(t *testing.T) {
 	if len(a.pendingGroups()) != 1 {
 		t.Fatal("next failure suppressed")
 	}
-	prefs, err := os.ReadFile(filepath.Join(a.Store.Root(), ".writer", "desk.json"))
+	prefs, err := os.ReadFile(filepath.Join(a.Store.Root(), ".inkgo", "state.json"))
 	if err != nil || strings.Contains(string(prefs), key) {
 		t.Fatal("ignore not cleared on disk", err)
-	}
-}
-
-func TestLegacyBookArchiveSettingsMigrateOnceWithoutReplacingExistingFolders(t *testing.T) {
-	root := t.TempDir()
-	bookA := extensionBook(t)
-	bookB := extensionBook(t)
-	local := newExtensionStore(root, func(err error) { t.Fatal(err) })
-	savedPath := bookA + string(os.PathSeparator) + "."
-	existing, _ := json.Marshal(map[string]archive.Settings{savedPath: {Dir: "keep", Keep: 90}})
-	local.Save(ext.Book{}, "backup.choices", existing)
-	legacy, _ := json.Marshal(archive.Settings{Dir: "old", OnClose: true, Daily: true, Keep: 10, Last: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)})
-	old := shelf.Shelf{Books: []shelf.Book{{Path: bookA, MovedBackup: legacy}, {Path: bookB, MovedBackup: legacy}}}
-	path := filepath.Join(root, "works.json")
-	if err := old.Save(path); err != nil {
-		t.Fatal(err)
-	}
-	a := testApp(ai.New(filepath.Join(root, "providers.yaml")))
-	defer a.Close()
-	data, ok := a.extStore.Load(ext.Book{}, "backup.choices")
-	if !ok {
-		t.Fatal("settings missing")
-	}
-	var choices map[string]archive.Settings
-	if err := json.Unmarshal(data, &choices); err != nil {
-		t.Fatal(err)
-	}
-	if choices[savedPath].Dir != "keep" || choices[bookB].Dir != "old" || !choices[bookB].OnClose || !choices[bookB].Daily || choices[bookB].Keep != 10 || choices[bookB].Last.IsZero() {
-		t.Fatal(choices)
-	}
-	cleaned, err := os.ReadFile(path)
-	if err != nil || strings.Contains(string(cleaned), "backup") {
-		t.Fatal(string(cleaned), err)
-	}
-	if changed, err := a.shelf.MigrateExtensions(a.extStore.migrate, a.extStore.mergeMigration); err != nil || changed {
-		t.Fatal("migration repeated", changed, err)
-	}
-	requireExtension(t, a.Open(bookB))
-	if s, ok := backupOf(a).Settings(); !ok || s.Dir != "old" || s.Keep != 10 {
-		t.Fatal(s, ok)
-	}
-	// The persisted extension setting remains local, outside the book.
-	if _, err := os.Stat(filepath.Join(bookB, "ext.json")); !os.IsNotExist(err) {
-		t.Fatal("local choices leaked into book", err)
 	}
 }
 

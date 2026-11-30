@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"writer/config"
 	"writer/desk/kit"
-	"writer/shelf"
 )
 
 // Zoom keys work off the writing page and keep the scale for the next start.
@@ -17,7 +17,7 @@ func TestZoomKeysKeepTheScaleOnThisMachine(t *testing.T) {
 	tt.Key(ui.Cmd, ui.KeyEqual)
 	tt.Key(ui.Cmd, ui.KeyEqual)
 	tt.Frame()
-	s, _, err := shelf.Load(a.books.file)
+	s, _, _, err := config.LoadSettings(a.settingsFile)
 	if err != nil || a.Zoom() != 1.25 || s.Zoom != 1.25 || !slices.Equal(changed, []float32{1.1, 1.25}) {
 		t.Fatalf("zoom %v, saved %v, changes %v, error %v", a.Zoom(), s.Zoom, changed, err)
 	}
@@ -30,7 +30,7 @@ func TestZoomKeysKeepTheScaleOnThisMachine(t *testing.T) {
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.Key0)
 	tt.Frame()
-	s, _, err = shelf.Load(a.books.file)
+	s, _, _, err = config.LoadSettings(a.settingsFile)
 	if err != nil || a.Zoom() != 1 || s.Zoom != 0 || cmdZoomReset.available(a) {
 		t.Fatalf("actual size: %v, saved %v, error %v", a.Zoom(), s.Zoom, err)
 	}
@@ -112,7 +112,7 @@ func TestZoomStopsAtTheScreenAndTheLastStep(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			a, tt, _ := fixture(t)
 			tt.SetSize(2100, 1450)
-			a.shelf.Zoom, a.ZoomFits = tc.zoom, tc.fits
+			a.machineSettings.Zoom, a.ZoomFits = tc.zoom, tc.fits
 			tt.Frame()
 			if err := clickMenu(tt, "视图", "菜单-"+tc.row); err != nil {
 				t.Fatal(err)

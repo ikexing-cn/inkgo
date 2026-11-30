@@ -144,7 +144,7 @@
   "editorSettledKeep": "Kept the editor version. The disk text is saved as a snapshot.",
   "editorSavedNewTop": "Saved as a new chapter at the end of the top level",
   "editorOpenFirst": "Open a chapter first",
-  "editorNoWork": "This folder has no book (work.yaml is missing)",
+  "editorNoWork": "This folder has no book (book.yaml is missing)",
   "editorOutputTooLong": "The reply went over the model's 128K maximum output (including thinking)",
   "editorOutputTooLongHint": "Raise it in Settings under AI.",
   "editorModelListFailed": "Couldn't load the model list",
@@ -499,7 +499,7 @@
   "workspaceSettingChanged": "The lore changed again and cannot be undone",
   "workspaceChangedOutside": "This chapter changed outside the app and was not saved",
   "workspaceLegacySchema": "schema: This book uses the old schema 1 (idea cards) and has not been migrated. Create a new book.",
-  "shelfNoBook": "There is no book in this folder (work.yaml is missing): {path}",
+  "shelfNoBook": "There is no book in this folder (book.yaml is missing): {path}",
   "bookLanguageUnsupported": "Book language “{language}” is not supported. Use zh-Hans or en.",
   "@bookLanguageUnsupported": {
     "placeholders": {

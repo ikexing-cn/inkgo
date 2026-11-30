@@ -25,13 +25,25 @@ func validSchema(n int) error {
 	return nil
 }
 
-// validEffort mirrors model.Efforts; workspace stays free of model clients.
-func validEffort(e string) bool {
+// ValidEffort reports whether e is an empty default or a supported reasoning effort.
+// It mirrors model.Efforts; workspace stays free of model clients.
+func ValidEffort(e string) bool {
 	switch e {
 	case "", "low", "high", "max":
 		return true
 	}
 	return false
+}
+
+// ValidateSelection checks that sel pairs provider and model and uses a valid effort.
+func ValidateSelection(sel Selection) error {
+	if (sel.Provider == "") != (sel.Model == "") {
+		return fmt.Errorf("provider and model must be specified together")
+	}
+	if !ValidEffort(sel.Effort) {
+		return fmt.Errorf("effort: invalid %q", sel.Effort)
+	}
+	return nil
 }
 
 func validateWork(w Work) error {
@@ -59,14 +71,6 @@ func validateWork(w Work) error {
 	}
 	if !seen[w.Language.OtherCategory()] {
 		return fmt.Errorf("categories: must include %q", w.Language.OtherCategory())
-	}
-	for name, sel := range map[string]Selection{"discussion": w.Discussion, "writing": w.Writing} {
-		if (sel.Provider == "") != (sel.Model == "") {
-			return fmt.Errorf("%s: provider and model must be specified together", name)
-		}
-		if !validEffort(sel.Effort) {
-			return fmt.Errorf("%s.effort: invalid %q", name, sel.Effort)
-		}
 	}
 	return nil
 }
@@ -140,7 +144,7 @@ func validateEvent(e Event) error {
 	if e.Capped && e.Role != RoleAssistant {
 		return fmt.Errorf("capped: only a reply is capped")
 	}
-	if !validEffort(e.Effort) {
+	if !ValidEffort(e.Effort) {
 		return fmt.Errorf("effort: invalid %q", e.Effort)
 	}
 	if e.Role == RoleUser && (e.Model != "" || e.Effort != "" || e.Reasoning != "" || len(e.Context) > 0 || len(e.Omitted) > 0) {

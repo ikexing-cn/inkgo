@@ -56,7 +56,7 @@ func TestNewBookLanguageChoicePersistsBeforeFirstOpen(t *testing.T) {
 			if w.Language != language || w.Categories[len(w.Categories)-1].Name != language.OtherCategory() {
 				t.Fatal(w)
 			}
-			data, err := os.ReadFile(filepath.Join(a.Store.Root(), "work.yaml"))
+			data, err := os.ReadFile(filepath.Join(a.Store.Root(), "book.yaml"))
 			if err != nil || !strings.Contains(string(data), "language: "+string(language)+"\n") {
 				t.Fatal(string(data), err)
 			}

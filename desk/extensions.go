@@ -70,12 +70,7 @@ func (a *App) initExtensions(mods []ext.Module) {
 	if a.configFile != "" {
 		root = filepath.Dir(a.configFile)
 	}
-	a.extStore = newExtensionStore(root, a.extensionError)
-	changed, migrationErr := a.shelf.MigrateExtensions(a.extStore.migrate, a.extStore.mergeMigration)
-	a.extensionError(migrationErr)
-	if changed {
-		a.saveShelf()
-	}
+	a.extStore = newAppExtensionStore(a, a.extensionError)
 	names := map[string]func() string{}
 	for _, mod := range mods {
 		name := mod.Name
@@ -160,6 +155,37 @@ func (h extensionHost) Dir() string {
 		return ""
 	}
 	return h.a.Store.Root()
+}
+
+func (h extensionHost) ModelSelections() (discussion, writing workspace.Selection) {
+	if h.a.Store == nil {
+		return workspace.Selection{}, workspace.Selection{}
+	}
+	h.a.stateMu.Lock()
+	if !h.a.selectionsLoaded {
+		p := h.a.readPrefsLocked(h.a.Store.StatePath(), h.a.extensionError)
+		h.a.discussionSel, h.a.writingSel, h.a.selectionsLoaded = p.Discussion, p.WritingModel, true
+	}
+	d, w := h.a.discussionSel, h.a.writingSel
+	h.a.stateMu.Unlock()
+	return d, w
+}
+
+func (h extensionHost) SaveModelSelections(discussion, writing workspace.Selection) error {
+	if h.a.Store == nil {
+		return nil
+	}
+	path := h.a.Store.StatePath()
+	h.a.stateMu.Lock()
+	defer h.a.stateMu.Unlock()
+	p := h.a.readPrefsLocked(path, h.a.extensionError)
+	p.Discussion = discussion
+	p.WritingModel = writing
+	if err := h.a.writePrefsLocked(p, path); err != nil {
+		return err
+	}
+	h.a.discussionSel, h.a.writingSel, h.a.selectionsLoaded = discussion, writing, true
+	return nil
 }
 
 func (h extensionHost) Colors() *kit.Palette { return h.a.pal }

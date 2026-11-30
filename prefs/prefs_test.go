@@ -1,75 +1,143 @@
 package prefs
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
+
+	"writer/config"
+	"writer/workspace"
 )
 
 func TestLoadPreferences(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "desk.json")
-	if p := Load(path); !p.Writing {
-		t.Fatal("new work should open on prose")
+	path := config.BookStatePath(t.TempDir())
+	if p := Load(path); !p.Writing || p.Unreadable() {
+		t.Fatalf("new work should open on prose cleanly: %+v", p)
 	}
+	if err := os.MkdirAll(filepath.Dir(path), config.DirPerm); err != nil {
+		t.Fatal(err)
+	}
+
 	for _, tc := range []struct {
-		data, tab string
-		writing   bool
+		name       string
+		data       string
+		tab        string
+		writing    bool
+		unreadable bool
 	}{
-		{`{}`, "", false},
-		{`{`, "", true},
-		{`{"talk_tab":true}`, "talk", false},
-		{`{"talk_tab":true,"fore_tab":true}`, "fore", false},
-		{`{"pane_tab":"","fore_tab":true}`, "", false},
-		{`{"pane_tab":"phone","talk_tab":true,"writing":true}`, "phone", true},
+		{"empty object", `{}`, "", false, false},
+		{"malformed", `{`, "", true, true},
+		{"legacy talk_tab rejected", `{"talk_tab":true}`, "", true, true},
+		{"legacy fore_tab rejected", `{"fore_tab":true}`, "", true, true},
+		{"legacy auto_predict rejected", `{"auto_predict":true}`, "", true, true},
+		{"legacy late_after rejected", `{"late_after":5}`, "", true, true},
+		{"trailing content rejected", `{}{}`, "", true, true},
+		{"invalid discussion selection rejected", `{"discussion":{"provider":"openai"}}`, "", true, true},
+		{"invalid writing effort rejected", `{"writing_model":{"provider":"openai","model":"gpt-5","effort":"bogus"}}`, "", true, true},
+		{"valid state", `{"pane_tab":"phone","writing":true}`, "phone", true, false},
 	} {
-		if err := os.WriteFile(path, []byte(tc.data), 0600); err != nil {
-			t.Fatal(err)
-		}
-		if p := Load(path); p.PaneTab != tc.tab || p.Writing != tc.writing {
-			t.Fatalf("%s: %+v", tc.data, p)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			if err := os.WriteFile(path, []byte(tc.data), config.FilePerm); err != nil {
+				t.Fatal(err)
+			}
+			p := Load(path)
+			if p.PaneTab != tc.tab || p.Writing != tc.writing || p.Unreadable() != tc.unreadable {
+				t.Fatalf("%s: got %+v (unreadable=%v)", tc.data, p, p.Unreadable())
+			}
+			if tc.unreadable && p.Recovery() == nil {
+				t.Fatalf("%s: expected non-nil Recovery", tc.data)
+			}
+		})
 	}
 }
 
 func TestPreferencesKeepJSONValues(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "desk.json")
-	p := Prefs{SettingHidden: true, Chapter: "chapter", Tabs: []string{"chapter"}, Writing: true, PaneTab: "phone", Carets: map[string]int{"chapter": 3}}
-	want := `{"setting_hidden":true,"chapter":"chapter","tabs":["chapter"],"writing":true,"pane_tab":"phone","carets":{"chapter":3}}`
+	bookDir := t.TempDir()
+	path := config.BookStatePath(bookDir)
+	p := Prefs{
+		SettingHidden: true,
+		Chapter:       "chapter",
+		Tabs:          []string{"chapter"},
+		Writing:       true,
+		PaneTab:       "phone",
+		Carets:        map[string]int{"chapter": 3},
+		Discussion:    workspace.Selection{Provider: "deepseek", Model: "deepseek-chat", Effort: "low"},
+		WritingModel:  workspace.Selection{Provider: "anthropic", Model: "claude-sonnet", Effort: "high"},
+		Switches:      map[string]bool{"ai": false, "story": true},
+		ModuleSettings: map[string]json.RawMessage{
+			"export": json.RawMessage(`{"pen":"雨声"}`),
+		},
+		Extensions: map[string]json.RawMessage{
+			"story": json.RawMessage(`{"tab":"lore"}`),
+		},
+	}
 	if err := p.Save(path); err != nil {
 		t.Fatal(err)
 	}
-	got, err := os.ReadFile(path)
+	gotRaw, err := os.ReadFile(path)
 	if err != nil {
-		t.Fatalf("%s: %v", got, err)
+		t.Fatalf("%s: %v", gotRaw, err)
 	}
-	var gotJSON, wantJSON any
-	if err := json.Unmarshal(got, &gotJSON); err != nil {
-		t.Fatal(err)
+	if !strings.HasSuffix(string(gotRaw), "\n") || !strings.Contains(string(gotRaw), "\n  ") {
+		t.Fatalf("expected formatted JSON with trailing newline, got:\n%s", gotRaw)
 	}
-	if err := json.Unmarshal([]byte(want), &wantJSON); err != nil {
-		t.Fatal(err)
+	if runtime.GOOS != "windows" {
+		dirInfo, err := os.Stat(filepath.Dir(path))
+		if err != nil || dirInfo.Mode().Perm() != config.DirPerm {
+			t.Fatalf("dir perm = (%v, %v)", dirInfo, err)
+		}
+		fileInfo, err := os.Stat(path)
+		if err != nil || fileInfo.Mode().Perm() != config.FilePerm {
+			t.Fatalf("file perm = (%v, %v)", fileInfo, err)
+		}
 	}
-	if !reflect.DeepEqual(gotJSON, wantJSON) {
-		t.Fatalf("got %s, want %s", got, want)
+
+	q := Load(path)
+	if q.Unreadable() || q.Carets["chapter"] != 3 ||
+		q.Discussion != p.Discussion || q.WritingModel != p.WritingModel ||
+		!reflect.DeepEqual(q.Switches, p.Switches) {
+		t.Fatalf("loaded mismatch: %+v", q)
 	}
-	if err := json.Unmarshal(got, &p); err != nil {
-		t.Fatal(err)
+	var gotMod, wantMod bytes.Buffer
+	_ = json.Compact(&gotMod, q.ModuleSettings["export"])
+	_ = json.Compact(&wantMod, p.ModuleSettings["export"])
+	if gotMod.String() != wantMod.String() {
+		t.Fatalf("ModuleSettings = %s, want %s", gotMod.String(), wantMod.String())
 	}
-	if q := Load(path); q.Carets["chapter"] != 3 {
-		t.Fatal(q)
+	var gotExt, wantExt bytes.Buffer
+	_ = json.Compact(&gotExt, q.Extensions["story"])
+	_ = json.Compact(&wantExt, p.Extensions["story"])
+	if gotExt.String() != wantExt.String() {
+		t.Fatalf("Extensions = %s, want %s", gotExt.String(), wantExt.String())
 	}
-	if err := (Prefs{}).Save(filepath.Join(path, "desk.json")); err == nil {
+
+	if err := (Prefs{}).Save(filepath.Join(path, "state.json")); err == nil {
 		t.Fatal("write failure lost")
+	}
+}
+
+func TestPreferencesSaveValidatesSelections(t *testing.T) {
+	path := config.BookStatePath(t.TempDir())
+	if err := (Prefs{Discussion: workspace.Selection{Provider: "openai"}}).Save(path); err == nil {
+		t.Fatal("Save accepted incomplete Discussion selection")
+	}
+	if err := (Prefs{WritingModel: workspace.Selection{Provider: "openai", Model: "gpt-5", Effort: "invalid"}}).Save(path); err == nil {
+		t.Fatal("Save accepted invalid WritingModel effort")
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("invalid Save created file: %v", err)
 	}
 }
 
 // What the desk remembers of a work is written whole: the file is put in
 // place of the last, with nothing left beside it.
 func TestPrefsAreWrittenWhole(t *testing.T) {
-	path := filepath.Join(t.TempDir(), ".writer", "desk.json")
+	path := config.BookStatePath(t.TempDir())
 	p := Prefs{Chapter: "chapter"}
 	if err := p.Save(path); err != nil {
 		t.Fatal(err)
@@ -84,12 +152,15 @@ func TestPrefsAreWrittenWhole(t *testing.T) {
 }
 
 func TestUnreadablePreferencesPreserveOriginalOnce(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "desk.json")
-	original := []byte("{ broken\n")
-	if err := os.WriteFile(path, original, 0600); err != nil {
+	path := config.BookStatePath(t.TempDir())
+	if err := os.MkdirAll(filepath.Dir(path), config.DirPerm); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path+".unreadable", []byte("older"), 0600); err != nil {
+	original := []byte("{ broken\n")
+	if err := os.WriteFile(path, original, config.FilePerm); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path+".unreadable", []byte("older"), config.FilePerm); err != nil {
 		t.Fatal(err)
 	}
 	p := Load(path)
@@ -112,9 +183,9 @@ func TestUnreadablePreferencesPreserveOriginalOnce(t *testing.T) {
 }
 
 func TestReadFailurePreservesBytesWhenReadingRecovers(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "desk.json")
+	path := config.BookStatePath(t.TempDir())
 	// A directory gives a deterministic I/O read failure, including as root.
-	if err := os.Mkdir(path, 0700); err != nil {
+	if err := os.MkdirAll(path, config.DirPerm); err != nil {
 		t.Fatal(err)
 	}
 	p := Load(path)
@@ -125,7 +196,7 @@ func TestReadFailurePreservesBytesWhenReadingRecovers(t *testing.T) {
 		t.Fatal(err)
 	}
 	original := `{"extensions":{"inactive":{"raw":123}}}`
-	if err := os.WriteFile(path, []byte(original), 0600); err != nil {
+	if err := os.WriteFile(path, []byte(original), config.FilePerm); err != nil {
 		t.Fatal(err)
 	}
 	if err := p.Save(path); err != nil {

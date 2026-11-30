@@ -10,7 +10,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	talkmod "writer/ext/talk"
 
 	"writer/ext/ai/aiapi"
 	discussion "writer/ext/talk/engine"
@@ -98,9 +97,9 @@ func TestSetupErrorsCrossThePort(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	s := New(filepath.Join(t.TempDir(), "bad.yaml"))
+	s := New(filepath.Join(t.TempDir(), "bad.json"))
 	s.cfg = model.DefaultConfig()
-	if err = os.WriteFile(s.file, []byte("schema: ["), 0600); err != nil {
+	if err = os.WriteFile(s.file, []byte(`{"schema": [`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	for name, request := range map[string]func() error{
@@ -109,7 +108,7 @@ func TestSetupErrorsCrossThePort(t *testing.T) {
 		"key":             func() error { return s.SetKey("invalid id", "unused") },
 		"catalog service": func() error { _, err := s.Catalog("missing"); return err },
 		"talk model": func() error {
-			_, err := talkmod.Build(s, st, aiapi.Material{Setting: true, Outline: true}, nil, nil, nil, nil)
+			_, err := s.Model(st, aiapi.RoleTalk)
 			return err
 		},
 		"writing model":    func() error { _, err := s.Pen(st, aiapi.Material{Setting: true, Outline: true}); return err },
@@ -185,11 +184,9 @@ func TestModelHandleRecordsEveryOutcomeAndFullTraces(t *testing.T) {
 		{Text: "够了。", Usage: model.Usage{Input: 10, Output: 2}},
 	}, st, "deepseek/deepseek-flash", nil, trace, nil, func() func(aiapi.Call) { return func(call aiapi.Call) { _ = call.Store.Log(call.Record) } }}
 	service := New("")
-	w := st.Work()
-	w.Discussion = workspace.Selection{Provider: "deepseek", Model: "deepseek-flash"}
-	if err := st.SaveWork(w); err != nil {
-		t.Fatal(err)
-	}
+	service.BindSelections(func(*workspace.Store) (workspace.Selection, workspace.Selection) {
+		return workspace.Selection{Provider: "deepseek", Model: "deepseek-flash"}, workspace.Selection{}
+	})
 	service.Open = func(workspace.Selection, *workspace.Store) (inference.Model, error) {
 		return inference.Model{Completer: m}, nil
 	}
@@ -252,12 +249,10 @@ func TestOffBuildsNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	w := st.Work()
-	w.Discussion = workspace.Selection{Provider: "deepseek", Model: "deepseek-flash"}
-	if err := st.SaveWork(w); err != nil {
-		t.Fatal(err)
-	}
 	s := New("")
+	s.BindSelections(func(*workspace.Store) (workspace.Selection, workspace.Selection) {
+		return workspace.Selection{Provider: "deepseek", Model: "deepseek-flash"}, workspace.Selection{}
+	})
 	var built atomic.Int32
 	s.Open = func(workspace.Selection, *workspace.Store) (inference.Model, error) {
 		built.Add(1)
@@ -268,7 +263,7 @@ func TestOffBuildsNothing(t *testing.T) {
 	if _, err := s.Catalog("deepseek"); !errors.Is(err, ErrOff) {
 		t.Fatalf("catalog: %v", err)
 	}
-	if _, err := talkmod.Build(s, st, aiapi.Material{Setting: true, Outline: true}, nil, nil, nil, nil); !errors.Is(err, ErrOff) {
+	if _, err := s.Model(st, aiapi.RoleTalk); !errors.Is(err, ErrOff) {
 		t.Fatalf("talk: %v", err)
 	}
 	if _, err := s.Pen(st, aiapi.Material{Setting: true, Outline: true}); !errors.Is(err, ErrOff) {
@@ -292,11 +287,6 @@ func TestSendingDoesNotReadTheSwitch(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	w := st.Work()
-	w.Discussion = workspace.Selection{Provider: "deepseek", Model: "deepseek-flash"}
-	if err = st.SaveWork(w); err != nil {
-		t.Fatal(err)
-	}
 	if _, err = st.Revise(workspace.Revision{By: workspace.ByAuthor, Ops: []workspace.Op{
 		{Op: workspace.OpAdd, Place: workspace.PlaceBody, Category: "规则", Text: "城市总在下雨"},
 	}}); err != nil {
@@ -311,15 +301,19 @@ func TestSendingDoesNotReadTheSwitch(t *testing.T) {
 	}
 	sent := errors.New("fake request")
 	s := New("")
+	s.BindSelections(func(*workspace.Store) (workspace.Selection, workspace.Selection) {
+		return workspace.Selection{Provider: "deepseek", Model: "deepseek-flash"}, workspace.Selection{}
+	})
 	s.Open = func(workspace.Selection, *workspace.Store) (inference.Model, error) {
 		return inference.Model{Completer: failingRequest{sent}, Model: model.Model{Window: 32000, Output: 4000}}, nil
 	}
 	var reads int
 	s.BindSwitch(func() bool { reads++; return true })
-	talk, err := talkmod.Build(s, st, aiapi.Material{Setting: true, Outline: true}, nil, nil, nil, nil)
+	m, err := s.Model(st, aiapi.RoleTalk)
 	if err != nil {
 		t.Fatal(err)
 	}
+	talk := &discussion.Engine{Store: st, Talk: m, Material: aiapi.Material{Setting: true, Outline: true}}
 	pen, err := s.Pen(st, aiapi.Material{Setting: true, Outline: true})
 	if err != nil {
 		t.Fatal(err)
@@ -365,5 +359,67 @@ func TestFailedRequestIsRecordedInTheWordsTheAuthorSaw(t *testing.T) {
 	records, err := st.Records()
 	if err != nil || len(records) != 1 || records[0].Error != "shown: model: refused" {
 		t.Fatal(records, err)
+	}
+}
+
+func TestExplicitSelectionsAndCorruptConfigRecovery(t *testing.T) {
+	st, err := workspace.Create(t.TempDir(), "Book", "Fantasy", "zh-Hans")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	// WritingSelection falls back to discussion provider/model while keeping writing effort.
+	gotSel := WritingSelection(
+		workspace.Selection{Provider: "deepseek", Model: "deepseek-flash", Effort: "high"},
+		workspace.Selection{Effort: "low"},
+	)
+	if gotSel != (workspace.Selection{Provider: "deepseek", Model: "deepseek-flash", Effort: "low"}) {
+		t.Fatalf("WritingSelection fallback = %+v", gotSel)
+	}
+	explicit := workspace.Selection{Provider: "kimi", Model: "kimi-k3", Effort: "max"}
+	if got := WritingSelection(workspace.Selection{Provider: "deepseek", Model: "deepseek-flash"}, explicit); got != explicit {
+		t.Fatalf("WritingSelection explicit = %+v", got)
+	}
+
+	dir := t.TempDir()
+	aiPath := filepath.Join(dir, "ai.json")
+	corrupt := []byte(`{"schema":99}`)
+	if err := os.WriteFile(aiPath, corrupt, 0600); err != nil {
+		t.Fatal(err)
+	}
+	s := New(aiPath)
+	if err := s.Reload(); err == nil {
+		t.Fatal("expected error loading corrupt ai.json")
+	}
+	// Reload fell back to DefaultConfig in memory; SaveProvider preserves .unreadable before writing.
+	if err := s.SaveProvider(aiapi.Provider{ID: "local", Name: "Local", BaseURL: "http://localhost:11434/v1", Protocol: "chat"}); err != nil {
+		t.Fatalf("SaveProvider after corrupt Reload: %v", err)
+	}
+	if backup, err := os.ReadFile(aiPath + ".unreadable"); err != nil || string(backup) != string(corrupt) {
+		t.Fatalf(".unreadable = (%q, %v), want %q", backup, err, corrupt)
+	}
+
+	var opened []workspace.Selection
+	s.Open = func(sel workspace.Selection, _ *workspace.Store) (inference.Model, error) {
+		opened = append(opened, sel)
+		return inference.Model{Name: sel.Provider + "/" + sel.Model, Effort: model.Effort(sel.Effort)}, nil
+	}
+	if _, err := s.ModelFor(st, workspace.Selection{}, aiapi.RoleTalk); err == nil {
+		t.Fatal("expected error for empty talk selection")
+	}
+	if _, err := s.PenFor(st, workspace.Selection{}, aiapi.Material{}); err == nil {
+		t.Fatal("expected error for empty writing selection")
+	}
+	h, err := s.ModelFor(st, explicit, aiapi.RoleTalk)
+	if err != nil || h.Name != "kimi/kimi-k3" || h.Effort != model.EffortMax {
+		t.Fatalf("ModelFor = (%+v, %v)", h, err)
+	}
+	p, err := s.PenFor(st, gotSel, aiapi.Material{Setting: true})
+	if err != nil || p.Name() != "deepseek/deepseek-flash" || p.Effort() != "low" {
+		t.Fatalf("PenFor = (%v, %v)", p, err)
+	}
+	if len(opened) != 2 || opened[0] != explicit || opened[1] != gotSel {
+		t.Fatalf("opened selections = %+v", opened)
 	}
 }

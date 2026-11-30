@@ -284,7 +284,7 @@ func validateRevision(r Revision) error {
 				return fmt.Errorf("%s: %w", field, err)
 			}
 		}
-		if !validEffort(r.Effort) {
+		if !ValidEffort(r.Effort) {
 			return fmt.Errorf("effort: invalid %q", r.Effort)
 		}
 	case ByBookkeeper:

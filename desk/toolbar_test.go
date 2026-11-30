@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"writer/shelf"
+	"writer/config"
 )
 
 // clickMenu clicks the row named in a menu of the title bar.
@@ -38,7 +38,7 @@ func TestChooseTheAppearance(t *testing.T) {
 	if len(got) != 3 || got[0] != "dark" || got[1] != "" || got[2] != "light" {
 		t.Fatalf("appearances applied %q", got)
 	}
-	s, _, err := shelf.Load(a.books.file)
+	s, _, _, err := config.LoadSettings(a.settingsFile)
 	if err != nil || s.Theme != "light" || a.Theme() != "light" {
 		t.Fatalf("kept %q, %v", s.Theme, err)
 	}

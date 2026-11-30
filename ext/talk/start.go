@@ -15,7 +15,7 @@ import (
 // and no other reply in flight.
 // StartTalk runs on the frame thread.
 func (a *Panel) StartTalk(sv ui.Services, words workspace.Event) bool {
-	if work := a.Store.Work(); work.Discussion.Provider == "" || work.Discussion.Model == "" {
+	if discussion, _ := a.bookHost.ModelSelections(); discussion.Provider == "" || discussion.Model == "" {
 		a.SetError(&aiapi.SetupError{Err: errors.New(locales.ChatNeedModel())})
 		return false
 	}

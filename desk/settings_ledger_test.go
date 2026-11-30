@@ -37,7 +37,7 @@ func ledgerFixture(t *testing.T, extra ...ext.Module) (*App, *ui.Tester, *int, *
 	}}
 	mods := append(testModules(), saveRival, base, rival("vertical", "Vertical", first), rival("classic", "Classic", second), ext.Module{ID: "brokenledger", Name: func() string { return "Broken" }})
 	mods = append(mods, extra...)
-	a := newTestApp(ai.New(filepath.Join(t.TempDir(), "providers.yaml")), mods...)
+	a := newTestApp(ai.New(filepath.Join(t.TempDir(), "ai.json")), mods...)
 	t.Cleanup(func() { a.Close() })
 	requireExtension(t, a.Open(extensionBook(t)))
 	tt := stillTester(a.View, 1266, 780)

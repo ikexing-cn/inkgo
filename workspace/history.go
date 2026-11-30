@@ -14,7 +14,7 @@ import (
 
 // Snapshots of a document are history/<ID>/<time>.txt, with <time>.json
 // beside each saying why it was taken and the marks then. They live with
-// the work, outside .writer/, so a backup of the work takes them along.
+// the work, outside .inkgo/, so a backup of the work takes them along.
 const historyDir = "history"
 
 // Why a snapshot was taken.

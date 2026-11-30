@@ -480,7 +480,7 @@
   "editorSettledKeep": "已保留编辑器版本，磁盘内容已存为历史版本",
   "editorSavedNewTop": "已存为新章节，位于最上层末尾",
   "editorOpenFirst": "请先打开一章",
-  "editorNoWork": "该文件夹中没有作品（缺少 work.yaml）",
+  "editorNoWork": "该文件夹中没有作品（缺少 book.yaml）",
   "editorOutputTooLong": "回复超出模型的最大输出 128K（含思考）",
   "editorOutputTooLongHint": "请在设置中「AI」配置里调大",
   "editorModelListFailed": "读取模型目录失败",
@@ -1820,7 +1820,7 @@
   "@workspaceLegacySchema": {
     "description": "Application error or display text; does not change saved book content."
   },
-  "shelfNoBook": "该文件夹中没有作品（缺少 work.yaml）：{path}",
+  "shelfNoBook": "该文件夹中没有作品（缺少 book.yaml）：{path}",
   "@shelfNoBook": {
     "description": "Application error or display text; does not change saved book content.",
     "placeholders": {

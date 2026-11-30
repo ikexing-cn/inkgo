@@ -43,8 +43,10 @@ func (a *App) turnPage() {
 		// After the entry, so the chapter it opened and the counts it read
 		// are what is kept.
 		if a.page == pageTalk || a.page == pageWrite {
-			a.leftWriting = a.page == pageWrite
-			a.savePrefs() // the work reopens on the page it was left on
+			if next := a.page == pageWrite; next != a.leftWriting {
+				a.leftWriting = next
+				a.savePrefs() // the work reopens on the page it was left on
+			}
 		}
 	}
 	a.shown = a.page

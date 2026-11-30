@@ -60,7 +60,7 @@ func TestSystemMenuStructureAndState(t *testing.T) {
 		}
 	}
 	for _, v := range []string{"", "light", "dark"} {
-		a.shelf.Theme = v
+		a.machineSettings.Theme = v
 		all = flattenSystemMenu(a.SystemMenu())
 		n := 0
 		for _, id := range []string{"look-system", "look-light", "look-dark"} {

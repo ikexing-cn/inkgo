@@ -16,13 +16,12 @@ func (a *View) SaveChoices() error {
 	if st == nil {
 		return nil
 	}
-	w := st.Work()
+	discussion, writing := a.book.Get().ModelSelections()
 	selection := workspace.Selection{Provider: kit.Trim(a.choices.PenProvider), Model: kit.Trim(a.choices.PenModel), Effort: a.choices.PenEffort}
-	if selection.Provider != "" && selection.Model == "" || w.Writing == selection {
+	if selection.Provider != "" && selection.Model == "" || writing == selection {
 		return nil
 	}
-	w.Writing = selection
-	return st.SaveWork(w)
+	return a.book.Get().SaveModelSelections(discussion, selection)
 }
 func (a *View) modelSettings(c *ui.Context) {
 	if a.book.Get().Store() == nil {

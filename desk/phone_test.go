@@ -57,25 +57,27 @@ func TestPhonePreferencesAreLocal(t *testing.T) {
 	if want.Mode != "scroll" || want.Screen != "wide" || want.Size != 21 || want.Spacing != "loose" || want.Theme != "eye" || !want.NoFrame || !want.NoLong {
 		t.Fatal(want)
 	}
-	config := a.ai.ConfigFile()
-	data, err := os.ReadFile(filepath.Join(filepath.Dir(config), "ext.json"))
+	configPath := a.ai.ConfigFile()
+	data, err := os.ReadFile(filepath.Join(filepath.Dir(configPath), "settings.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var saved extensionFile
+	var saved struct {
+		ModuleSettings map[string]json.RawMessage `json:"module_settings"`
+	}
 	if err = json.Unmarshal(data, &saved); err != nil {
 		t.Fatal(err)
 	}
 	var value phone.Typesetting
-	if err = json.Unmarshal(saved.Settings["phone.typesetting"], &value); err != nil || value != want {
-		t.Fatalf("ext.json typesetting: %s %v", data, err)
+	if err = json.Unmarshal(saved.ModuleSettings["phone.typesetting"], &value); err != nil || value != want {
+		t.Fatalf("settings.json typesetting: %s %v", data, err)
 	}
-	for _, dir := range []string{filepath.Dir(config), filepath.Join(a.Store.Root(), ".writer")} {
+	for _, dir := range []string{filepath.Dir(configPath), filepath.Join(a.Store.Root(), ".inkgo")} {
 		if _, err = os.Stat(filepath.Join(dir, "phone.json")); !os.IsNotExist(err) {
 			t.Fatal("separate phone.json", dir, err)
 		}
 	}
-	b := newApp(config)
+	b := newApp(configPath)
 	defer b.Close()
 	if savedTypesetting(t, b) != want {
 		t.Fatalf("reopened %+v want %+v", savedTypesetting(t, b), want)
@@ -92,7 +94,7 @@ func TestPhonePreferencesAreLocal(t *testing.T) {
 	if savedTypesetting(t, b) != want {
 		t.Fatal("work changed phone preferences")
 	}
-	if _, err = os.Stat(filepath.Join(root, ".writer", "phone.json")); !os.IsNotExist(err) {
+	if _, err = os.Stat(filepath.Join(root, ".inkgo", "phone.json")); !os.IsNotExist(err) {
 		t.Fatal("phone preferences were written in work")
 	}
 }

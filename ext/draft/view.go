@@ -94,8 +94,8 @@ func (a *View) draftView(c *ui.Context) {
 			if w.Note != "" {
 				ui.Text(c, w.Note).FontSize(kit.FsNote).TextColor(t.TextMuted).FillWidth()
 			}
-			if work := a.book.Get().Store().Work(); work.Discussion.Model != "" {
-				ui.Text(c, drafttext.DraftUsing(work.Discussion.Model, a.ai.Get().EffortLabel(work.Discussion.Effort))).FontSize(kit.FsNote).TextColor(t.TextMuted).FillWidth()
+			if discussion, _ := a.book.Get().ModelSelections(); discussion.Model != "" {
+				ui.Text(c, drafttext.DraftUsing(discussion.Model, a.ai.Get().EffortLabel(discussion.Effort))).FontSize(kit.FsNote).TextColor(t.TextMuted).FillWidth()
 			}
 			ui.Row(c).FillWidth().Gap(8).Children(func() {
 				ui.Spacer(c)

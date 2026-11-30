@@ -71,7 +71,7 @@ func TestEnglishInterfaceDrawsNoHan(t *testing.T) {
 	was := Library
 	Library = func() string { return filepath.Join(root, "library") }
 	t.Cleanup(func() { Library = was })
-	a := newApp(filepath.Join(root, "providers.yaml"))
+	a := newApp(filepath.Join(root, "ai.json"))
 	t.Cleanup(func() { a.Close(); delete(controllers, a) })
 	tt := stillTester(a.View, 1266, 780)
 	check := func(state string) {

@@ -120,10 +120,10 @@ func TestRefreshModels(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			isolatedDirectory(t)
 			dir := t.TempDir()
-			path := filepath.Join(dir, "providers.yaml")
+			path := filepath.Join(dir, "ai.json")
 			// Both limits are explicit and must survive directory updates.
-			yaml := "schema: 1\nproviders:\n- id: kimi\n  name: Kimi\n  base_url: https://example.com\n  protocol: chat\n  models:\n  - id: kimi-k3\n    context: 2M\n    max_output: 500\n"
-			if err := os.WriteFile(path, []byte(yaml), 0600); err != nil {
+			raw := `{"schema":1,"providers":[{"id":"kimi","name":"Kimi","base_url":"https://example.com","protocol":"chat","models":[{"id":"kimi-k3","context":"2M","max_output":500}]}]}`
+			if err := os.WriteFile(path, []byte(raw), 0600); err != nil {
 				t.Fatal(err)
 			}
 			before, err := Load(path)
@@ -180,7 +180,7 @@ func TestRefreshModels(t *testing.T) {
 				if m, ok := Lookup("new"); !ok || m.Window != 9000 {
 					t.Fatal(m, ok)
 				}
-				// Already decoded configs and explicit YAML values both stay unchanged.
+				// Already decoded configs and explicit JSON values both stay unchanged.
 				after, err := Load(path)
 				if err != nil || before.Model("kimi", "kimi-k3") != after.Model("kimi", "kimi-k3") {
 					t.Fatal(before, after, err)
@@ -230,15 +230,15 @@ func TestBadCacheFallsBack(t *testing.T) {
 	}
 }
 
-func TestYAMLDefaultsAndOverrides(t *testing.T) {
+func TestJSONDefaultsAndOverrides(t *testing.T) {
 	isolatedDirectory(t)
 	d := directory{
 		"moonshotai": {map[string]modelEntry{"same": entry(2000)}},
 	}
 	d["moonshotai"].Models["same"] = func() modelEntry { m := entry(2000); m.Limit.Output = 300; return m }()
 	cachedDirectory.Store(&d)
-	path := filepath.Join(t.TempDir(), "providers.yaml")
-	data := "schema: 1\nproviders:\n- id: kimi\n  name: Kimi\n  protocol: chat\n  base_url: https://example.com\n  models:\n  - id: same\n    context: 9K\n"
+	path := filepath.Join(t.TempDir(), "ai.json")
+	data := `{"schema":1,"providers":[{"id":"kimi","name":"Kimi","protocol":"chat","base_url":"https://example.com","models":[{"id":"same","context":"9K"}]}]}`
 	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
 		t.Fatal(err)
 	}

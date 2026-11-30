@@ -31,7 +31,8 @@ type Store struct {
 
 func (s *Store) Root() string { return s.root }
 
-func (s *Store) PrefsPath() string { return filepath.Join(s.root, ".writer", "desk.json") }
+// StatePath returns the machine-local per-book state file path (.inkgo/state.json).
+func (s *Store) StatePath() string { return filepath.Join(s.root, ".inkgo", "state.json") }
 
 func cloneWork(w Work) Work {
 	w.Categories = append([]Category(nil), w.Categories...)
@@ -52,7 +53,7 @@ func (s *Store) Close() error {
 	return nil
 }
 
-// lock serializes an operation and rereads work.yaml first, so a category
+// lock serializes an operation and rereads book.yaml first, so a category
 // list edited by hand applies to it.
 func (s *Store) lock() (unlock func(), err error) {
 	s.mu.Lock()
@@ -80,7 +81,7 @@ func (s *Store) Hold(fn func(root string) error) error {
 
 // IsWork tells whether dir holds a work.
 func IsWork(dir string) bool {
-	st, err := os.Stat(filepath.Join(dir, "work.yaml"))
+	st, err := os.Stat(filepath.Join(dir, "book.yaml"))
 	return err == nil && !st.IsDir()
 }
 
@@ -106,19 +107,22 @@ func Create(dir, name, genre string, language Language) (*Store, error) {
 	if err = os.MkdirAll(root, 0755); err != nil {
 		return nil, err
 	}
-	for _, d := range []string{"ext/talk/sessions", "chapters", ".writer", "ext/lore", "ext/outline"} {
+	for _, d := range []string{"ext/talk/sessions", "chapters", "ext/lore", "ext/outline"} {
 		if err = os.MkdirAll(filepath.Join(root, d), 0755); err != nil {
 			return nil, err
 		}
 	}
-	if err = atomicWrite(filepath.Join(root, ".gitignore"), []byte(".writer/\n"), true); err != nil {
+	if err = os.MkdirAll(filepath.Join(root, ".inkgo"), 0o700); err != nil {
+		return nil, err
+	}
+	if err = atomicWrite(filepath.Join(root, ".gitignore"), []byte(".inkgo/\n"), true); err != nil {
 		return nil, err
 	}
 	data, err := yaml.Marshal(w)
 	if err != nil {
 		return nil, err
 	}
-	if err = atomicWrite(filepath.Join(root, "work.yaml"), data, true); err != nil {
+	if err = atomicWrite(filepath.Join(root, "book.yaml"), data, true); err != nil {
 		return nil, err
 	}
 	if err = atomicWrite(filepath.Join(root, "ext", "lore", "setting.jsonl"), nil, true); err != nil {
@@ -127,7 +131,7 @@ func Create(dir, name, genre string, language Language) (*Store, error) {
 	return Open(root)
 }
 
-// Open validates work.yaml, the sessions and the setting, so a hand edit gone
+// Open validates book.yaml, the sessions and the setting, so a hand edit gone
 // wrong there is reported with its file and field before anything is written.
 // Chapters, their marks and outlines are read and checked only when asked for.
 func Open(dir string) (*Store, error) {
@@ -199,7 +203,7 @@ func decodeYAML(data []byte, out any) error {
 	return nil
 }
 
-// ReadWork reads the work.yaml of the work in dir without opening the work.
+// ReadWork reads the book.yaml of the work in dir without opening the work.
 func ReadWork(dir string) (Work, error) {
 	root, err := filepath.Abs(dir)
 	if err != nil {
@@ -213,7 +217,7 @@ func ReadWork(dir string) (Work, error) {
 }
 
 func (s *Store) reloadWork() error {
-	p, err := s.path("work.yaml")
+	p, err := s.path("book.yaml")
 	if err != nil {
 		return err
 	}
@@ -221,25 +225,17 @@ func (s *Store) reloadWork() error {
 	if err != nil {
 		return err
 	}
-	// token_budget was the work's budget for a request, before each model
-	// had its own limits, and bookkeeping the model of the bookkeeper, before
-	// the talk noted the setting itself; a work that has them is read
-	// without them.
-	var w struct {
-		Work        `yaml:",inline"`
-		Budget      int       `yaml:"token_budget"`
-		Bookkeeping Selection `yaml:"bookkeeping"`
-	}
+	var w Work
 	if err = decodeYAML(b, &w); err == nil {
 		if w.Language == "" {
 			w.Language = Chinese
 		}
-		err = validateWork(w.Work)
+		err = validateWork(w)
 	}
 	if err != nil {
 		return fmt.Errorf("%s: %w", p, err)
 	}
-	s.work = w.Work
+	s.work = w
 	return nil
 }
 
@@ -248,7 +244,7 @@ func (s *Store) writeWork(w Work) error {
 	if err != nil {
 		return err
 	}
-	p, err := s.path("work.yaml")
+	p, err := s.path("book.yaml")
 	if err != nil {
 		return err
 	}
@@ -266,10 +262,10 @@ func (s *Store) SaveWork(w Work) error {
 	}
 	defer unlock()
 	if err := validateWork(w); err != nil {
-		return fmt.Errorf("work.yaml: %w", err)
+		return fmt.Errorf("book.yaml: %w", err)
 	}
 	if w.ID != s.work.ID {
-		return fmt.Errorf("work.yaml: id cannot change")
+		return fmt.Errorf("book.yaml: id cannot change")
 	}
 	set, _, err := s.setting(nil)
 	if err != nil {

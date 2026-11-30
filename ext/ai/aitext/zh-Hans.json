@@ -201,13 +201,9 @@
   "@settingsConfigTooLarge": {
     "description": "model.ErrConfigTooLarge failure. Translated by desk for the AI settings form or toast."
   },
-  "settingsConfigYAML": "模型配置不是合法的 YAML：请检查语法、字段名和字段类型",
-  "@settingsConfigYAML": {
-    "description": "model.ErrConfigYAML failure. Translated by desk for the AI settings form or toast."
-  },
-  "settingsConfigDocuments": "模型配置只能包含一个 YAML 文档",
-  "@settingsConfigDocuments": {
-    "description": "model.ErrConfigDocuments failure. Translated by desk for the AI settings form or toast."
+  "settingsConfigJSON": "模型配置不是合法的 JSON：请检查语法、字段名和字段类型",
+  "@settingsConfigJSON": {
+    "description": "model.ErrConfigJSON failure. Translated by desk for the AI settings form or toast."
   },
   "settingsConfigEncode": "无法编码模型配置",
   "@settingsConfigEncode": {

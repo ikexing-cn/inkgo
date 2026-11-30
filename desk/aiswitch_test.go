@@ -173,7 +173,7 @@ func openSpied(t *testing.T, root string) (*App, *ui.Tester, *spy) {
 	lib, was := filepath.Join(root, "library"), Library
 	Library = func() string { return lib }
 	t.Cleanup(func() { Library = was })
-	sp := &spy{Backend: ai.New(filepath.Join(root, "providers.yaml"))}
+	sp := &spy{Backend: ai.New(filepath.Join(root, "ai.json"))}
 	a := testApp(sp)
 	if err := a.Open(filepath.Join(root, "work")); err != nil {
 		t.Fatal(err)
@@ -420,7 +420,7 @@ func TestTurnTheAIOffAndOn(t *testing.T) {
 	config := a.ai.ConfigFile()
 	noAI := func() bool {
 		t.Helper()
-		data, err := os.ReadFile(filepath.Join(filepath.Dir(config), "ext.json"))
+		data, err := os.ReadFile(filepath.Join(filepath.Dir(config), "settings.json"))
 		if os.IsNotExist(err) {
 			return false
 		}

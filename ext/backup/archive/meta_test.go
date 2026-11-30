@@ -6,7 +6,7 @@ import "testing"
 
 func TestBackupMetadata(t *testing.T) {
 	files := Files{List: []File{
-		{Rel: "work.yaml", Data: []byte("not prose")},
+		{Rel: "book.yaml", Data: []byte("not prose")},
 		{Rel: "chapters/甲.txt", Data: []byte("一 二\n三")},
 		{Rel: "chapters/卷/乙.txt", Data: []byte("四五")},
 		{Rel: "ext/outline/chapter-id.txt", Data: []byte("outline")},

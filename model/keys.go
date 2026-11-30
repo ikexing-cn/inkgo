@@ -6,9 +6,11 @@ import (
 	"strings"
 
 	"github.com/zalando/go-keyring"
+
+	"writer/config"
 )
 
-const keyringService = "writer"
+const keyringService = config.KeyringService
 
 // SetKey stores a provider credential in the OS keychain. An empty key removes
 // the stored credential so the provider's environment variable can take over.

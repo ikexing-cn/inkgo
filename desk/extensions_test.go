@@ -10,6 +10,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"writer/ai"
+	"writer/config"
 	"writer/desk/kit"
 	"writer/ext"
 	"writer/ext/hostapi"
@@ -78,7 +79,7 @@ func TestPhoneSwitchUpdatesEveryHostSurfaceWithoutRestart(t *testing.T) {
 }
 
 func TestPaneDrawPanicHidesPartialFrameAndOnlyStopsItsExtension(t *testing.T) {
-	config := filepath.Join(t.TempDir(), "providers.yaml")
+	configPath := filepath.Join(t.TempDir(), "ai.json")
 	stopped := 0
 	mod := ext.Module{ID: "broken", Setup: func(r *ext.Registrar) {
 		ext.Contribute(r, hostapi.PaneTabs, "pane", hostapi.PaneTab{Title: func() string { return "Broken" }, Draw: func(c *ui.Context) {
@@ -86,7 +87,7 @@ func TestPaneDrawPanicHidesPartialFrameAndOnlyStopsItsExtension(t *testing.T) {
 		}})
 		r.OnStop(func(*ext.Session) { stopped++ })
 	}}
-	a := newTestApp(ai.New(config), append(append([]ext.Module{}, testModules()...), mod)...)
+	a := newTestApp(ai.New(configPath), append(append([]ext.Module{}, testModules()...), mod)...)
 	defer a.Close()
 	root := extensionBook(t)
 	requireExtension(t, a.Open(root))
@@ -127,38 +128,36 @@ func extensionBook(t *testing.T) string {
 }
 
 func TestExtensionLocalSwitchAndSettingsPersistAcrossApps(t *testing.T) {
-	config := filepath.Join(t.TempDir(), "providers.yaml")
+	configPath := filepath.Join(t.TempDir(), "ai.json")
 	var pref *ext.Pref[int]
 	mod := ext.Module{ID: "prefs", Setup: func(r *ext.Registrar) { pref = ext.Setting(r, "size", ext.Schema[int]{Scope: ext.Local}) }}
-	a := newTestApp(ai.New(config), append(append([]ext.Module{}, testModules()...), mod)...)
+	a := newTestApp(ai.New(configPath), append(append([]ext.Module{}, testModules()...), mod)...)
 	pref.Set(17)
 	requireExtension(t, a.extensions.Set("phone", false))
 	requireExtension(t, a.Close())
-	b := newTestApp(ai.New(config), append(append([]ext.Module{}, testModules()...), mod)...)
+	b := newTestApp(ai.New(configPath), append(append([]ext.Module{}, testModules()...), mod)...)
 	defer b.Close()
 	if b.extensions.Own("phone") || pref.Get() != 17 {
 		t.Fatal("local persistence lost")
 	}
-	data, err := os.ReadFile(filepath.Join(filepath.Dir(config), "ext.json"))
+	s, _, _, err := config.LoadSettings(config.SettingsPath(filepath.Dir(configPath)))
 	requireExtension(t, err)
-	var f extensionFile
-	requireExtension(t, json.Unmarshal(data, &f))
-	if !reflect.DeepEqual(f.Off, []string{"phone"}) || string(f.Settings["prefs.size"]) != "17" {
-		t.Fatal(string(data))
+	if !reflect.DeepEqual(s.Off, []string{"phone"}) || string(s.ModuleSettings["prefs.size"]) != "17" {
+		t.Fatal(s)
 	}
 }
 
 func TestExtensionBookSwitchAndSettingsPersistInWork(t *testing.T) {
-	config := filepath.Join(t.TempDir(), "providers.yaml")
+	configPath := filepath.Join(t.TempDir(), "ai.json")
 	root := extensionBook(t)
 	var pref *ext.Pref[string]
 	mod := ext.Module{ID: "prefs", Setup: func(r *ext.Registrar) { pref = ext.Setting(r, "word", ext.Schema[string]{Scope: ext.BookScope}) }}
-	a := newTestApp(ai.New(config), append(append([]ext.Module{}, testModules()...), mod)...)
+	a := newTestApp(ai.New(configPath), append(append([]ext.Module{}, testModules()...), mod)...)
 	requireExtension(t, a.Open(root))
 	pref.Set("book value")
 	requireExtension(t, a.extensions.SetBook("phone", false))
 	requireExtension(t, a.Close())
-	b := newTestApp(ai.New(config), append(append([]ext.Module{}, testModules()...), mod)...)
+	b := newTestApp(ai.New(configPath), append(append([]ext.Module{}, testModules()...), mod)...)
 	defer b.Close()
 	requireExtension(t, b.Open(root))
 	if b.extensions.Own("phone") || pref.Get() != "book value" {
@@ -167,7 +166,7 @@ func TestExtensionBookSwitchAndSettingsPersistInWork(t *testing.T) {
 	if on, ok := b.extensions.BookOverride("phone"); !ok || on {
 		t.Fatal("override lost")
 	}
-	data, err := os.ReadFile(filepath.Join(root, "ext.json"))
+	data, err := os.ReadFile(config.BookStatePath(root))
 	requireExtension(t, err)
 	if !strings.Contains(string(data), "book value") {
 		t.Fatal(string(data))
@@ -177,15 +176,16 @@ func TestExtensionBookSwitchAndSettingsPersistInWork(t *testing.T) {
 func TestUnreadableExtensionFileIsEmptyReportedAndNotRewritten(t *testing.T) {
 	for _, book := range []bool{false, true} {
 		t.Run(map[bool]string{false: "local", true: "book"}[book], func(t *testing.T) {
-			config := filepath.Join(t.TempDir(), "providers.yaml")
+			configPath := filepath.Join(t.TempDir(), "ai.json")
 			root := extensionBook(t)
-			file := filepath.Join(filepath.Dir(config), "ext.json")
+			file := config.SettingsPath(filepath.Dir(configPath))
 			if book {
-				file = filepath.Join(root, "ext.json")
+				file = config.BookStatePath(root)
+				requireExtension(t, os.MkdirAll(filepath.Dir(file), config.DirPerm))
 			}
 			damaged := []byte("{ broken JSON")
-			requireExtension(t, os.WriteFile(file, damaged, 0644))
-			a := newTestApp(ai.New(config), testModules()...)
+			requireExtension(t, os.WriteFile(file, damaged, config.FilePerm))
+			a := newTestApp(ai.New(configPath), testModules()...)
 			defer a.Close()
 			if book {
 				requireExtension(t, a.Open(root))
@@ -210,45 +210,10 @@ func TestUnreadableExtensionFileIsEmptyReportedAndNotRewritten(t *testing.T) {
 			if !json.Valid(data) {
 				t.Fatal("explicit save did not replace damaged file")
 			}
-		})
-	}
-}
-
-func TestLegacyPhoneTypesettingMovesOnceWithoutReplacingExistingValue(t *testing.T) {
-	for _, existing := range []bool{false, true} {
-		t.Run(map[bool]string{false: "move", true: "keep"}[existing], func(t *testing.T) {
-			dir := t.TempDir()
-			config := filepath.Join(dir, "providers.yaml")
-			legacy := json.RawMessage("{\"mode\": \"scroll\", \"size\": 23, \"unknown\": true}")
-			works := filepath.Join(dir, "works.json")
-			requireExtension(t, os.WriteFile(works, append(append([]byte("{\"schema\":1,\"phone\":"), legacy...), '}'), 0644))
-			old := json.RawMessage("{\"size\":19}")
-			if existing {
-				s := newExtensionStore(dir, func(err error) { t.Fatal(err) })
-				s.Save(ext.Book{}, "phone.typesetting", old)
-			}
-			a := newApp(config)
-			defer a.Close()
-			data, ok := a.extStore.Load(ext.Book{}, "phone.typesetting")
-			if !ok {
-				t.Fatal("migration missing")
-			}
-			var got, want any
-			requireExtension(t, json.Unmarshal(data, &got))
-			value := legacy
-			if existing {
-				value = old
-			}
-			requireExtension(t, json.Unmarshal(value, &want))
-			if !reflect.DeepEqual(got, want) {
-				t.Fatal(string(data))
-			}
-			data, err := os.ReadFile(works)
+			backup, err := os.ReadFile(file + ".unreadable")
 			requireExtension(t, err)
-			var saved map[string]any
-			requireExtension(t, json.Unmarshal(data, &saved))
-			if _, ok := saved["phone"]; ok {
-				t.Fatal("legacy phone field retained")
+			if string(backup) != string(damaged) {
+				t.Fatalf(".unreadable = %q, want %q", backup, damaged)
 			}
 		})
 	}
@@ -323,7 +288,7 @@ func TestExtensionCommandsUseKeysHelpMenusAndCallIsolation(t *testing.T) {
 }
 
 func TestInjectionOrderAndChoicePersistInLocalExtensionFile(t *testing.T) {
-	config := filepath.Join(t.TempDir(), "providers.yaml")
+	configPath := filepath.Join(t.TempDir(), "ai.json")
 	target := ext.HookKey[int, int]("base.value")
 	base := ext.Module{ID: "base", Setup: func(r *ext.Registrar) { ext.DeclareHook(r, target) }}
 	injector := ext.Module{ID: "injector", Requires: []string{"base"}, Setup: func(r *ext.Registrar) {
@@ -332,22 +297,21 @@ func TestInjectionOrderAndChoicePersistInLocalExtensionFile(t *testing.T) {
 		ext.Overwrite(r, target, "one", func(v int) int { return v + 10 })
 		ext.Overwrite(r, target, "two", func(v int) int { return v + 20 })
 	}}
-	a := newTestApp(ai.New(config), append(append([]ext.Module{}, testModules()...), base, injector)...)
+	a := newTestApp(ai.New(configPath), append(append([]ext.Module{}, testModules()...), base, injector)...)
 	requireExtension(t, a.extensions.SetOrder(string(target), []string{"injector.second", "injector.first"}))
 	requireExtension(t, a.extensions.Choose(string(target), "injector.two"))
 	requireExtension(t, a.Close())
-	b := newTestApp(ai.New(config), append(append([]ext.Module{}, testModules()...), base, injector)...)
+	b := newTestApp(ai.New(configPath), append(append([]ext.Module{}, testModules()...), base, injector)...)
 	defer b.Close()
 	got, err := ext.Call(b.extensions, target, 3, func(v int) int { return v })
 	requireExtension(t, err)
 	if got != 27 {
 		t.Fatal("persisted order or choice lost", got)
 	}
-	data, err := os.ReadFile(filepath.Join(filepath.Dir(config), "ext.json"))
+	s, _, _, err := config.LoadSettings(config.SettingsPath(filepath.Dir(configPath)))
 	requireExtension(t, err)
-	var file extensionFile
-	requireExtension(t, json.Unmarshal(data, &file))
-	p := file.Injections[string(target)]
+	var p ext.InjectionPreference
+	requireExtension(t, json.Unmarshal(s.Injections[string(target)], &p))
 	if p.Choice != "injector.two" || !reflect.DeepEqual(p.Order, []string{"injector.second", "injector.first"}) {
 		t.Fatal(p)
 	}
@@ -468,24 +432,6 @@ func TestUnchangedFramesReuseExtensionTables(t *testing.T) {
 	}
 }
 
-func TestPhoneMigrationImmediatelyRemovesLegacyShelfField(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "works.json")
-	requireExtension(t, os.WriteFile(path, []byte("{\"schema\":1,\"phone\":{\"size\":23}}"), 0644))
-	a := newApp(filepath.Join(dir, "providers.yaml"))
-	defer a.Close()
-	data, err := os.ReadFile(path)
-	requireExtension(t, err)
-	var saved map[string]json.RawMessage
-	requireExtension(t, json.Unmarshal(data, &saved))
-	if _, ok := saved["phone"]; ok {
-		t.Fatal("migration waited for another shelf save")
-	}
-	if value := savedTypesetting(t, a); value.Size != 23 {
-		t.Fatal(value)
-	}
-}
-
 func TestExtensionFailureToastsUseLocalizedNamesAndOriginalErrors(t *testing.T) {
 	for _, lang := range []string{"zh-Hans", "en"} {
 		t.Run(lang, func(t *testing.T) {
@@ -517,18 +463,53 @@ func TestUnreadableExtensionFileUsesLocalizedDefaultNotice(t *testing.T) {
 		t.Run(lang, func(t *testing.T) {
 			t.Setenv("MYGO_LOCALE", lang)
 			dir := t.TempDir()
-			path := filepath.Join(dir, "ext.json")
+			path := config.SettingsPath(dir)
 			data := []byte("{broken")
 			requireExtension(t, os.WriteFile(path, data, 0644))
-			var raw any
-			cause := json.Unmarshal(data, &raw)
+			_, _, _, loadErr := config.LoadSettings(path)
 			var notices []error
 			s := newExtensionStore(dir, func(err error) { notices = append(notices, err) })
 			s.Load(ext.Book{}, "phone.typesetting")
-			if len(notices) != 1 || notices[0].Error() != locales.ExtFileUnreadable(path+": "+cause.Error()) {
+			if len(notices) != 1 || notices[0].Error() != locales.ExtFileUnreadable(loadErr.Error()) {
 				t.Fatal(notices)
 			}
 		})
+	}
+}
+
+func TestHostModelSelectionsPersistInBookStateWithoutClobberingPrefs(t *testing.T) {
+	a, _, _ := writingFixture(t, "正文。")
+	a.doc.width = 420
+	requireExtension(t, a.savePrefs())
+	requireExtension(t, a.extensions.SetBook("phone", false))
+	h := extensionHost{a}
+	disc := workspace.Selection{Provider: "deepseek", Model: "deepseek-chat", Effort: "low"}
+	writ := workspace.Selection{Provider: "anthropic", Model: "claude-sonnet", Effort: "high"}
+	requireExtension(t, h.SaveModelSelections(disc, writ))
+	gotD, gotW := h.ModelSelections()
+	if gotD != disc || gotW != writ {
+		t.Fatalf("got (%+v, %+v), want (%+v, %+v)", gotD, gotW, disc, writ)
+	}
+	// Saving desk prefs afterwards preserves ModelSelections and book Switches.
+	a.doc.hidden = true
+	requireExtension(t, a.savePrefs())
+	gotD, gotW = h.ModelSelections()
+	if gotD != disc || gotW != writ {
+		t.Fatalf("after savePrefs got (%+v, %+v)", gotD, gotW)
+	}
+	if on, ok := a.extensions.BookOverride("phone"); !ok || on {
+		t.Fatal("book switch lost after SaveModelSelections/savePrefs")
+	}
+	// ModelSelections serves from memory without re-reading state.json per frame.
+	requireExtension(t, os.WriteFile(a.Store.StatePath(), []byte("{corrupt"), 0600))
+	gotD, gotW = h.ModelSelections()
+	if gotD != disc || gotW != writ {
+		t.Fatalf("expected cached selections without disk read, got (%+v, %+v)", gotD, gotW)
+	}
+	a.closeWork()
+	gotD, gotW = h.ModelSelections()
+	if gotD != (workspace.Selection{}) || gotW != (workspace.Selection{}) {
+		t.Fatalf("closeWork did not clear cached selections: (%+v, %+v)", gotD, gotW)
 	}
 }
 

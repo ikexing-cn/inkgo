@@ -3,11 +3,12 @@ package desk
 import (
 	"context"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"time"
+	"writer/config"
 	"writer/ext/hostapi"
 	"writer/ext/lore/loreapi"
-	"writer/prefs"
 
 	"github.com/egoist/mygo/ui"
 	"writer/desk/book"
@@ -23,8 +24,18 @@ import (
 const flashFor = 3 * time.Second
 
 type App struct {
-	prefsRecovery map[string]prefs.Prefs
-	prediction    predictionFeed
+	stateMu          sync.Mutex
+	prefsRecovery    map[string]*config.Recovery
+	stateUnreadable  map[string]bool
+	discussionSel    workspace.Selection
+	writingSel       workspace.Selection
+	selectionsLoaded bool
+	settingsMu       sync.Mutex
+	settingsFile     string
+	settingsLoaded   bool
+	machineSettings  config.Settings
+	settingsRecovery *config.Recovery
+	prediction       predictionFeed
 	// Window callbacks only touch these atomics. View consumes the return
 	// signal, even when blur and focus both happened between two frames.
 	windowInactive atomic.Bool
@@ -84,7 +95,7 @@ type App struct {
 	titled            string            // the window title last set
 	path, name, genre string
 	shelf             shelf.Shelf
-	ranNoGPU          bool // the shelf's NoGPU as the software opened, which cmd/inkgo draws by
+	ranNoGPU          bool // machineSettings.NoGPU as the software opened, which cmd/inkgo draws by
 	settings          settingsView
 
 	books                  shelfView
@@ -131,7 +142,8 @@ type App struct {
 // explicit extension list. The shelf and extension switches live beside it.
 func New(configFile string, mods ...ext.Module) *App {
 	a := &App{configFile: configFile, genre: "网文",
-		light: kit.LightPalette(), dark: kit.DarkPalette(), flash: map[string]time.Time{}}
+		machineSettings: config.DefaultSettings(),
+		light:           kit.LightPalette(), dark: kit.DarkPalette(), flash: map[string]time.Time{}}
 	a.status.Translate = a.errText
 	a.pal = a.light
 	a.initPages()
@@ -146,10 +158,12 @@ func New(configFile string, mods ...ext.Module) *App {
 		a.status.Clear,
 	}
 	if configFile != "" {
+		a.settingsFile = config.SettingsPath(filepath.Dir(configFile))
+		a.loadMachineSettings(a.SetError)
 		a.loadShelf()
 	}
 	a.initExtensions(mods)
-	a.ranNoGPU = a.shelf.NoGPU
+	a.ranNoGPU = a.machineSettings.NoGPU
 	return a
 }
 
@@ -181,13 +195,15 @@ func (a *App) attach(s *workspace.Store, path string, fresh bool) error {
 }
 
 func (a *App) resetView() {
-
 	if a.cancel != nil {
 		a.cancel()
 	}
 	a.workEpoch++
 	a.busy, a.cancel, a.nonblocking = "", nil, false
 	a.requestSession = nil
+	a.stateMu.Lock()
+	a.discussionSel, a.writingSel, a.selectionsLoaded = workspace.Selection{}, workspace.Selection{}, false
+	a.stateMu.Unlock()
 	a.resetPrefs()
 	a.flash, a.doc, a.write = map[string]time.Time{}, docView{}, writeView{}
 	a.page, a.shown, a.offAway = pageTalk, pageTalk, false

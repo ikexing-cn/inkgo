@@ -33,7 +33,7 @@ func TestLanguageRoundTripsDefaultsAndRejectsUnknownOnOpen(t *testing.T) {
 				t.Fatal(s.Work())
 			}
 			s.Close()
-			p := filepath.Join(dir, "work.yaml")
+			p := filepath.Join(dir, "book.yaml")
 			b, err := os.ReadFile(p)
 			if err != nil {
 				t.Fatal(err)
@@ -107,7 +107,7 @@ func TestReadingMissingOrEmptyLanguageNormalizesBeforeUse(t *testing.T) {
 			}
 			dir := st.Root()
 			st.Close()
-			path := filepath.Join(dir, "work.yaml")
+			path := filepath.Join(dir, "book.yaml")
 			data, err := os.ReadFile(path)
 			if err != nil {
 				t.Fatal(err)
