@@ -236,9 +236,7 @@ func TestExtensionMoreScopesSwitchToBookPersistsAndRestoresLocalDefault(t *testi
 		t.Fatal("library has book menu")
 	}
 	a.closeWork()
-	a.openPrefs("extensions")
-	tt.Frame()
-	click(t, tt, "扩展-phone")
+	extensionDetails(t, a, tt, "phone")
 	if _, ok := tt.Find("ext-more-phone"); ok {
 		t.Fatal("shelf has book menu")
 	}

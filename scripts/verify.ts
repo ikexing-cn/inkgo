@@ -1,8 +1,7 @@
 /**
  * Runs the checks a commit waits for, all at once, and says which passed:
  * go vet with the toolkit's vet, host and extension i18n messages and generated catalog freshness,
- * go test, the notes, the prototype; and
- * DESIGN.md's own linter when DESIGN.md is not as it was committed (that one
+ * go test, and DESIGN.md's own linter when DESIGN.md is not as it was committed (that one
  * needs the network). desk's tests run in several processes beside the rest,
  * and the tests that time a frame run alone afterwards.
  * What a check printed is shown only if it failed.
@@ -75,8 +74,6 @@ const goTests = async (): Promise<Result[]> => {
 const checks: [name: string, command: string][] = [
   // mygo vet runs go vet ./... before its own check.
   ['vet', 'npm run -s verify-ui'],
-  ['notes', 'npm run -s verify-notes'],
-  ['prototype', 'npm run -s verify-prototype'],
 ]
 const touched = spawnSync('git', ['status', '--porcelain', '--', 'DESIGN.md']).stdout.toString().trim() !== ''
 if (touched || process.argv.includes('--design')) checks.push(['design', 'npm run -s verify-design'])

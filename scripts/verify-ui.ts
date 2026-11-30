@@ -4,8 +4,9 @@
  * kept past it, in a struct or by a goroutine. Nothing is let through.
  * Usage: node scripts/verify-ui.ts
  */
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 // The tool is built once for each version of the toolkit and kept in .tmp:
 // linking it takes longer than all it then checks.
@@ -18,7 +19,8 @@ const tool = `.tmp/mygo-${version}${process.platform === 'win32' ? '.exe' : ''}`
 if (!existsSync(tool)) {
   mkdirSync('.tmp', { recursive: true })
   for (const old of readdirSync('.tmp').filter((f) => f.startsWith('mygo-'))) rmSync('.tmp/' + old)
-  const built = spawnSync('go', ['build', '-o', tool, 'github.com/egoist/mygo/cmd/mygo'], { encoding: 'utf8' })
+  const mygoDir = execFileSync('go', ['list', '-m', '-f', '{{.Dir}}', 'github.com/egoist/mygo'], { encoding: 'utf8' }).trim()
+  const built = spawnSync('go', ['build', '-C', mygoDir, '-o', resolve(tool), './cmd/mygo'], { encoding: 'utf8' })
   if (built.status !== 0) {
     console.error(`mygo ${version} did not build:\n${(built.stdout + built.stderr).trim()}`)
     process.exit(1)

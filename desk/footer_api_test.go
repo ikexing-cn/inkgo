@@ -35,13 +35,17 @@ func TestEnglishFooterFitsPrototypeCounts(t *testing.T) {
 	tt.SetSize(1266, 780)
 	tt.Frame()
 	tt.Frame()
+	foot := find(t, tt, "底栏")
 	for _, text := range []string{"1 issue found", "Per Chapter ▴", "Backed Up", "Chapter 2,846 chars · Book 312,000 chars"} {
+		natural := stillTester(func(c *ui.Context) {
+			ui.Row(c).Children(func() { ui.Text(c, text).FontSize(kit.FsNote).Shrink(0).SingleLine() })
+		}, 1000, 100)
+		full := find(t, natural, text).W
 		r := find(t, tt, text)
-		minimum := map[string]float32{"1 issue found": 84, "Per Chapter ▴": 84, "Backed Up": 67, "Chapter 2,846 chars · Book 312,000 chars": 268}[text]
-		if r.W < minimum {
-			t.Fatal(text, r)
+		if r.W < full-0.01 || r.X < foot.X || r.X+r.W > foot.X+foot.W {
+			t.Fatalf("%s truncated: %v, full width %v", text, r, full)
 		}
-		t.Log(text, r)
+		t.Log(text, r, full)
 	}
 	testshot.Save(t, "footer-english-prototype.png", tt.Image())
 }

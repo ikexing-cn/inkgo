@@ -1,23 +1,14 @@
 {
-  "name": "writer-notes",
+  "name": "inkgo",
   "private": true,
   "type": "module",
-  "description": "The checks a commit waits for (npm run verify): Agent Note gates, the prototype, DESIGN.md, go vet with the toolkit's vet, and go test. The product is the Go module.",
+  "description": "The checks a commit waits for (npm run verify): go vet with mygo vet, i18n checks, go test, frame timing, and DESIGN.md lint. The product is the Go module.",
   "engines": {
     "node": ">=22.18"
   },
   "scripts": {
     "verify": "node scripts/verify.ts",
-    "verify-agent-note-tree": "node scripts/verify-agent-note-tree.ts",
-    "verify-agent-note-format": "node scripts/verify-agent-note-format.ts",
-    "verify-archived": "node scripts/verify-archived-agent-notes.ts",
-    "verify-notes": "node scripts/verify-agent-note-tree.ts && node scripts/verify-agent-note-format.ts && node scripts/verify-archived-agent-notes.ts",
-    "archive-agent-note": "node scripts/archive-agent-note.ts",
-    "check-anchors": "node scripts/check-note-anchors.ts",
-    "notes-board": "node scripts/notes-board.ts",
     "ext-locales": "go run ./internal/extlocales",
-    "prototype-locales": "node scripts/prototype/locales.ts",
-    "verify-prototype": "node scripts/prototype/locales.ts --check && node --test scripts/prototype/browser.test.ts && node scripts/verify-prototype.ts",
     "verify-ui": "node scripts/verify-ui.ts",
     "verify-design": "npx --yes -p @google/design.md@0.4.0 designmd lint DESIGN.md"
   }

@@ -4,20 +4,20 @@
 
 ## 运行
 
-Go 版本见 [go.mod](go.mod)。验证脚本需要 Node ≥ 22.18，无须安装 npm 依赖；原型走查需要本机有 Edge 或 Chrome。
+Go 版本见 [go.mod](go.mod)。验证脚本需要 Node ≥ 22.18，无须安装 npm 依赖。
 
 ```sh
 go run ./cmd/inkgo
 go run ./cmd/inkgo -work <作品目录>
 ```
 
-`go run ./cmd/sample <目录>` 可以生成两本有内容的测试作品。直接打开 [prototype/index.html](prototype/index.html) 可以查看交互原型，原型使用假数据，不保存编辑。
+`go run ./cmd/sample <目录>` 可以生成两本有内容的测试作品。
 
 ```sh
 npm run verify
 ```
 
-全套验证和截图用法见 [AGENTS.md](AGENTS.md)，各检查的编排在 [scripts/verify.ts](scripts/verify.ts)。
+`npm run verify` 并发执行 `verify-ui`（`go vet`、`mygo vet` 与 i18n 校验）、`go test`、4 路分片的 `desk` 界面测试、`frame timing` 帧耗时测试，并在 `DESIGN.md` 变更（或传入 `--design`）时运行 `verify-design`。全套验证和截图用法见 [AGENTS.md](AGENTS.md)，各检查的编排在 [scripts/verify.ts](scripts/verify.ts)。
 
 ## 代码地图
 
@@ -27,7 +27,7 @@ npm run verify
 | [desk](desk/doc.go) | 界面、导航、用户操作与后台结果的协调；包内文件分工见入口注释 |
 | [desk/book](desk/book/book.go) | 界面线程看到的书内容、版本与写后刷新 |
 | [ext](ext/host.go)、[ext/hostapi](ext/hostapi/api.go) | 扩展宿主：装配、依赖、开关、宿主开的点；`hostapi` 是宿主和扩展之间的契约 |
-| `ext/<id>` | 各扩展，id 和原型的 `EXTS` 一样，[cmd/inkgo/modules.go](cmd/inkgo/modules.go) 按原型的顺序装上。对外的接口在 `ext/<id>/<id>api`，自己的文案在 `ext/<id>/<id>text` |
+| `ext/<id>` | 各扩展，按 [cmd/inkgo/modules.go](cmd/inkgo/modules.go) 中的注册顺序装配。对外的接口在 `ext/<id>/<id>api`，自己的文案在 `ext/<id>/<id>text` |
 | 写作：focus、goal、names、find、notes | 专注、目标、名字补全、全书查找、批注 |
 | 设定和大纲：[lore](ext/lore/module.go)、[outline](ext/outline/doc.go)、[hooks](ext/hooks/module.go) | 设定、章纲与卷纲、伏笔 |
 | AI：[talk](ext/talk/module.go)、continue、draft、[propose](ext/propose/module.go)、[check](ext/check/module.go)、usage | 讨论、续写、起草、改稿建议、检查、用量记录 |
@@ -43,6 +43,13 @@ npm run verify
 
 主要依赖方向：入口装配 `desk`、扩展宿主和各扩展。`desk` 只经 `hostapi` 用扩展，例外（`aiapi`、`contextapi`、`loreapi` 的几处）列在 [ext/boundary_test.go](ext/boundary_test.go)，限到具体文件。扩展之间只经声明过的依赖、用对方的 `<id>api`。AI 的功能都经 `aiapi` 用模型，`ai` 组合 `writing` 和 `model`。界面和 AI 都使用 `workspace`，底层不反向依赖界面。对应边界由各包的依赖测试保护。
 
+## 架构演进方向
+
+当前代码正按分阶段方案就地收拢架构（详见 [0001-modular-architecture.md](docs/decisions/0001-modular-architecture.md)）：
+
+- **Core + 4 个粗粒度编译期模块**：保留纯文本写作内核（编辑器、专注、查找、废纸篓、分类、基础导出），外围功能收拢为 `story`（设定/大纲/伏笔/起名/批注）、`ai`（模型服务/讨论/续写/起草/改稿建议/检查/用量）、`backup`（快照/自动备份）与 `extras`（手机预览/字数目标）四个内置模块，以显式强类型 Go 接口替代 `ext.Host` 反射与字符串扩展点。
+- **演进路线**：Phase 0（基建、`LF` 规范与轻量 ADR）→ Phase 1（本机配置与作品目录严格拆分）→ Phase 2（`editor/` 四个领域无关通用原语）→ Phase 3（拆分 `desk.App` 并落地 Core + 4 模块）→ Phase 4（清理旧宿主壳）。
+
 ## 从一个操作读起
 
 - **启动和换书**：[main](cmd/inkgo/main.go) → `desk.New/Open/attach`（[app.go](desk/app.go)）→ `workspace.Open`。
@@ -54,9 +61,8 @@ npm run verify
 
 ## 规范和设计依据
 
-- [AGENTS.md](AGENTS.md)：开发流程和验证要求。
-- [DESIGN.md](DESIGN.md)：通用界面规范；具体界面看 [prototype](prototype/index.html)。
-- [.agents/notes](.agents/notes)：架构取舍和功能决定；`implemented` 是现行决定，`proposed` 尚未落地，`rejected` 记录被否方案，`archived` 是冻结历史。
+- [AGENTS.md](AGENTS.md)：开发流程、验证要求与 ADR 纪律。
+- [DESIGN.md](DESIGN.md)：界面规范与唯一事实来源（配合 `desk/kit` token 与 Go 截图测试；`prototype/` 仅作历史参考，不再作为强制镜像维护，也不纳入 `npm run verify`）。
+- [docs/decisions/](docs/decisions)：核心架构与硬约束 ADR（模块化演进 [0001-modular-architecture.md](docs/decisions/0001-modular-architecture.md)、编辑器原语 [0002-editor-primitives.md](docs/decisions/0002-editor-primitives.md)、配置与存储 [0003-config-and-storage.md](docs/decisions/0003-config-and-storage.md)、文件存储与轮询 [0004-file-storage-and-polling.md](docs/decisions/0004-file-storage-and-polling.md) 等）。
+- [docs/ideas.md](docs/ideas.md)：待评估的产品构想池。
 - [.agents/skills](.agents/skills)：按任务启用的工作方法，不必为普通代码修改通读所有技能。
-
-重要的状态和线程分工见 [desk 状态笔记](.agents/notes/implemented/architecture/2026-10-22-desk-state.md)，磁盘格式的取舍见 [文件存储笔记](.agents/notes/implemented/architecture/2026-10-08-m1-storage-without-index.md)。

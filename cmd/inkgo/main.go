@@ -100,7 +100,7 @@ func main() {
 	if d.NoGPU() {
 		os.Setenv("MYGO_GPU", "0")
 	}
-	d.Relaunch = mygo.App.Relaunch
+	d.Relaunch = func() { mygo.App.Relaunch() }
 	mygo.App.WhenReady(func() {
 		installSystemMenu(d, func() {
 			if w := win.Load(); w != nil {

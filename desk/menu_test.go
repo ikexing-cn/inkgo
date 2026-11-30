@@ -130,9 +130,11 @@ func TestTextMenu(t *testing.T) {
 	}
 	// A press outside closes it and goes no further: the page stays.
 	page := shownPage(a)
-	if err := tt.Click("讨论"); err != nil {
-		t.Fatal(err)
+	r, ok := tt.Find("讨论")
+	if !ok {
+		t.Fatal("missing 讨论")
 	}
+	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
 	tt.Frame()
 	if len(rows(tt)) != 0 || shownPage(a) != page {
 		t.Fatalf("rows %q, page %d", rows(tt), shownPage(a))

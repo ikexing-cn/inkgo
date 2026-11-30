@@ -1,4 +1,4 @@
-// 生成的文件，别手改：mygo v0.7.4 的 packages/runtime/src/i18n.ts 去掉类型，由 node scripts/prototype/locales.ts 写出。
+// 生成的文件，别手改：mygo v0.10.0 的 packages/runtime/src/i18n.ts 去掉类型，由 node scripts/prototype/locales.ts 写出。
 'use strict'
 
 const I18N = (() => {
@@ -320,7 +320,7 @@ const formatters = {
    * "percent", or a skeleton ("::percent .00"), of which this formatter
    * reads percent, integer, precision-integer, the precision of fraction
    * digits (.00, .0#, .##), group-off and currency/, and writes the rest
-   * as the default. Package i18n reads the same, but currencies.
+   * as the default. Package i18n reads the same.
    */
   number(locale        , n        , style        , digits         )         {
     const options                                                       = {};
@@ -700,7 +700,7 @@ function createCatalog   (data             )             {
     const out                                                   = {};
     for (const [key, names] of Object.entries(data.params)) {
       out[key] = (...values           ) => {
-        const args                          = {};
+        const args                          = Object.create(null);
         names.forEach((name, i) => (args[name] = values[i]));
         return formatKey(locale(), key, args);
       };
