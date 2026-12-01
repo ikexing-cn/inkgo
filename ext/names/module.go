@@ -55,14 +55,14 @@ func (c *nameCache) get(b *book.Book, highlights bool) hostapi.Names {
 			}
 			for i, n := range e.Names {
 				if slices.Contains(workspace.NameCategories, e.Category) {
-					en := editor.Entity{Name: n, Kind: e.Category}
+					en := editor.CompletionItem{Label: n, Kind: e.Category}
 					if i > 0 {
-						en.Of = e.Names[0]
+						en.Detail = e.Names[0]
 					}
 					out.Entities = append(out.Entities, en)
 				}
 				if highlights {
-					out.Links = append(out.Links, editor.NameLink{Name: n, Entry: e.ID})
+					out.Links = append(out.Links, hostapi.NameLink{Name: n, Entry: e.ID})
 				}
 			}
 		}

@@ -240,7 +240,7 @@ func TestAIOffShowsNothingOfIt(t *testing.T) {
 		t.Fatalf("with the AI on, the page of prose tells nothing of it: %q", tt.Texts())
 	}
 	shownEditor(a).MoveTo(2, false)
-	if !shownEditor(a).Marked() {
+	if _, ok := a.markedRange(shownEditor(a)); !ok {
 		t.Fatal("what the AI drafted is no mark with the AI on")
 	}
 
@@ -257,7 +257,7 @@ func TestAIOffShowsNothingOfIt(t *testing.T) {
 	if shownPage(a) != pageWrite || shownTab(a) != paneTalk {
 		t.Fatalf("page %d; the talk beside the prose not kept for the AI to come back", shownPage(a))
 	}
-	if shownEditor(a).Marked() {
+	if _, ok := a.markedRange(shownEditor(a)); ok {
 		t.Error("what the AI drafted is a mark at the caret with the AI off")
 	}
 	if err := tt.Click("伏笔"); err != nil {
@@ -311,8 +311,8 @@ func TestAIOffShowsNothingOfIt(t *testing.T) {
 	tt.Key(ui.Cmd, ui.KeyEnter)
 	time.Sleep(50 * time.Millisecond)
 	tt.Frame()
-	if shownEditor(a).Predicting() || shownEditor(a).Ghost() != "" || len(talkOf(a).Quotes) > 0 || a.busy != "" {
-		t.Errorf("a key of the AI did something with it off: predicting %v, %q, quotes %v, busy %q", shownEditor(a).Predicting(), shownEditor(a).Ghost(), talkOf(a).Quotes, a.busy)
+	if shownEditor(a).Suggesting() || shownEditor(a).Ghost() != "" || len(talkOf(a).Quotes) > 0 || a.busy != "" {
+		t.Errorf("a key of the AI did something with it off: suggesting %v, %q, quotes %v, busy %q", shownEditor(a).Suggesting(), shownEditor(a).Ghost(), talkOf(a).Quotes, a.busy)
 	}
 	tt.Key(ui.Cmd, ui.KeySlash)
 	tt.Frame()
@@ -542,7 +542,7 @@ func TestTurnTheAIOffAndOn(t *testing.T) {
 	switchAI(t, a, tt, false)
 	until(t, tt, "the reply let go", func() bool { return a.busy == "" })
 	tt.Frame()
-	if len(shownEditor(a).Proposals()) != 0 || len(proposeOf(a).Props) != 0 || shownEditor(a).ReadOnly() || shownEditor(a).Doc.String() != "" {
+	if len(shownEditor(a).InlineBlocks()) != 0 || len(proposeOf(a).Props) != 0 || shownEditor(a).ReadOnly() || shownEditor(a).Doc.String() != "" {
 		t.Fatalf("the draft was not let go: %q", shownEditor(a).Doc.String())
 	}
 	if a.errorText() != "" || noticeOf(a) != "" || len(aiSaid(tt)) > 0 {
@@ -551,7 +551,7 @@ func TestTurnTheAIOffAndOn(t *testing.T) {
 	close(hold)
 	time.Sleep(50 * time.Millisecond)
 	tt.Frame()
-	if len(shownEditor(a).Proposals()) != 0 || len(proposeOf(a).Props) != 0 || disk(t, a, "第一章.txt") != "" {
+	if len(shownEditor(a).InlineBlocks()) != 0 || len(proposeOf(a).Props) != 0 || disk(t, a, "第一章.txt") != "" {
 		t.Fatalf("the draft went on with the AI off: %q", disk(t, a, "第一章.txt"))
 	}
 	switchAI(t, a, tt, true)

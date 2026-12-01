@@ -59,7 +59,7 @@ func TestNameCacheSteadyFramesBuildNothingAndRenameAndHighlightsRebuildOnce(t *t
 			if cache.builds != before+1 || value.Revision != cache.builds {
 				t.Fatal("change must rebuild once", cache.builds-before)
 			}
-			if b != nil && (len(value.Entities) != 1 || value.Entities[0].Name != "苏晴" || (len(value.Links) != 0) != show) {
+			if b != nil && (len(value.Entities) != 1 || value.Entities[0].Label != "苏晴" || (len(value.Links) != 0) != show) {
 				t.Fatal(value)
 			}
 			steady()

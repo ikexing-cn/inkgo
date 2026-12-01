@@ -92,9 +92,6 @@ func module(controller *Panel) ext.Module {
 		ext.Contribute(r, hostapi.FrameTicks, "run", hostapi.FrameTick{Tick: func(c *ui.Context) {
 			p.pollChecks(c)
 			p.checkWhilePausing()
-			if _, ed, _ := p.editingHost.Chapter(); ed != nil {
-				ed.SetDoubtColor(p.pal().Amber)
-			}
 		}})
 		ext.Contribute(r, hostapi.BeforeChapterChange, "leave", p.leaveCheck)
 		ext.Contribute(r, hostapi.BeforeLeave, "leave-work", p.leaveCheck)

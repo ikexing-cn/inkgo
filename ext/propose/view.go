@@ -129,18 +129,18 @@ func (a *View) TakeProposal(call string, p workspace.Proposal, writing bool, mod
 
 // samePlace tells whether two proposals go in the same place: the words of
 // one among the other's, the same point, or either for the whole chapter.
-func samePlace(p, q editor.Proposal, whole bool) bool {
+func samePlace(p, q editor.InlineBlock, whole bool) bool {
 	switch {
 	case whole:
 		return true
-	case p.A == p.B && q.A == q.B:
-		return p.A == q.A
-	case p.A == p.B:
-		return q.A < p.A && p.A < q.B
-	case q.A == q.B:
-		return p.A < q.A && q.A < p.B
+	case p.Start == p.End && q.Start == q.End:
+		return p.Start == q.Start
+	case p.Start == p.End:
+		return q.Start < p.Start && p.Start < q.End
+	case q.Start == q.End:
+		return p.Start < q.Start && q.Start < p.End
 	}
-	return max(p.A, q.A) < min(p.B, q.B)
+	return max(p.Start, q.Start) < min(p.End, q.End)
 }
 
 // unfinishedProps lets go, as a turn ends, what it was proposing and did
@@ -200,29 +200,36 @@ func (a *View) letGo(ps []*Proposal) {
 // as the AI's, and the caret goes after the last. One still coming is
 // left.
 func (a *View) TakeProps(ps []*Proposal) {
+	if a.ed() == nil {
+		return
+	}
+	a.placeProps()
 	text := a.ed().Doc.String()
 	var list []*Proposal
-	var places []editor.Proposal
+	var ids []string
 	var talks []string
 	for _, p := range ps {
-		if p.Chapter != a.node() || p.Writing {
+		if p.Chapter != a.node() || p.Writing || !p.placed {
 			continue
 		}
-		if at, ok := p.forEditor(text); ok {
-			list, places = append(list, p), append(places, at)
-			if !slices.Contains(talks, p.session) {
-				talks = append(talks, p.session)
-			}
+		list, ids = append(list, p), append(ids, p.ID())
+		if !slices.Contains(talks, p.session) {
+			talks = append(talks, p.session)
 		}
 	}
 	if len(list) == 0 {
 		return
 	}
-	if err := a.book.Get().Store().SnapshotForTalks(a.node(), text, storedMarks(a.ed().Doc.Marks()), talks); err != nil {
+	if err := a.book.Get().Store().SnapshotForTalks(a.node(), text, storedMarks(a.ed().Doc.Ranges()), talks); err != nil {
 		a.warn(err)
 		return
 	}
-	a.ed().Take(places, list[0].model)
+	model := list[0].model
+	if !a.ed().AcceptInlineBlocks(ids, func(d *editor.Doc, start, end int) {
+		d.AddRange(editor.Range{Kind: workspace.MarkAI, Start: start, End: end, Tag: model, SplitOnEdit: true})
+	}) {
+		return
+	}
 	a.warn(a.editing.Get().SaveText())
 	a.dropProps(list, workspace.FateTaken)
 	a.notices.Get().Notices().Did(proposetext.EditorProposalAccepted())
@@ -233,10 +240,18 @@ func (a *View) TakeProps(ps []*Proposal) {
 // its tab's editor, or else on the disk.
 func (a *View) chapterText(ID string) string { return a.surface.Get().ChapterText(ID) }
 
-func (p *Proposal) forEditor(text string) (editor.Proposal, bool) {
+func (p *Proposal) forEditor(text string) (editor.InlineBlock, bool) {
 	at, near, ok := p.Proposal.Place(text, p.base, p.near)
 	p.near = near
-	return editor.Proposal{ID: p.ID(), A: at.A, B: at.B, Keep: at.Keep, Apart: at.Apart, Text: at.Text}, ok
+	return editor.InlineBlock{
+		ID:        p.ID(),
+		Start:     at.A,
+		End:       at.B,
+		Keep:      at.Keep,
+		Separate:  at.Apart,
+		Text:      at.Text,
+		Streaming: p.Writing,
+	}, ok
 }
 
 // placeProps shows the proposals of the chapter shown where they go in its
@@ -249,7 +264,8 @@ func (a *View) placeProps() {
 	}
 	if key := (placedKey{a.ed(), a.ed().Doc.Version(), w.propVer}); key != w.placed {
 		text := a.ed().Doc.String()
-		var shown []editor.Proposal
+		inv := a.ed().InvalidatedInlineBlocks()
+		var shown []editor.InlineBlock
 		var void []*Proposal
 		late := false
 		for _, p := range w.Props {
@@ -257,6 +273,9 @@ func (a *View) placeProps() {
 				continue
 			}
 			at, ok := p.forEditor(text)
+			if !p.Writing && slices.Contains(inv, p.ID()) {
+				ok = false
+			}
 			p.placed = ok
 			switch {
 			case ok:
@@ -267,7 +286,7 @@ func (a *View) placeProps() {
 				late = late || p.fresh
 			}
 		}
-		a.ed().SetProposals(shown, propRoom)
+		a.ed().SetInlineBlocks(shown, propRoom)
 		w.placed = placedKey{a.ed(), a.ed().Doc.Version(), w.propVer}
 		switch {
 		case len(void) == 1 && late:
@@ -280,7 +299,7 @@ func (a *View) placeProps() {
 	for _, p := range w.Props {
 		if p.Chapter == a.node() && p.placed && !p.shown {
 			p.shown = true
-			a.ed().RevealProposal(p.ID())
+			a.ed().RevealInlineBlock(p.ID())
 		}
 	}
 }
@@ -325,7 +344,7 @@ func (a *View) propActs(c *ui.Context) {
 		if p.Chapter != a.node() {
 			continue
 		}
-		r, ok := a.ed().ProposalGap(p.ID())
+		r, ok := a.ed().InlineBlockGap(p.ID())
 		if !ok {
 			continue
 		}

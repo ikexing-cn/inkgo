@@ -17,9 +17,9 @@ type chapterPrediction struct {
 	chapter string
 }
 
-func (p chapterPrediction) Predict(ctx context.Context, before string) (string, error) {
+func (p chapterPrediction) Suggest(ctx context.Context, before string) (string, error) {
 	if v := p.feed.value.Load(); v != nil {
-		return v.Predictor(p.chapter).Predict(ctx, before)
+		return v.Predictor(p.chapter).Suggest(ctx, before)
 	}
 	return "", nil
 }
@@ -40,11 +40,11 @@ func (a *App) feedPrediction() {
 		if ed == nil {
 			continue
 		}
-		if ed.NoAI() != (value == nil) {
-			ed.SetNoAI(value == nil)
+		if ed.GhostDisabled() != (value == nil) {
+			ed.SetGhostDisabled(value == nil)
 		}
 		if value != nil {
-			ed.SetPredictOnDemand(value.OnDemand())
+			ed.SetGhostOnDemand(value.OnDemand())
 		}
 	}
 }
@@ -56,4 +56,4 @@ func (a *App) predictionNote() string {
 	return ""
 }
 
-var _ editor.Predictor = chapterPrediction{}
+var _ editor.GhostProvider = chapterPrediction{}

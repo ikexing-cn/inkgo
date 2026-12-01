@@ -86,7 +86,7 @@ func TestNameFeedSteadyFramesKeepCompletionAndNewEditorGetsNamesOnce(t *testing.
 func TestMarginCacheSteadyFramesBuildNothingAndSourceChangesRebuildOnce(t *testing.T) {
 	a, tt, _ := marginFixture(t, true)
 	for _, change := range []func(){
-		func() { shownEditor(a).AddMark(editor.Mark{Kind: editor.MarkForeshadow, Start: 0, End: 2, Key: "new"}) },
+		func() { shownEditor(a).AddRange(editor.Range{Kind: workspace.MarkForeshadow, Start: 0, End: 2, Meta: map[string]string{"key": "new"}}) },
 		func() { a.setExtension("hooks", false, false) },
 		func() { a.setExtension("hooks", true, false) },
 	} {
@@ -111,7 +111,7 @@ func TestProseFeedSteadyFramesBuildNothingAndEachSourceChangeRebuildsOnce(t *tes
 		name string
 		run  func()
 	}{
-		{"new foreshadowing", func() { shownEditor(a).AddMark(editor.Mark{Kind: editor.MarkForeshadow, Start: 0, End: 2, Key: "new"}) }},
+		{"new foreshadowing", func() { shownEditor(a).AddRange(editor.Range{Kind: workspace.MarkForeshadow, Start: 0, End: 2, Meta: map[string]string{"key": "new"}}) }},
 		{"check result", func() {
 			check := a.book.Checks()[chapter]
 			check.Findings = append(check.Findings, workspace.Finding{ID: "fresh", Kind: workspace.FindNew, Quote: "雨", Name: "雨", Title: "fresh"})
@@ -133,7 +133,7 @@ func TestProseFeedSteadyFramesBuildNothingAndEachSourceChangeRebuildsOnce(t *tes
 				t.Fatal(err)
 			}
 		}},
-		{"AI mark", func() { shownEditor(a).AddMark(editor.Mark{Kind: editor.MarkAI, Start: 0, End: 1}) }},
+		{"AI mark", func() { shownEditor(a).AddRange(editor.Range{Kind: workspace.MarkAI, Start: 0, End: 1, SplitOnEdit: true}) }},
 		{"hooks off", func() { a.setExtension("hooks", false, false) }},
 		{"hooks on", func() { a.setExtension("hooks", true, false) }},
 		{"AI off", func() { a.setExtension("ai", false, false) }},

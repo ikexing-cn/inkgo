@@ -25,6 +25,9 @@ const WritingKeys ext.PointKey[WritingKey] = "host.writing-keys"
 // This is Go-only; frame objects must not escape.
 const BeforeProse ext.PointKey[DrawItem] = "host.before-prose"
 
+// NameLink is a confirmed name and the setting entry ID it opens.
+type NameLink struct{ Name, Entry string }
+
 // Names describes completion candidates and display-only setting links.
 // Open runs on the frame thread through the owning contribution's guard and
 // stays valid for that activation of the provider.
@@ -32,8 +35,8 @@ type Names struct {
 	// Revision changes whenever the candidates or links change. Returned slices
 	// are borrowed and must not be mutated after being handed to the host.
 	Revision uint64
-	Entities []editor.Entity
-	Links    []editor.NameLink
+	Entities []editor.CompletionItem
+	Links    []NameLink
 	Open     func(string)
 }
 
@@ -46,12 +49,12 @@ const NameHighlights ext.PointKey[NameProvider] = "host.name-highlights"
 // ProseRequest is the live chapter input to the editor mark point.
 type ProseRequest struct{ Chapter, Text string }
 
-// ProseMarkProvider gives the editor display-only marks on the frame thread.
+// ProseMarkProvider gives the editor display-only decorations on the frame thread.
 // Revision is a cheap version of all source inputs other than the chapter and
 // document, which the host tracks. The host calls Marks only on a change.
 type ProseMarkProvider struct {
 	Revision func() uint64
-	Marks    func(chapter, text string) []editor.ProseMark
+	Marks    func(chapter, text string) []editor.Decoration
 }
 
 // ProseMarks supplies persistent decorations without exposing their source API.
@@ -95,7 +98,7 @@ const ToolHints ext.PointKey[DrawItem] = "host.tool-hints"
 // Prediction supplies ghost text for a chapter. Predictor runs on a worker;
 // Note and OnDemand are queried on the frame thread.
 type Prediction struct {
-	Predictor func(string) editor.Predictor
+	Predictor func(string) editor.GhostProvider
 	Note      func() string
 	OnDemand  func() bool
 }

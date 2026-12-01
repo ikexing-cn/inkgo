@@ -5,36 +5,39 @@ import (
 	"testing"
 )
 
-// Each 50-rune paragraph has three names and two nonoverlapping hits.
-func proseCostEditor() *Editor {
+// Each 50-rune paragraph has three patterns and two nonoverlapping hits.
+func decoCostEditor() *Editor {
 	text := strings.Repeat("Mara rain Mara rain Mara "+strings.Repeat("x", 24)+"\n", 100)
 	e := benchEditor(text, false)
-	e.SetNameLinks([]NameLink{{Name: "Mara", Entry: "mara"}}, nil)
-	var hits [][2]int
+	e.SetPatternDecorations([]PatternDecoration{{Pattern: "Mara", Style: DecoUnderlineDashed, HoverOnly: true}})
+	var hits []Decoration
 	for i := 0; i < 100; i++ {
-		hits = append(hits, [2]int{i*50 + 5, i*50 + 9}, [2]int{i*50 + 15, i*50 + 19})
+		hits = append(hits,
+			Decoration{Start: i*50 + 5, End: i*50 + 9, Style: DecoHighlight, Layer: 10, Exclusive: true},
+			Decoration{Start: i*50 + 15, End: i*50 + 19, Style: DecoHighlight, Layer: 10, Exclusive: true},
+		)
 	}
-	e.SetFound(hits, 0)
-	e.SetProseMarks([]ProseMark{{Kind: MarkAI, Start: 30, End: 34}})
+	e.SetDecorations("find", hits)
+	e.SetDecorations("marks", []Decoration{{Start: 30, End: 34, Style: DecoUnderlineSolid, Exclusive: true}})
 	return e
 }
 
-func BenchmarkProseNamesAndFind(b *testing.B) {
+func BenchmarkProsePatternsAndFind(b *testing.B) {
 	for _, changing := range []bool{false, true} {
 		name := "steady"
 		if changing {
 			name = "selection-change"
 		}
 		b.Run(name, func(b *testing.B) {
-			e := proseCostEditor()
-			e.rebuildNames()
-			if e.Doc.Len() != 5000 || len(e.nameSpans) != 300 || len(e.found) != 200 {
-				b.Fatal(e.Doc.Len(), len(e.nameSpans), len(e.found))
+			e := decoCostEditor()
+			e.rebuildPatterns()
+			if e.Doc.Len() != 5000 || len(e.patternSpans) != 300 || len(e.exclusiveLayers["find"]) != 200 {
+				b.Fatal(e.Doc.Len(), len(e.patternSpans), len(e.exclusiveLayers["find"]))
 			}
 			frame := func() {
-				e.proseLayers()
-				e.decorations()
-				e.visibleNames(0, e.lay.height, func(nameBox) {})
+				e.decoLayers()
+				e.resolvedDecorations()
+				e.visiblePatterns(0, e.lay.height, func(patternBox) {})
 			}
 			frame()
 			b.ReportAllocs()

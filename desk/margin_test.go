@@ -48,7 +48,7 @@ func marginFixture(t *testing.T, compact bool) (*App, *ui.Tester, string) {
 		t.Fatal(err)
 	}
 	start := utf8.RuneCountInString(text[:strings.Index(text, "旧钥匙")])
-	shownEditor(a).AddMark(editor.Mark{Kind: editor.MarkForeshadow, Key: "key", Start: start, End: start + 3, Note: "旧钥匙是谁留下的"})
+	shownEditor(a).AddRange(editor.Range{Kind: workspace.MarkForeshadow, Meta: map[string]string{"key": "key"}, Start: start, End: start + 3, Tag: "旧钥匙是谁留下的"})
 	tt.Move(0, 0)
 	tt.Frame()
 	tt.Frame()
@@ -252,7 +252,7 @@ func TestShotMargin(t *testing.T) {
 
 func TestMarginForeshadowPayoffsAndEmptyChapters(t *testing.T) {
 	a, tt, one := writingFixture(t, "旧钥匙掉了出来。")
-	shownEditor(a).AddMark(editor.Mark{Kind: editor.MarkForeshadow, Key: "key", Start: 0, End: 3, Note: "旧钥匙"})
+	shownEditor(a).AddRange(editor.Range{Kind: workspace.MarkForeshadow, Meta: map[string]string{"key": "key"}, Start: 0, End: 3, Tag: "旧钥匙"})
 	if err := a.saveText(); err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +262,7 @@ func TestMarginForeshadowPayoffsAndEmptyChapters(t *testing.T) {
 	}
 	a.openNode(two)
 	shownEditor(a).Insert("她用旧钥匙打开了门。")
-	shownEditor(a).AddMark(editor.Mark{Kind: editor.MarkPayoff, Key: "pay", Ref: "key", Start: 2, End: 5})
+	shownEditor(a).AddRange(editor.Range{Kind: workspace.MarkPayoff, Meta: map[string]string{"key": "pay", "ref": "key"}, Start: 2, End: 5})
 	a.doc.tab = paneMargin
 	tt.Frame()
 	list := a.marginNotes()

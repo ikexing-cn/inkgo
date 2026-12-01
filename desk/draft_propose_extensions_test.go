@@ -26,7 +26,7 @@ func TestDraftAndProposeOffRemoveEveryContributionAndOnRestoresThemGloballyAndPe
 					proposeOf(a).Frame.Session = talkOf(a).Session
 					proposeOf(a).TakeProposal("test", workspace.Proposal{Chapter: ch, Title: "第一章", At: workspace.ProposeEnd, Text: "提议。"}, false, "model")
 					tt.Frame()
-					if len(shownEditor(a).Proposals()) == 0 {
+					if len(shownEditor(a).InlineBlocks()) == 0 {
 						t.Fatal("proposal missing")
 					}
 				}
@@ -35,7 +35,7 @@ func TestDraftAndProposeOffRemoveEveryContributionAndOnRestoresThemGloballyAndPe
 				if hasOwner(ext.Items(a.extensions, hostapi.Commands), id) || hasOwner(ext.Items(a.extensions, hostapi.Overlays), id) || hasOwner(ext.Items(a.extensions, hostapi.SelectionMenus), id) || hasOwner(ext.Items(a.extensions, hostapi.BeforeProse), id) || hasOwner(ext.Items(a.extensions, hostapi.PendingGroups), id) || hasOwner(ext.Items(a.extensions, marksapi.MarginSources), id) || hasOwner(ext.Items(a.extensions, aiapi.Tools), id) {
 					t.Fatal("disabled contributions survived")
 				}
-				if id == "propose" && (len(shownEditor(a).Proposals()) != 0 || len(ext.Items(a.extensions, talkapi.Proposals)) != 0) {
+				if id == "propose" && (len(shownEditor(a).InlineBlocks()) != 0 || len(ext.Items(a.extensions, talkapi.Proposals)) != 0) {
 					t.Fatal("disabled proposals survived")
 				}
 				a.setExtension(id, true, book)
@@ -43,7 +43,7 @@ func TestDraftAndProposeOffRemoveEveryContributionAndOnRestoresThemGloballyAndPe
 				if len(a.extensions.Ledger(id).Contributions) != len(before) {
 					t.Fatal("ledger lost declarations")
 				}
-				if id == "propose" && len(shownEditor(a).Proposals()) == 0 {
+				if id == "propose" && len(shownEditor(a).InlineBlocks()) == 0 {
 					t.Fatal("pending proposal did not return")
 				}
 			})
@@ -108,7 +108,7 @@ func TestProposeOffReceivesNoProposalAndHasNoCardActions(t *testing.T) {
 	}
 	p := talkOf(a)
 	p.Events = []workspace.Event{{Role: workspace.RoleResult, Call: "old", Proposal: &workspace.Proposal{Title: "第一章", At: workspace.ProposeEnd, Text: "建议。"}}}
-	if len(shownEditor(a).Proposals()) != 0 {
+	if len(shownEditor(a).InlineBlocks()) != 0 {
 		t.Fatal("proposal displayed while off")
 	}
 	cards := stillTester(func(c *ui.Context) { p.PropCard(c, p.Session, p.Events[0]) }, 600, 200)
@@ -124,11 +124,11 @@ func TestMarksOptionalForProposalAcceptanceAndUnderlineReturns(t *testing.T) {
 	p.Frame.Session = talkOf(a).Session
 	p.TakeProposal("optional", workspace.Proposal{Chapter: ch, Title: "第一章", At: workspace.ProposeEnd, Text: "建议。"}, false, "model")
 	tt.Frame()
-	if len(shownEditor(a).Proposals()) != 1 {
+	if len(shownEditor(a).InlineBlocks()) != 1 {
 		t.Fatal("marks disabled proposals")
 	}
 	p.TakeProps(p.Props)
-	if len(shownEditor(a).Doc.Marks()) == 0 {
+	if len(shownEditor(a).Doc.Ranges()) == 0 {
 		t.Fatal("accepted text has no provenance")
 	}
 	if len(ext.Items(a.extensions, marksapi.MarginSources)) != 0 {

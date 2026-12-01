@@ -39,8 +39,8 @@ func (e *Editor) input(ev ui.InputEvent) bool {
 		if ev.Text != "" {
 			// Composing hides what is offered; the empty composition an
 			// input method sends once it committed the text keeps the
-			// names that text offers.
-			e.predict.ghost, e.compOpen = "", false
+			// completions that text offers.
+			e.ghost.ghost, e.compOpen = "", false
 		}
 		e.reveal = true
 		return true
@@ -168,8 +168,8 @@ func (e *Editor) commandKey(shift bool, k ui.Key) bool {
 		e.Redo()
 		return true
 	case ui.KeyJ:
-		e.RequestPrediction()
-		return e.canPredict()
+		e.RequestGhost()
+		return e.canSuggest()
 	case ui.KeyA:
 		e.SelectAll()
 		return true
@@ -246,7 +246,7 @@ func (e *Editor) plainKey(shift bool, k ui.Key) bool {
 			e.Insert("\u3000\u3000") // a paragraph's indent
 		}
 	case ui.KeyEscape:
-		if e.Ghost() == "" && !e.predict.predicting {
+		if e.Ghost() == "" && !e.ghost.suggesting {
 			return false
 		}
 		e.DismissGhost()
@@ -336,7 +336,7 @@ func (e *Editor) deleteToLineEdge(end bool) {
 // stable drops what the layout shows at the caret but the caret moving
 // would take away, so that the layout's indexes are the document's.
 func (e *Editor) stable() {
-	e.predict.ghost, e.preedit = "", ""
+	e.ghost.ghost, e.preedit = "", ""
 	e.ensureLayout()
 }
 
@@ -419,17 +419,17 @@ func (e *Editor) pointerDown(ev ui.InputEvent) bool {
 		return false
 	}
 	if ev.Mods == 0 && ev.Clicks <= 1 {
-		if m := e.proseMarkAt(ev.X, ev.Y); m != nil && m.Open != nil {
-			m.Open()
+		if d, ok := e.decorationAt(ev.X, ev.Y); ok && d.OnClick != nil {
+			d.OnClick()
 			e.wantFocus = true
 			return true
 		}
-	}
-	if ev.Mods == 0 && ev.Clicks <= 1 && e.openName != nil {
-		if id := e.nameAt(ev.X, ev.Y); id != "" {
-			e.openName(id)
-			e.wantFocus = true
-			return true
+		if ps, ok := e.patternSpanAt(ev.X, ev.Y); ok {
+			if rule := e.patternRules[ps.rule]; rule.OnClick != nil {
+				rule.OnClick()
+				e.wantFocus = true
+				return true
+			}
 		}
 	}
 	e.stable()

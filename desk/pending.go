@@ -82,7 +82,7 @@ func (a *App) buildPendingGroups() []pendGroup {
 // liveMarks is the marks of the text being written, each quoting what it
 // covers now.
 func liveMarks(d *editor.Doc) []workspace.ChapterMark {
-	ms := storedMarks(d.Marks())
+	ms := storedMarks(d.Ranges())
 	for i := range ms {
 		if !ms[i].Orphaned {
 			ms[i].Quote = d.Slice(ms[i].Start, ms[i].End)

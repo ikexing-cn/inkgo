@@ -7,24 +7,29 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func TestMarksFollowEdits(t *testing.T) {
+func TestRangesFollowEdits(t *testing.T) {
 	d := NewDoc("甲乙丙丁戊")
-	id := d.Add(Mark{Kind: MarkForeshadow, Start: 1, End: 3, Note: ""}) // 乙丙
-	d.replace(0, 0, []rune("前"))                                        // before the mark
-	m := d.Marks()[0]
-	if m.Start != 2 || m.End != 4 || d.Slice(m.Start, m.End) != "乙丙" {
-		t.Fatalf("after insert before: %+v %q", m, d.String())
+	id := d.AddRange(Range{Kind: "foreshadow", Start: 1, End: 3, Meta: map[string]string{"key": "k1"}}) // 乙丙
+	d.replace(0, 0, []rune("前"))                                                                          // before the range
+	r := d.Ranges()[0]
+	if r.Start != 2 || r.End != 4 || d.Slice(r.Start, r.End) != "乙丙" || r.Meta["key"] != "k1" {
+		t.Fatalf("after insert before: %+v %q", r, d.String())
 	}
-	d.replace(2, 2, []rune("X")) // at the mark's start: stays outside
-	d.replace(5, 5, []rune("Y")) // at the mark's end: stays outside
-	m = d.Marks()[0]
-	if d.Slice(m.Start, m.End) != "乙丙" {
-		t.Fatalf("edge inserts grew the mark: %q in %q", d.Slice(m.Start, m.End), d.String())
+	// Mutating returned Meta must not mutate Doc's internal state.
+	r.Meta["key"] = "mutated"
+	if d.Ranges()[0].Meta["key"] != "k1" {
+		t.Fatal("Ranges() leaked Meta map reference")
 	}
-	d.replace(m.Start, m.End, nil)
-	m = d.Marks()[0]
-	if !m.Orphaned || m.ID != id {
-		t.Fatalf("deleted text should orphan the mark: %+v", m)
+	d.replace(2, 2, []rune("X")) // at start: stays outside
+	d.replace(5, 5, []rune("Y")) // at end: stays outside
+	r = d.Ranges()[0]
+	if d.Slice(r.Start, r.End) != "乙丙" {
+		t.Fatalf("edge inserts grew the range: %q in %q", d.Slice(r.Start, r.End), d.String())
+	}
+	d.replace(r.Start, r.End, nil)
+	r = d.Ranges()[0]
+	if !r.Orphaned || r.ID != id || r.Quote != "乙丙" {
+		t.Fatalf("deleted text should orphan the range: %+v", r)
 	}
 }
 
@@ -62,13 +67,13 @@ func TestBreakLinesLatinWords(t *testing.T) {
 }
 
 func TestCandidates(t *testing.T) {
-	ents := []Entity{{Name: "林晚"}, {Name: "林晚舟"}, {Name: "沈砚"}}
+	ents := []CompletionItem{{Label: "林晚"}, {Label: "林晚舟"}, {Label: "沈砚"}}
 	c, k := candidates([]rune("他看见林"), ents)
 	if k != 1 || len(c) != 2 {
 		t.Fatalf("林: %v %d", c, k)
 	}
 	c, k = candidates([]rune("他看见林晚"), ents)
-	if k != 2 || len(c) != 1 || c[0].Name != "林晚舟" {
+	if k != 2 || len(c) != 1 || c[0].Label != "林晚舟" {
 		t.Fatalf("林晚: %v %d", c, k)
 	}
 	if c, _ = candidates([]rune("他说"), ents); c != nil {
@@ -95,20 +100,20 @@ func TestUndoRedoTypingMerges(t *testing.T) {
 	}
 }
 
-// Replacing every match is one step to undo, and marks between matches
+// Replacing every match is one step to undo, and ranges between matches
 // keep to their words.
 func TestReplaceAllUndoesAsOne(t *testing.T) {
 	e := New(NewDoc("林晚说，林晚走了，林晚"), Options{})
-	id := e.Doc.Add(Mark{Kind: MarkForeshadow, Start: 4, End: 6, Note: ""})
+	id := e.Doc.AddRange(Range{Kind: "foreshadow", Start: 4, End: 6})
 	if n := e.ReplaceAll("林晚", "沈砚舟"); n != 3 {
 		t.Fatalf("replaced %d", n)
 	}
 	if got := e.Doc.String(); got != "沈砚舟说，沈砚舟走了，沈砚舟" {
 		t.Fatalf("doc %q", got)
 	}
-	for _, m := range e.Doc.Marks() {
+	for _, m := range e.Doc.Ranges() {
 		if m.ID == id && (m.Orphaned || e.Doc.Slice(m.Start, m.End) != "沈砚舟") {
-			t.Fatalf("mark %+v covers %q", m, e.Doc.Slice(m.Start, m.End))
+			t.Fatalf("range %+v covers %q", m, e.Doc.Slice(m.Start, m.End))
 		}
 	}
 	e.Undo()
@@ -141,47 +146,47 @@ func TestProseKeepsIndentsOut(t *testing.T) {
 	}
 }
 
-// Replacing every match in a document moves its marks with the text.
-func TestDocReplaceAllMovesMarks(t *testing.T) {
+// Replacing every match in a document moves its ranges with the text.
+func TestDocReplaceAllMovesRanges(t *testing.T) {
 	d := NewDoc("林晚说，林晚走了。")
-	id := d.Add(Mark{Kind: MarkForeshadow, Start: 6, End: 8, Note: ""}) // 走了
+	id := d.AddRange(Range{Kind: "foreshadow", Start: 6, End: 8}) // 走了
 	if n := d.ReplaceAll("林晚", "苏"); n != 2 {
 		t.Fatal(n)
 	}
 	if d.String() != "苏说，苏走了。" {
 		t.Fatal(d.String())
 	}
-	for _, m := range d.Marks() {
+	for _, m := range d.Ranges() {
 		if m.ID == id && d.Slice(m.Start, m.End) != "走了" {
-			t.Fatal("the mark did not move", m)
+			t.Fatal("the range did not move", m)
 		}
 	}
 }
 
-func TestMarkChangesKeepLayout(t *testing.T) {
+func TestRangeChangesKeepLayout(t *testing.T) {
 	e := New(NewDoc("林晚走过雨中的长街。"), Options{})
 	e.width = 300
 	e.ensureLayout()
 	lines, version := &e.lay.lines[0], e.Doc.Version()
 	textVersion := e.Doc.textVer
-	id := e.Doc.Add(Mark{Kind: MarkForeshadow, Start: 0, End: 2})
+	id := e.Doc.AddRange(Range{Kind: "foreshadow", Start: 0, End: 2})
 	check := func() {
 		t.Helper()
 		e.ensureLayout()
 		if e.Doc.Version() == version || e.Doc.textVer != textVersion || &e.lay.lines[0] != lines {
-			t.Fatal("mark edit did not advance only the document version")
+			t.Fatal("range edit did not advance only the document version")
 		}
 		version = e.Doc.Version()
 	}
 	check()
-	e.Doc.EditMark(id, func(m *Mark) { m.Note = "伏笔" })
+	e.Doc.EditRange(id, func(m *Range) { m.Tag = "伏笔" })
 	check()
-	e.Doc.RemoveMark(id)
+	e.Doc.RemoveRange(id)
 	check()
-	e.Doc.LoadMarks([]Mark{{Kind: MarkAI, Start: 2, End: 4}})
+	e.Doc.LoadRanges([]Range{{Kind: "ai", Start: 2, End: 4, SplitOnEdit: true}})
 	check()
 	e.Select(4, 6)
-	e.MarkSelection(MarkForeshadow, "")
+	e.RangeSelection(Range{Kind: "foreshadow"})
 	check()
 	e.Undo()
 	check()

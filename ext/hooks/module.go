@@ -132,11 +132,11 @@ func (a *Panel) marginNotes(chapter, text string) []marksapi.MarginItem {
 			if f.Status() == workspace.ForeDone {
 				kind = hookstext.NotesKindHookPaid()
 			}
-			out = append(out, marksapi.MarginItem{ID: "fore-" + f.ID, Kind: kind, Title: foreName(f), Start: f.Start, End: f.End, Look: editor.MarkForeshadow, Open: open})
+			out = append(out, marksapi.MarginItem{ID: "fore-" + f.ID, Kind: kind, Title: foreName(f), Start: f.Start, End: f.End, Look: workspace.MarkForeshadow, Dropped: f.Status() == workspace.ForeDropped, Open: open})
 		}
 		for _, p := range f.Payoffs {
 			if p.Node == chapter && p.End > p.Start {
-				out = append(out, marksapi.MarginItem{ID: "pay-" + p.ID, Kind: hookstext.NotesKindPayoff(), Title: foreName(f), Text: hookstext.NotesPlanted(f.Title), Start: p.Start, End: p.End, Look: editor.MarkPayoff, Open: open})
+				out = append(out, marksapi.MarginItem{ID: "pay-" + p.ID, Kind: hookstext.NotesKindPayoff(), Title: foreName(f), Text: hookstext.NotesPlanted(f.Title), Start: p.Start, End: p.End, Look: workspace.MarkPayoff, Open: open})
 			}
 		}
 	}

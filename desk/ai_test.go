@@ -18,7 +18,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"writer/ai"
-	"writer/editor"
 	"writer/ext/ai/aiapi"
 	"writer/inference"
 	"writer/model"
@@ -238,7 +237,7 @@ func replied(t *testing.T, a *App, tt *ui.Tester) {
 // shownProposals are the texts the editor shows proposed.
 func shownProposals(a *App) []string {
 	var out []string
-	for _, p := range shownEditor(a).Proposals() {
+	for _, p := range shownEditor(a).InlineBlocks() {
 		out = append(out, p.Text)
 	}
 	return out
@@ -305,7 +304,7 @@ func TestDraftAChapterThroughATalk(t *testing.T) {
 	pid := proposeOf(a).Props[0].ID()
 	after := func() float32 { // where 放弃 is after the proposal's end
 		r, _ := tt.Find("放弃")
-		g, _ := ed.ProposalGap(pid)
+		g, _ := ed.InlineBlockGap(pid)
 		return r.X - g.X
 	}
 	letGo := after()
@@ -341,13 +340,13 @@ func TestDraftAChapterThroughATalk(t *testing.T) {
 	if ed.Doc.String() != "雨下了一夜。\n她醒了。" || !strings.Contains(noticeOf(a), "已采纳改稿建议") || !tt.Focused("正文") || ed.Caret() != ed.Doc.Len() {
 		t.Fatalf("taken %q %q, the prose focused %v", ed.Doc.String(), noticeOf(a), tt.Focused("正文"))
 	}
-	if ms := ed.Doc.Marks(); len(ms) != 1 || ms[0].Kind != editor.MarkAI || ms[0].End != ed.Doc.Len() || ms[0].Note != "deepseek/deepseek-flash" {
+	if ms := ed.Doc.Ranges(); len(ms) != 1 || ms[0].Kind != workspace.MarkAI || ms[0].End != ed.Doc.Len() || ms[0].Tag != "deepseek/deepseek-flash" {
 		t.Fatalf("marks %+v", ms)
 	}
 	if got := disk(t, a, "第一章.txt"); got != "雨下了一夜。\n她醒了。" {
 		t.Fatalf("on disk %q", got)
 	}
-	if len(ed.Proposals()) != 0 || !tt.HasText("接在章末 · 10 字 · 已采纳") {
+	if len(ed.InlineBlocks()) != 0 || !tt.HasText("接在章末 · 10 字 · 已采纳") {
 		t.Fatal("the talk does not say it was taken", tt.Texts())
 	}
 	snaps, _ := a.Store.Snapshots(id)
@@ -441,8 +440,8 @@ func TestRewriteASelectionThroughATalk(t *testing.T) {
 		t.Fatal(err)
 	}
 	replied(t, a, tt)
-	ps := ed.Proposals()
-	if len(ps) != 1 || ps[0].A != 0 || ps[0].B != 6 || ps[0].Keep || ps[0].Text != "她慢慢走到井边。" || !tt.Focused("正文") {
+	ps := ed.InlineBlocks()
+	if len(ps) != 1 || ps[0].Start != 0 || ps[0].End != 6 || ps[0].Keep || ps[0].Text != "她慢慢走到井边。" || !tt.Focused("正文") {
 		t.Fatalf("proposed %+v, the prose focused %v", ps, tt.Focused("正文"))
 	}
 	if proposeOf(a).Rewriting || talkNameOf(a) != "改写：她走到井边。" || !tt.HasText("换掉一句 · 8 字 · 等你决定") || !tt.HasText("放慢") {
@@ -454,7 +453,7 @@ func TestRewriteASelectionThroughATalk(t *testing.T) {
 	ed.MoveTo(ed.Doc.Len(), false)
 	ed.Insert("后来")
 	tt.Frame()
-	if len(ed.Proposals()) != 1 {
+	if len(ed.InlineBlocks()) != 1 {
 		t.Fatal("writing elsewhere let the proposal go")
 	}
 
@@ -472,7 +471,7 @@ func TestRewriteASelectionThroughATalk(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if ed.Doc.String() != "她走到井边。井里有光。后来" || len(ed.Proposals()) != 0 || !tt.HasText("换掉一句 · 8 字 · 已放弃") || !tt.Focused("正文") {
+	if ed.Doc.String() != "她走到井边。井里有光。后来" || len(ed.InlineBlocks()) != 0 || !tt.HasText("换掉一句 · 8 字 · 已放弃") || !tt.Focused("正文") {
 		t.Fatal("letting go changed the text, or is not said", ed.Doc.String(), tt.Texts())
 	}
 	f.then([]string{"好。"})
@@ -522,13 +521,13 @@ func TestAProposalVoidAndOneLetGo(t *testing.T) {
 	ed.MoveTo(0, false)
 	ed.Insert("那天")
 	tt.Frame()
-	if len(ed.Proposals()) != 1 {
+	if len(ed.InlineBlocks()) != 1 {
 		t.Fatal("other words changed let the proposal go")
 	}
 	ed.Select(10, 12) // 有光
 	ed.Insert("亮")
 	tt.Frame()
-	if len(ed.Proposals()) != 0 || hintOf(a) != "1 处改稿建议已作废；它要换掉的原文改动了" || !tt.HasText("正文已改动，建议已作废") {
+	if len(ed.InlineBlocks()) != 0 || hintOf(a) != "1 处改稿建议已作废；它要换掉的原文改动了" || !tt.HasText("正文已改动，建议已作废") {
 		t.Fatal("the proposal is not void", hintOf(a), tt.Texts())
 	}
 
@@ -545,14 +544,14 @@ func TestAProposalVoidAndOneLetGo(t *testing.T) {
 	if err := tt.Click("改写"); err != nil {
 		t.Fatal(err)
 	}
-	until(t, tt, "the proposal to come", func() bool { return len(ed.Proposals()) == 1 })
+	until(t, tt, "the proposal to come", func() bool { return len(ed.InlineBlocks()) == 1 })
 	if err := tt.Click("放弃"); err != nil {
 		t.Fatal(err)
 	}
 	replied(t, a, tt)
 	close(hold)
 	tt.Frame()
-	if len(ed.Proposals()) != 0 || len(proposeOf(a).Props) != 0 || ed.Doc.String() != "那天她走到井边。井里亮。" || !tt.HasText("该消息尚未收到回复") {
+	if len(ed.InlineBlocks()) != 0 || len(proposeOf(a).Props) != 0 || ed.Doc.String() != "那天她走到井边。井里亮。" || !tt.HasText("该消息尚未收到回复") {
 		t.Fatal("letting go of a proposal as it came left the AI writing", ed.Doc.String(), tt.Texts())
 	}
 }
@@ -748,7 +747,7 @@ func TestContinueOnDemand(t *testing.T) {
 		t.Fatalf("continuing reasons: %q", r.Effort)
 	}
 	tt.Key(0, ui.KeyTab)
-	if ms := ed.Doc.Marks(); ed.Doc.String() != "她推开门，屋里很暗。" || len(ms) != 1 || ms[0].Kind != editor.MarkAI || ms[0].Note != "deepseek/deepseek-flash" {
+	if ms := ed.Doc.Ranges(); ed.Doc.String() != "她推开门，屋里很暗。" || len(ms) != 1 || ms[0].Kind != workspace.MarkAI || ms[0].Tag != "deepseek/deepseek-flash" {
 		t.Fatalf("accepted %q %+v", ed.Doc.String(), ms)
 	}
 }
@@ -817,7 +816,7 @@ func TestTakingTheDisksTextVoidsWhatItChanged(t *testing.T) {
 	}
 	a.takeDisk()
 	tt.Frame()
-	if len(shownEditor(a).Proposals()) != 0 || len(proposeOf(a).Props) != 0 || shownEditor(a).Doc.String() != "别处改的。" {
+	if len(shownEditor(a).InlineBlocks()) != 0 || len(proposeOf(a).Props) != 0 || shownEditor(a).Doc.String() != "别处改的。" {
 		t.Fatalf("the proposal stayed over the text taken from the disk: %q", shownEditor(a).Doc.String())
 	}
 }

@@ -3,7 +3,6 @@ package editor
 import (
 	"strings"
 	"unicode"
-	"writer/locales"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -11,7 +10,7 @@ import (
 // View builds the editor's element; size it as any element (Fill, Grow).
 func (e *Editor) View(c *ui.Context) ui.Element {
 	e.sv = c.Services()
-	e.predict.poll(e)
+	e.ghost.poll(e)
 	el := ui.Box(c).Focusable().FocusRing(false).Cursor(ui.CursorText).Label("正文")
 	// While a column folds the scroll bar may stand outside the box; the
 	// text clips itself in paint.
@@ -31,19 +30,36 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 	}
 	x, y, over := el.PointerPosition()
 	e.barHot = barHot || over && e.onBar(x)
-	e.nameHover = nameRange{}
-	e.lineHover = [2]int{}
+	e.patternHover, e.hasPatternHover = patternSpan{}, false
+	e.decoHover = Decoration{}
 	if over && !e.barHot && !e.barDrag {
-		e.nameHover = e.nameRangeAt(x, y)
-		e.lineHover = e.markedRangeAt(x, y)
+		e.patternHover, e.hasPatternHover = e.patternSpanAt(x, y)
+		if d, ok := e.decorationAt(x, y); ok {
+			e.decoHover = d
+		}
 	}
 	switch {
 	case e.barHot || e.barDrag:
 		el.Cursor(ui.CursorDefault)
-	case e.proseMarkAt(x, y) != nil && e.proseMarkAt(x, y).Open != nil:
-		el.Cursor(ui.CursorPointer)
-	case e.nameHover.entry != "":
-		el.Tooltip(locales.EditorSeeEntry()).Cursor(ui.CursorPointer)
+	case e.decoHover.End > e.decoHover.Start && (e.decoHover.Cursor != 0 || e.decoHover.OnClick != nil || e.decoHover.Tooltip != ""):
+		if e.decoHover.Cursor != 0 {
+			el.Cursor(e.decoHover.Cursor)
+		} else if e.decoHover.OnClick != nil {
+			el.Cursor(ui.CursorPointer)
+		}
+		if e.decoHover.Tooltip != "" {
+			el.Tooltip(e.decoHover.Tooltip)
+		}
+	case e.hasPatternHover:
+		rule := e.patternRules[e.patternHover.rule]
+		if rule.Tooltip != "" {
+			el.Tooltip(rule.Tooltip)
+		}
+		if rule.Cursor != 0 {
+			el.Cursor(rule.Cursor)
+		} else if rule.OnClick != nil {
+			el.Cursor(ui.CursorPointer)
+		}
 	}
 	if e.wantFocus {
 		el.Focus()
@@ -53,7 +69,7 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 	if !e.focused {
 		e.preedit = "" // input methods drop their composition with the focus
 	}
-	e.predict.ask(e, c)
+	e.ghost.ask(e, c)
 	el.HandleInput(e.input)
 	el.TextCaret(e.caretRect())
 	el.Draw(e.paint)
@@ -73,9 +89,9 @@ func (e *Editor) Focused() bool { return e.focused }
 // focus; one opened beside a field that is to be typed in first leaves it.
 func (e *Editor) Unfocus() { e.wantFocus = false }
 
-// SetEntities sets the names that complete as they are typed.
-func (e *Editor) SetEntities(ents []Entity) {
-	e.opts.Entities = ents
+// SetCompletions sets the completion candidates offered as prefixes are typed.
+func (e *Editor) SetCompletions(items []CompletionItem) {
+	e.opts.Completions = items
 	if e.compOpen {
 		e.updateCompletion()
 	}
@@ -113,11 +129,11 @@ func (e *Editor) SetFontSize(px float32) {
 }
 
 type layoutKey struct {
-	ver, caret, props int
-	selection         [2]int
-	preedit, ghost    string
-	width, size       float32
-	column            TextColumn
+	ver, caret, blocks int
+	selection          [2]int
+	preedit, ghost     string
+	width, size        float32
+	column             TextColumn
 }
 
 func (e *Editor) ensureLayout() {
@@ -127,10 +143,10 @@ func (e *Editor) ensureLayout() {
 		caret = e.caret
 	}
 	var selection [2]int
-	if e.rewriting && len(e.props) > 0 {
+	if e.selectionPriority && len(e.blocks) > 0 {
 		selection[0], selection[1] = e.Selection()
 	}
-	k := layoutKey{e.Doc.textVer, caret, e.propVer, selection, e.preedit, extra, e.width, e.opts.Font.Size, e.opts.Column}
+	k := layoutKey{e.Doc.textVer, caret, e.blockVer, selection, e.preedit, extra, e.width, e.opts.Font.Size, e.opts.Column}
 	if k != e.layKey || e.lay.lines == nil {
 		e.buildLayout(e.width)
 		e.layKey = k
@@ -138,7 +154,7 @@ func (e *Editor) ensureLayout() {
 }
 
 // caretDisp is the display index the caret shows at: in the composition
-// where the input method puts it, else before the prediction.
+// where the input method puts it, else before the ghost suggestion.
 func (e *Editor) caretDisp() int {
 	if e.preedit != "" {
 		return e.lay.extraAt + clamp(e.preeditCaret, 0, len([]rune(e.preedit)))
@@ -147,7 +163,7 @@ func (e *Editor) caretDisp() int {
 }
 
 // extra is what shows at the caret without being in the text, besides
-// the composition: the prediction; and where.
+// the composition: the ghost text, and where.
 func (e *Editor) extra() (string, int) {
 	return e.Ghost(), e.caret
 }
@@ -257,51 +273,30 @@ func (e *Editor) contextMenu(el ui.Element) {
 	e.menuKey = false
 }
 
-// menu is the editor's context menu.
+// menu is the editor's fallback context menu when OwnMenu is unset.
 func (e *Editor) menu(m *ui.Menu) {
 	a, b := e.Selection()
 	if e.opts.ReadOnly {
-		if m.Item(locales.CommonCopy()).Shortcut(ui.Cmd, ui.KeyC).Disabled(a == b).Chosen() {
+		if m.Item("Copy").Shortcut(ui.Cmd, ui.KeyC).Disabled(a == b).Chosen() {
 			e.Copy()
 		}
-		if m.Item(locales.CommonSelectAll()).Shortcut(ui.Cmd, ui.KeyA).Chosen() {
+		if m.Item("Select All").Shortcut(ui.Cmd, ui.KeyA).Chosen() {
 			e.SelectAll()
 		}
 		return
 	}
-	if m.Item(locales.CommonCut()).Shortcut(ui.Cmd, ui.KeyX).Disabled(a == b).Chosen() {
+	if m.Item("Cut").Shortcut(ui.Cmd, ui.KeyX).Disabled(a == b).Chosen() {
 		e.Cut()
 	}
-	if m.Item(locales.CommonCopy()).Shortcut(ui.Cmd, ui.KeyC).Disabled(a == b).Chosen() {
+	if m.Item("Copy").Shortcut(ui.Cmd, ui.KeyC).Disabled(a == b).Chosen() {
 		e.Copy()
 	}
-	if m.Item(locales.CommonPaste()).Shortcut(ui.Cmd, ui.KeyV).Chosen() {
+	if m.Item("Paste").Shortcut(ui.Cmd, ui.KeyV).Chosen() {
 		e.Paste()
 	}
-	if m.Item(locales.CommonSelectAll()).Shortcut(ui.Cmd, ui.KeyA).Chosen() {
+	if m.Item("Select All").Shortcut(ui.Cmd, ui.KeyA).Chosen() {
 		e.SelectAll()
 	}
-	m.Separator()
-	if m.Item(locales.EditorMarkForeshadow()).Disabled(a == b).Chosen() {
-		e.MarkSelection(MarkForeshadow, "")
-	}
-	if m.Item(locales.CmdUnmark()).Disabled(!e.Marked()).Chosen() {
-		e.Unmark()
-	}
-}
-
-// Marked reports whether the caret is in a mark.
-func (e *Editor) Marked() bool { return e.markAt(e.caret) != 0 }
-
-// Unmark removes the innermost mark around the caret, as one step to undo.
-func (e *Editor) Unmark() {
-	id := e.markAt(e.caret)
-	if id == 0 {
-		return
-	}
-	before := e.Doc.Marks()
-	e.Doc.RemoveMark(id)
-	e.pushMarkStep(before)
 }
 
 // unindent drops the indent before each line of s.
@@ -311,17 +306,6 @@ func unindent(s string) string {
 		lines[i] = strings.TrimLeftFunc(l, unicode.IsSpace)
 	}
 	return strings.Join(lines, "\n")
-}
-
-// markAt returns the id of the innermost mark around i, or 0.
-func (e *Editor) markAt(i int) int {
-	id, size := 0, -1
-	for _, m := range e.Doc.marks {
-		if m.Start <= i && i <= m.End && m.End > m.Start && !e.hidden(m) && (size < 0 || m.End-m.Start < size) {
-			id, size = m.ID, m.End-m.Start
-		}
-	}
-	return id
 }
 
 func (e *Editor) Copy() {
@@ -367,7 +351,7 @@ func (e *Editor) ScrollAnchor() (fraction float32, paragraph int, into float32) 
 		}
 		bottom := lines[j-1].y + e.lay.lineH
 		if bottom >= y || j == len(lines) {
-			// Proposed paragraphs and IME text are display-only. Locate
+			// Inline block paragraphs and IME text are display-only. Locate
 			// this point in the source document before naming its paragraph.
 			paragraph = 0
 			for _, r := range e.Doc.text[:clamp(e.lay.toDoc(lines[i].pstart), 0, e.Doc.Len())] {

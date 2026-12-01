@@ -18,7 +18,7 @@ type proseKey struct {
 }
 
 type proseFeed struct {
-	marks     cached[proseKey, []editor.ProseMark]
+	marks     cached[proseKey, []editor.Decoration]
 	changes   uint64
 	revisions []uint64
 	serial    uint64
@@ -48,22 +48,22 @@ func (a *App) feedMarks() {
 		}
 	}
 	key := proseKey{a.book, ed, ed.Doc, ed.Doc.Version(), a.write.node, c.changes, c.serial}
-	c.marks.get(key, func() []editor.ProseMark {
-		var out []editor.ProseMark
+	c.marks.get(key, func() []editor.Decoration {
+		var out []editor.Decoration
 		text := ed.Doc.String()
 		for _, item := range a.extViews.prose {
-			v, err := ext.Call(a.extensions, ext.HookOf(ext.CallPoint[hostapi.ProseMarkProvider, hostapi.ProseRequest, []editor.ProseMark]{Point: hostapi.ProseMarks}, item.ID), hostapi.ProseRequest{Chapter: a.write.node, Text: text}, proseMarksCall(item.Value))
+			v, err := ext.Call(a.extensions, ext.HookOf(ext.CallPoint[hostapi.ProseMarkProvider, hostapi.ProseRequest, []editor.Decoration]{Point: hostapi.ProseMarks}, item.ID), hostapi.ProseRequest{Chapter: a.write.node, Text: text}, proseMarksCall(item.Value))
 			if err == nil {
 				out = append(out, v...)
 			}
 		}
-		ed.SetProseMarks(out)
+		ed.SetDecorations("marks", out)
 		return out
 	})
 }
 
-func proseMarksCall(p hostapi.ProseMarkProvider) func(hostapi.ProseRequest) []editor.ProseMark {
-	return func(in hostapi.ProseRequest) []editor.ProseMark { return p.Marks(in.Chapter, in.Text) }
+func proseMarksCall(p hostapi.ProseMarkProvider) func(hostapi.ProseRequest) []editor.Decoration {
+	return func(in hostapi.ProseRequest) []editor.Decoration { return p.Marks(in.Chapter, in.Text) }
 }
 
 func (a *App) marksOn() bool { return a.extensions.Ledger("marks").State == ext.On }

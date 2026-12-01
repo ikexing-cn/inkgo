@@ -6,7 +6,6 @@ import (
 	"slices"
 	"testing"
 	"time"
-	"writer/editor"
 	"writer/ext"
 	"writer/ext/hostapi"
 	"writer/ext/marks/marksapi"
@@ -49,7 +48,7 @@ func TestCheckOffGloballyAndPerBookRemovesAllSurfacesAndOnRestoresResults(t *tes
 				t.Fatal("marks stopped")
 			}
 			for _, m := range reader.Items(id, shownEditor(a).Doc.String()) {
-				if m.Look == editor.MarkCheck {
+				if m.Look == "check" {
 					t.Fatal("disabled check mark remained")
 				}
 			}

@@ -1215,7 +1215,7 @@ func (a *App) paneCounts() paneNums {
 	return n
 }
 
-func (a *App) entities() []editor.Entity { return a.nameValues().Entities }
+func (a *App) entities() []editor.CompletionItem { return a.nameValues().Entities }
 
 var usageViews = map[*App]*usage.View{}
 

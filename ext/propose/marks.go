@@ -5,17 +5,14 @@ import (
 	"writer/workspace"
 )
 
-func storedMarks(ms []editor.Mark) []workspace.ChapterMark {
+func storedMarks(rs []editor.Range) []workspace.ChapterMark {
 	var out []workspace.ChapterMark
-	for _, m := range ms {
-		out = append(out, workspace.ChapterMark{Kind: markKinds[m.Kind], Start: m.Start, End: m.End, Note: m.Note, Orphaned: m.Orphaned, Quote: m.Quote,
-			ID: m.Key, Of: m.Ref, At: m.At, Dropped: m.Dropped})
+	for _, r := range rs {
+		out = append(out, workspace.ChapterMark{
+			Kind: r.Kind, Start: r.Start, End: r.End, Note: r.Tag,
+			Orphaned: r.Orphaned, Quote: r.Quote,
+			ID: r.Meta["key"], Of: r.Meta["ref"], At: r.Meta["at"], Dropped: r.Meta["dropped"] == "1",
+		})
 	}
 	return out
-}
-
-var markKinds = map[editor.MarkKind]string{
-	editor.MarkForeshadow: workspace.MarkForeshadow,
-	editor.MarkAI:         workspace.MarkAI,
-	editor.MarkPayoff:     workspace.MarkPayoff,
 }

@@ -16,9 +16,11 @@ func nameLineChanged(a, b image.Image, r image.Rectangle) bool {
 	return false
 }
 
-func TestOnlyTheHoveredNameHasALine(t *testing.T) {
+func TestOnlyTheHoveredPatternHasALine(t *testing.T) {
 	e := New(NewDoc("林晚走来，林晚推门。"), Options{})
-	e.SetNameLinks([]NameLink{{"林晚", "entry"}}, nil)
+	e.SetPatternDecorations([]PatternDecoration{{
+		Pattern: "林晚", Style: DecoUnderlineDashed, Tone: DecoToneSubtle, HoverOnly: true,
+	}})
 	tt := newTester(e)
 	tt.Move(590, 390)
 	base := tt.Image()
@@ -29,16 +31,16 @@ func TestOnlyTheHoveredNameHasALine(t *testing.T) {
 	}
 	tt.Move(first.X+e.FontSize()/2, first.Y+first.H/2)
 	hover := tt.Image()
-	if e.nameHover.a != 0 || e.nameHover.b != 2 || !nameLineChanged(base, hover, line(first.X)) || nameLineChanged(base, hover, line(second.X)) {
-		t.Fatal("hover must underline this occurrence alone", e.nameHover)
+	if !e.hasPatternHover || e.patternHover.a != 0 || e.patternHover.b != 2 || !nameLineChanged(base, hover, line(first.X)) || nameLineChanged(base, hover, line(second.X)) {
+		t.Fatal("hover must underline this occurrence alone", e.patternHover)
 	}
 	tt.Move(second.X+e.FontSize()/2, second.Y+second.H/2)
 	hover = tt.Image()
-	if e.nameHover.a != 5 || nameLineChanged(base, hover, line(first.X)) || !nameLineChanged(base, hover, line(second.X)) {
-		t.Fatal("underline did not follow pointer", e.nameHover)
+	if !e.hasPatternHover || e.patternHover.a != 5 || nameLineChanged(base, hover, line(first.X)) || !nameLineChanged(base, hover, line(second.X)) {
+		t.Fatal("underline did not follow pointer", e.patternHover)
 	}
 	tt.Move(590, 390)
-	if e.nameHover.entry != "" || nameLineChanged(base, tt.Image(), line(second.X)) {
+	if e.hasPatternHover || nameLineChanged(base, tt.Image(), line(second.X)) {
 		t.Fatal("underline remained after pointer left")
 	}
 }

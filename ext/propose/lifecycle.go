@@ -25,7 +25,7 @@ func (h *View) Drop() {
 	h.completedMu.Unlock()
 	h.dropProps(h.Props, workspace.FateClosed)
 	if ed := h.ed(); ed != nil {
-		ed.SetProposals(nil, propRoom)
+		ed.SetInlineBlocks(nil, propRoom)
 	}
 	h.placed = placedKey{}
 	h.Frame.Active = false

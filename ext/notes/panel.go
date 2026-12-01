@@ -158,7 +158,10 @@ func (a *Panel) marginPanel(c *ui.Context) {
 			ui.Text(c, text).FontSize(kit.FsNote).TextColor(a.pal().Faint).Padding(24, 20)
 			return
 		}
-		ha, hb := ed.HoveredLine()
+		ha, hb := 0, 0
+		if d, ok := ed.HoveredDecoration(); ok {
+			ha, hb = d.Start, d.End
+		}
 		for i := range drawing {
 			n := drawing[i]
 			leaving := i >= len(list)
@@ -185,7 +188,7 @@ func (a *Panel) marginPanel(c *ui.Context) {
 			if !leaving && (lit || row.Hovered()) {
 				m.lit = n.id
 				bg = a.pal().Theme.SurfaceHover
-				ed.SetNoteHighlight(n.start, n.end)
+				ed.SetDecorations("shade", []editor.Decoration{{Start: n.start, End: n.end, Style: editor.DecoShade}})
 			}
 			row.Background(row.AnimateColor("hover", bg, ui.Animation{Duration: kit.HoverTime, Ease: kit.Out}))
 			rows = append(rows, row)

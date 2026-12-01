@@ -172,7 +172,7 @@ func TestForeshadowLost(t *testing.T) {
 	a.openBury()
 	hooksOf(a).State.Note = "钥匙"
 	a.bury()
-	id := shownEditor(a).Doc.Marks()[0].Key
+	id := shownEditor(a).Doc.Ranges()[0].Meta["key"]
 	shownEditor(a).Select(0, 8)
 	shownEditor(a).Insert("")
 	tt.Frame()
@@ -292,7 +292,7 @@ func TestShotForeshadow(t *testing.T) {
 	a.openBury()
 	hooksOf(a).State.Note = "灯罩上的“晚”字是谁刻的"
 	a.bury()
-	if _, err := a.Store.WriteChapter(one, shownEditor(a).Doc.String(), append(storedMarks(shownEditor(a).Doc.Marks()),
+	if _, err := a.Store.WriteChapter(one, shownEditor(a).Doc.String(), append(storedMarks(shownEditor(a).Doc.Ranges()),
 		workspace.ChapterMark{Kind: workspace.MarkForeshadow, ID: "lost", Orphaned: true, Quote: "周祥把左手揣在兜里，从来不拿出来。", Note: "小祥的左手"})); err != nil {
 		t.Fatal(err)
 	}

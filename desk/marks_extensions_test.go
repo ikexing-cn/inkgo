@@ -13,6 +13,7 @@ import (
 	"writer/ext/marks/marksapi"
 	"writer/ext/names/namestext"
 	"writer/locales"
+	"writer/workspace"
 )
 
 func TestEachProseExtensionGlobalAndBookOffRemovesItsSurfacesAndOnRestoresThem(t *testing.T) {
@@ -21,8 +22,8 @@ func TestEachProseExtensionGlobalAndBookOffRemovesItsSurfacesAndOnRestoresThem(t
 			t.Run(id+map[bool]string{false: "/global", true: "/book"}[book], func(t *testing.T) {
 				a, tt, _ := marginFixture(t, true)
 				// This orphan is pending independently of the reminder threshold.
-				lost := shownEditor(a).AddMark(editor.Mark{Kind: editor.MarkForeshadow, Key: "lost"})
-				shownEditor(a).Doc.EditMark(lost, func(m *editor.Mark) { m.Orphaned = true; m.Quote = "gone" })
+				lost := shownEditor(a).AddRange(editor.Range{Kind: workspace.MarkForeshadow, Meta: map[string]string{"key": "lost"}})
+				shownEditor(a).Doc.EditRange(lost, func(m *editor.Range) { m.Orphaned = true; m.Quote = "gone" })
 				tt.Frame()
 				for _, on := range []bool{false, true} {
 					a.setExtension(id, on, book)
@@ -100,7 +101,7 @@ func TestEachProseExtensionGlobalAndBookOffRemovesItsSurfacesAndOnRestoresThem(t
 
 func TestMarksOffStopsHooksAndNotesAndRemovesEveryMarkIncludingCheck(t *testing.T) {
 	a, tt, _ := marginFixture(t, true)
-	shownEditor(a).AddMark(editor.Mark{Kind: editor.MarkAI, Start: 0, End: 1})
+	shownEditor(a).AddRange(editor.Range{Kind: workspace.MarkAI, Start: 0, End: 1, SplitOnEdit: true})
 	tt.Frame()
 	for _, on := range []bool{false, true} {
 		a.setExtension("marks", on, false)
@@ -114,7 +115,7 @@ func TestMarksOffStopsHooksAndNotesAndRemovesEveryMarkIncludingCheck(t *testing.
 				t.Fatal(id, on)
 			}
 		}
-		var marks []editor.ProseMark
+		var marks []editor.Decoration
 		for _, it := range ext.Items(a.extensions, hostapi.ProseMarks) {
 			marks = append(marks, it.Value.Marks(a.write.node, shownEditor(a).Doc.String())...)
 		}

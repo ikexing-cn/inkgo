@@ -15,7 +15,7 @@ func (h extensionHost) RestoreSnapshot(sn workspace.Snapshot, text string) error
 	if err := a.saveText(); err != nil {
 		return err
 	}
-	if _, err := a.Store.TakeSnapshot(w.node, workspace.SnapRestore, w.cur().ed.Doc.String(), storedMarks(w.cur().ed.Doc.Marks())); err != nil {
+	if _, err := a.Store.TakeSnapshot(w.node, workspace.SnapRestore, w.cur().ed.Doc.String(), storedMarks(w.cur().ed.Doc.Ranges())); err != nil {
 		return err
 	}
 	w.cur().ed = a.chapterEditor(text, sn.Marks)
@@ -64,7 +64,7 @@ func (h extensionHost) ReplaceBookText(q, to string) (chapters, total int, here 
 			text = ed.Doc.String()
 		}
 		doc := editor.NewDoc(text)
-		doc.LoadMarks(editorMarks(ch.Marks))
+		doc.LoadRanges(editorRanges(ch.Marks))
 		if len(doc.Find(q)) == 0 {
 			continue
 		}
@@ -78,7 +78,7 @@ func (h extensionHost) ReplaceBookText(q, to string) (chapters, total int, here 
 			err = a.saveText()
 		} else {
 			n = doc.ReplaceAll(q, to)
-			_, err = a.book.SaveChapterOver(id, doc.String(), storedMarks(doc.Marks()), ch.Stamp)
+			_, err = a.book.SaveChapterOver(id, doc.String(), storedMarks(doc.Ranges()), ch.Stamp)
 		}
 		if err != nil {
 			return

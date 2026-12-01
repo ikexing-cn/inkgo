@@ -51,7 +51,7 @@ func (h *testHost) openChapter(t *testing.T, id string) {
 		t.Fatal(err)
 	}
 	h.id = id
-	h.ed = editor.New(editor.NewDoc(ch.Text), editor.Options{Prose: true, Font: ui.Font{Size: kit.TextSizeDefault}, LineHeight: kit.LhPaper, NoAI: true})
+	h.ed = editor.New(editor.NewDoc(ch.Text), editor.Options{Prose: true, Font: ui.Font{Size: kit.TextSizeDefault}, LineHeight: kit.LhPaper, GhostDisabled: true})
 }
 
 func previewFixture(t *testing.T, text string) (*testHost, *Panel, *ui.Tester, string) {

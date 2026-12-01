@@ -2,6 +2,9 @@ package desk
 
 import (
 	"slices"
+
+	"github.com/egoist/mygo/ui"
+	"writer/editor"
 	"writer/ext"
 	"writer/ext/hostapi"
 )
@@ -54,14 +57,26 @@ func (a *App) feedNames() {
 			return
 		}
 		if w.named != ed || !slices.Equal(w.namedValues.Entities, names.Entities) {
-			ed.SetEntities(names.Entities)
+			ed.SetCompletions(names.Entities)
 		}
 		if w.named != ed || !slices.Equal(w.namedValues.Links, names.Links) {
-			ed.SetNameLinks(names.Links, func(entry string) {
-				if open := a.write.names.value.Open; open != nil {
-					open(entry)
+			rules := make([]editor.PatternDecoration, len(names.Links))
+			for i, l := range names.Links {
+				entry := l.Entry
+				rules[i] = editor.PatternDecoration{
+					Pattern:   l.Name,
+					Style:     editor.DecoUnderlineDashed,
+					Tone:      editor.DecoToneSubtle,
+					HoverOnly: true,
+					Cursor:    ui.CursorPointer,
+					OnClick: func() {
+						if open := a.write.names.value.Open; open != nil {
+							open(entry)
+						}
+					},
 				}
-			})
+			}
+			ed.SetPatternDecorations(rules)
 		}
 		w.named, w.namedRevs = ed, names.Revision
 		w.namedValues = names

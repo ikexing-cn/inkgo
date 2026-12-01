@@ -132,7 +132,18 @@ var (
 		run: func(a *App) { a.openTake() }}
 
 	cmdUnmark = &command{label: locales.CmdUnmark, page: pageWrite,
-		can: func(a *App) bool { return a.marksOn() && editable(a) && a.write.cur().ed.Marked() }, run: func(a *App) { a.write.cur().ed.Unmark() }}
+		can: func(a *App) bool {
+			if !a.marksOn() || !editable(a) {
+				return false
+			}
+			_, ok := a.markedRange(a.write.cur().ed)
+			return ok
+		},
+		run: func(a *App) {
+			if r, ok := a.markedRange(a.write.cur().ed); ok {
+				a.write.cur().ed.RemoveRange(r.ID)
+			}
+		}}
 	cmdCloseTab    = &command{label: locales.CommonClose, key: ui.KeyW, mods: modCmd, page: pageWrite, by: byDesk, when: func(a *App) bool { return a.write.node != "" }, run: func(a *App) { a.shutTabs([]string{a.write.node}) }}
 	cmdCloseOthers = &command{label: locales.SideCloseOthers, page: pageWrite}
 	cmdCloseRight  = &command{label: locales.SideCloseRight, page: pageWrite}

@@ -1,48 +1,54 @@
-// Package editor is a plain-text novel editor drawn with
-// mygo's native UI: Chinese line breaking, input methods, marks that follow
-// edits (foreshadowing, AI provenance), entity completion and inline AI
-// predictions accepted with Tab.
+// Package editor is a plain-text editor drawn with mygo's native UI:
+// Chinese line breaking, input methods, edit-tracking ranges, layered
+// decorations, completion candidates, inline ghost text, and inline diff blocks.
 package editor
 
-import "slices"
-
-// MarkKind is what a mark records about a range of text.
-type MarkKind int
-
-const (
-	// MarkForeshadow is a foreshadowing a human marked (canon).
-	MarkForeshadow MarkKind = iota + 1
-	// MarkAI is text an AI wrote and a human took: a prediction taken with
-	// Tab, or a change proposed in a talk. What a human edits in it leaves
-	// it.
-	MarkAI
-	// MarkPayoff is where a foreshadowing, of this chapter or another, is
-	// paid off.
-	MarkPayoff
+import (
+	"maps"
+	"slices"
 )
 
-// Mark is a range of the text, in runes [Start, End), that moves with edits.
-type Mark struct {
+// Range is a span of the text, in runes [Start, End), that moves with edits.
+type Range struct {
 	ID         int
-	Kind       MarkKind
+	Kind       string
+	Tag        string
 	Start, End int
-	Note       string
-	// Orphaned tells that all the text the mark covered was deleted.
+	// Orphaned tells that all the text the range covered was deleted.
 	Orphaned bool
-	// Quote is the text the mark covered as it was made or loaded, which
-	// tells what an orphaned mark was.
+	// Quote is the text the range covered as it was made or loaded, which
+	// tells what an orphaned range was.
 	Quote string
-	// What the host keeps with a mark, which the editor carries along: a
-	// name that outlives the ID, the name of the mark this one answers,
-	// when it was made, and that the author gave it up.
-	Key, Ref, At string
-	Dropped      bool
+	// SplitOnEdit controls inner-edit behavior: when true, edits strictly
+	// inside [Start, End) split/trim the range around the edited span rather
+	// than absorbing the edit.
+	SplitOnEdit bool
+	// Meta holds opaque caller metadata carried along with the range.
+	Meta map[string]string
 }
 
-// Doc is the text of a chapter and its marks. Offsets are rune indexes.
+func cloneRange(r Range) Range {
+	if r.Meta != nil {
+		r.Meta = maps.Clone(r.Meta)
+	}
+	return r
+}
+
+func cloneRanges(rs []Range) []Range {
+	if len(rs) == 0 {
+		return nil
+	}
+	out := make([]Range, len(rs))
+	for i, r := range rs {
+		out[i] = cloneRange(r)
+	}
+	return out
+}
+
+// Doc is the plain text of a document and its tracked ranges. Offsets are rune indexes.
 type Doc struct {
 	text    []rune
-	marks   []Mark
+	ranges  []Range
 	nextID  int
 	version int
 	textVer int
@@ -56,35 +62,36 @@ func (d *Doc) String() string        { return string(d.text) }
 func (d *Doc) Version() int          { return d.version }
 func (d *Doc) Slice(a, b int) string { return string(d.text[a:b]) }
 
-// Marks returns a copy of the marks.
-func (d *Doc) Marks() []Mark { return slices.Clone(d.marks) }
+// Ranges returns a deep copy of the tracked ranges.
+func (d *Doc) Ranges() []Range { return cloneRanges(d.ranges) }
 
-func (d *Doc) setMarks(m []Mark) { d.marks = slices.Clone(m) }
+func (d *Doc) setRanges(r []Range) { d.ranges = cloneRanges(r) }
 
-// Add marks m's range with all m holds and returns the mark's id.
-func (d *Doc) Add(m Mark) int {
-	a, b := d.span(m.Start, m.End)
-	m.ID, m.Start, m.End, m.Orphaned, m.Quote = d.nextID, a, b, false, string(d.text[a:b])
+// AddRange attaches r to the document and returns the assigned range ID.
+func (d *Doc) AddRange(r Range) int {
+	a, b := d.span(r.Start, r.End)
+	r = cloneRange(r)
+	r.ID, r.Start, r.End, r.Orphaned, r.Quote = d.nextID, a, b, false, string(d.text[a:b])
 	d.nextID++
-	d.marks = append(d.marks, m)
+	d.ranges = append(d.ranges, r)
 	d.version++
-	return m.ID
+	return r.ID
 }
 
-// EditMark changes the mark of id as fn does, and tells whether there is
-// one. A mark fn moves quotes what it covers now.
-func (d *Doc) EditMark(id int, fn func(m *Mark)) bool {
-	for i := range d.marks {
-		m := &d.marks[i]
-		if m.ID != id {
+// EditRange updates the range of id via fn and reports whether it exists.
+// Moving Start or End refreshes Quote and clears Orphaned.
+func (d *Doc) EditRange(id int, fn func(r *Range)) bool {
+	for i := range d.ranges {
+		r := &d.ranges[i]
+		if r.ID != id {
 			continue
 		}
-		a, b := m.Start, m.End
-		fn(m)
-		m.ID = id
-		if m.Start != a || m.End != b {
-			m.Start, m.End = d.span(m.Start, m.End)
-			m.Orphaned, m.Quote = false, string(d.text[m.Start:m.End])
+		a, b := r.Start, r.End
+		fn(r)
+		r.ID = id
+		if r.Start != a || r.End != b {
+			r.Start, r.End = d.span(r.Start, r.End)
+			r.Orphaned, r.Quote = false, string(d.text[r.Start:r.End])
 		}
 		d.version++
 		return true
@@ -92,21 +99,25 @@ func (d *Doc) EditMark(id int, fn func(m *Mark)) bool {
 	return false
 }
 
-// RemoveMark removes the mark of id.
-func (d *Doc) RemoveMark(id int) {
-	d.marks = slices.DeleteFunc(d.marks, func(m Mark) bool { return m.ID == id })
-	d.version++
+// RemoveRange removes the range of id.
+func (d *Doc) RemoveRange(id int) {
+	n := len(d.ranges)
+	d.ranges = slices.DeleteFunc(d.ranges, func(r Range) bool { return r.ID == id })
+	if len(d.ranges) != n {
+		d.version++
+	}
 }
 
-// LoadMarks gives the document marks read back, with ids of its own.
-func (d *Doc) LoadMarks(marks []Mark) {
-	d.marks = nil
-	for _, m := range marks {
-		m.Start, m.End = clamp(m.Start, 0, len(d.text)), clamp(m.End, 0, len(d.text))
-		m.End = max(m.End, m.Start)
-		m.ID = d.nextID
+// LoadRanges replaces the document's ranges with persisted ones, assigning fresh IDs.
+func (d *Doc) LoadRanges(ranges []Range) {
+	d.ranges = nil
+	for _, r := range ranges {
+		r = cloneRange(r)
+		r.Start, r.End = clamp(r.Start, 0, len(d.text)), clamp(r.End, 0, len(d.text))
+		r.End = max(r.End, r.Start)
+		r.ID = d.nextID
 		d.nextID++
-		d.marks = append(d.marks, m)
+		d.ranges = append(d.ranges, r)
 	}
 	d.version++
 }
@@ -129,9 +140,9 @@ func (d *Doc) Find(q string) [][2]int {
 	return out
 }
 
-// ReplaceAll replaces every q with s, moving the marks with the text as an
-// edit would, and says how many. It is for a document not in an editor;
-// an editor's own ReplaceAll can be undone.
+// ReplaceAll replaces every q with s, moving ranges with the text as an edit
+// would, and returns how many were replaced. It operates outside undo history;
+// Editor.ReplaceAll records a single undoable step.
 func (d *Doc) ReplaceAll(q, s string) int {
 	found := d.Find(q)
 	ins := []rune(s)
@@ -141,53 +152,54 @@ func (d *Doc) ReplaceAll(q, s string) int {
 	return len(found)
 }
 
-// replace replaces runes [a, b) with ins, moving the marks with the text.
+// replace replaces runes [a, b) with ins, moving tracked ranges with the text.
 func (d *Doc) replace(a, b int, ins []rune) {
 	d.text = slices.Concat(d.text[:a:a], ins, d.text[b:])
 	n := len(ins)
-	var split []Mark
+	var split []Range
 	drop := map[int]bool{}
-	for i := range d.marks {
-		m := &d.marks[i]
-		wasEmpty := m.End <= m.Start
-		if m.Kind == MarkAI && !wasEmpty && a < m.End && b > m.Start {
-			// An edit inside what an AI wrote takes its words out of it:
-			// what is left before and after the edit stays the AI's.
+	for i := range d.ranges {
+		r := &d.ranges[i]
+		wasEmpty := r.End <= r.Start
+		if r.SplitOnEdit && !wasEmpty && a < r.End && b > r.Start {
 			delta := n - (b - a)
-			before, after := m.Start < a, b < m.End
+			before, after := r.Start < a, b < r.End
 			switch {
 			case before && after:
-				split = append(split, Mark{Kind: m.Kind, Start: a + n, End: m.End + delta, Note: m.Note})
-				m.End = a
+				split = append(split, Range{
+					Kind: r.Kind, Tag: r.Tag, Start: a + n, End: r.End + delta,
+					SplitOnEdit: true, Meta: maps.Clone(r.Meta),
+				})
+				r.End = a
 			case before:
-				m.End = a
+				r.End = a
 			case after:
-				m.Start, m.End = a+n, m.End+delta
+				r.Start, r.End = a+n, r.End+delta
 			default:
-				drop[m.ID] = true
+				drop[r.ID] = true
 			}
 			continue
 		}
-		if m.Start == a && m.End == b && !wasEmpty && n > 0 {
-			m.End = a + n // the words marked were replaced: the mark covers the new
+		if r.Start == a && r.End == b && !wasEmpty && n > 0 {
+			r.End = a + n
 			continue
 		}
-		// A mark's start stays after text inserted at it, and its end
-		// before, so that typing next to a mark does not grow it.
-		m.Start = mapPos(m.Start, a, b, n, true)
-		m.End = mapPos(m.End, a, b, n, false)
-		if m.End <= m.Start {
-			m.End = m.Start
+		// Start stays after text inserted at Start, and End before text
+		// inserted at End, so typing at range edges does not grow the range.
+		r.Start = mapPos(r.Start, a, b, n, true)
+		r.End = mapPos(r.End, a, b, n, false)
+		if r.End <= r.Start {
+			r.End = r.Start
 			if !wasEmpty {
-				m.Orphaned = true
+				r.Orphaned = true
 			}
 		}
 	}
-	d.marks = slices.DeleteFunc(d.marks, func(m Mark) bool { return drop[m.ID] })
-	for _, m := range split {
-		m.ID = d.nextID
+	d.ranges = slices.DeleteFunc(d.ranges, func(r Range) bool { return drop[r.ID] })
+	for _, r := range split {
+		r.ID = d.nextID
 		d.nextID++
-		d.marks = append(d.marks, m)
+		d.ranges = append(d.ranges, r)
 	}
 	d.version++
 	if a != b || len(ins) != 0 {
@@ -211,8 +223,7 @@ func mapPos(p, a, b, n int, right bool) int {
 }
 
 // normalize turns the line breaks of other systems into \n, and drops
-// what no text holds: control characters, and the rune that holds room
-// after what is proposed.
+// control characters and the internal gap placeholder rune.
 func normalize(s string) string {
 	out := make([]rune, 0, len(s))
 	rs := []rune(s)

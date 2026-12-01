@@ -130,8 +130,10 @@ func (a *Panel) bury() {
 		return
 	}
 	id := markID()
-	a.current().ed.AddMark(editor.Mark{Kind: editor.MarkForeshadow, Start: f.From, End: f.To, Note: strings.TrimSpace(f.Note),
-		Key: id, At: time.Now().Format(time.RFC3339)})
+	a.current().ed.AddRange(editor.Range{
+		Kind: workspace.MarkForeshadow, Start: f.From, End: f.To, Tag: strings.TrimSpace(f.Note),
+		Meta: map[string]string{"key": id, "at": time.Now().Format(time.RFC3339)},
+	})
 	f.Noting = false
 	a.warn(a.services.Editing.SaveText())
 	a.current().ed.Focus()
@@ -161,8 +163,10 @@ func (a *Panel) pay(id string) {
 	if !f.Paying || a.current().ed == nil || id == "" {
 		return
 	}
-	a.current().ed.AddMark(editor.Mark{Kind: editor.MarkPayoff, Start: f.From, End: f.To, Key: markID(), Ref: id,
-		At: time.Now().Format(time.RFC3339)})
+	a.current().ed.AddRange(editor.Range{
+		Kind: workspace.MarkPayoff, Start: f.From, End: f.To,
+		Meta: map[string]string{"key": markID(), "ref": id, "at": time.Now().Format(time.RFC3339)},
+	})
 	f.Paying = false
 	a.warn(a.services.Editing.SaveText())
 	a.showFore(id)
@@ -174,15 +178,25 @@ func (a *Panel) pay(id string) {
 // the disk otherwise.
 func (a *Panel) editMark(node, id string, fn func(m *workspace.ChapterMark) (keep bool)) {
 	if node == a.node() && a.current().ed != nil {
-		for _, m := range a.current().ed.Doc.Marks() {
-			if m.Key != id {
+		for _, m := range a.current().ed.Doc.Ranges() {
+			if m.Meta["key"] != id {
 				continue
 			}
-			cm := storedMarks([]editor.Mark{m})[0]
+			cm := storedMarks([]editor.Range{m})[0]
 			if fn(&cm) {
-				a.current().ed.Doc.EditMark(m.ID, func(x *editor.Mark) { x.Note, x.Dropped = cm.Note, cm.Dropped })
+				a.current().ed.Doc.EditRange(m.ID, func(x *editor.Range) {
+					x.Tag = cm.Note
+					if x.Meta == nil && cm.Dropped {
+						x.Meta = map[string]string{}
+					}
+					if cm.Dropped {
+						x.Meta["dropped"] = "1"
+					} else if x.Meta != nil {
+						delete(x.Meta, "dropped")
+					}
+				})
 			} else {
-				a.current().ed.Doc.RemoveMark(m.ID)
+				a.current().ed.Doc.RemoveRange(m.ID)
 			}
 		}
 		a.warn(a.services.Editing.SaveText())
@@ -238,14 +252,17 @@ func (a *Panel) rehang(f workspace.Foreshadow) {
 		return
 	}
 	if f.Node == a.node() {
-		for _, m := range a.current().ed.Doc.Marks() {
-			if m.Key == f.ID {
-				a.current().ed.Doc.EditMark(m.ID, func(x *editor.Mark) { x.Start, x.End, x.Orphaned = s, e, false })
+		for _, m := range a.current().ed.Doc.Ranges() {
+			if m.Meta["key"] == f.ID {
+				a.current().ed.Doc.EditRange(m.ID, func(x *editor.Range) { x.Start, x.End, x.Orphaned = s, e, false })
 			}
 		}
 	} else {
 		a.editMark(f.Node, f.ID, func(*workspace.ChapterMark) bool { return false })
-		a.current().ed.AddMark(editor.Mark{Kind: editor.MarkForeshadow, Start: s, End: e, Note: f.Note, Key: f.ID, At: f.At})
+		a.current().ed.AddRange(editor.Range{
+			Kind: workspace.MarkForeshadow, Start: s, End: e, Tag: f.Note,
+			Meta: map[string]string{"key": f.ID, "at": f.At},
+		})
 	}
 	a.warn(a.services.Editing.SaveText())
 }
@@ -264,8 +281,8 @@ func (a *Panel) showMark(node, id string) {
 	if a.node() != node || a.current().ed == nil {
 		return
 	}
-	for _, m := range a.current().ed.Doc.Marks() {
-		if m.Key == id {
+	for _, m := range a.current().ed.Doc.Ranges() {
+		if m.Meta["key"] == id {
 			a.current().ed.Select(m.Start, m.End)
 			a.current().ed.Focus()
 		}
@@ -277,14 +294,14 @@ func (a *Panel) showMark(node, id string) {
 func (a *Panel) foreAt() string {
 	at := a.current().ed.Caret()
 	id, size := "", -1
-	for _, m := range a.current().ed.Doc.Marks() {
-		if m.Kind != editor.MarkForeshadow && m.Kind != editor.MarkPayoff || m.Start > at || at > m.End || m.End == m.Start {
+	for _, m := range a.current().ed.Doc.Ranges() {
+		if m.Kind != workspace.MarkForeshadow && m.Kind != workspace.MarkPayoff || m.Start > at || at > m.End || m.End == m.Start {
 			continue
 		}
 		if size < 0 || m.End-m.Start < size {
 			size = m.End - m.Start
-			if id = m.Key; m.Kind == editor.MarkPayoff {
-				id = m.Ref
+			if id = m.Meta["key"]; m.Kind == workspace.MarkPayoff {
+				id = m.Meta["ref"]
 			}
 		}
 	}

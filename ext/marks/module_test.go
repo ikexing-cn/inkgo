@@ -11,7 +11,7 @@ import (
 func TestSourcesKeepRegistrationOrderAndOptionalSourcesDisappearAndReturn(t *testing.T) {
 	source := ext.Module{ID: "source", Optional: []string{"marks"}, Setup: func(r *ext.Registrar) {
 		ext.Contribute(r, marksapi.MarginSources, "annotations", marksapi.MarginSource{Notes: func(chapter, text string) []marksapi.MarginItem {
-			return []marksapi.MarginItem{{Start: 2, End: 3, Look: editor.MarkAI}, {Start: 2, End: 3, Look: editor.MarkCheck}, {Start: 2, End: 3, Look: editor.MarkForeshadow}}
+			return []marksapi.MarginItem{{Start: 2, End: 3, Look: "ai"}, {Start: 2, End: 3, Look: "check"}, {Start: 2, End: 3, Look: "foreshadow"}}
 		}})
 	}}
 	h, err := ext.New(ext.Options{}, Module, source)
@@ -34,7 +34,7 @@ func TestSourcesKeepRegistrationOrderAndOptionalSourcesDisappearAndReturn(t *tes
 			continue
 		}
 		got := values[0].Value.Marks("chapter", "a\nbc")
-		if len(got) != 3 || got[0].Kind != editor.MarkAI || got[1].Kind != editor.MarkCheck || got[2].Kind != editor.MarkForeshadow {
+		if len(got) != 3 || got[0].Style != editor.DecoUnderlineSolid || got[1].Style != editor.DecoUnderlineDashed || got[2].Style != editor.DecoUnderlineDotted {
 			t.Fatal(got)
 		}
 		reader, _ := ext.Lookup(h, marksapi.Service)
@@ -67,7 +67,7 @@ func TestSourceCacheSteadyFramesBuildNothingAndSourceVersionAndSwitchRebuildOnce
 			Key: func() any { return version },
 			Notes: func(string, string) []marksapi.MarginItem {
 				calls++
-				return []marksapi.MarginItem{{Start: 3, End: 4, Look: editor.MarkForeshadow}}
+				return []marksapi.MarginItem{{Start: 3, End: 4, Look: "foreshadow"}}
 			},
 		})
 	}}
@@ -130,21 +130,21 @@ func TestSourcePositionsUseRuneOffsetsAcrossParagraphsAndClampToText(t *testing.
 }
 
 func TestMarginSourceRegistrationOrderOverridesMarkKind(t *testing.T) {
-	source := func(id string, kind editor.MarkKind) ext.Module {
+	source := func(id, look string) ext.Module {
 		return ext.Module{ID: id, Optional: []string{"marks"}, Setup: func(r *ext.Registrar) {
 			ext.Contribute(r, marksapi.MarginSources, id, marksapi.MarginSource{Notes: func(string, string) []marksapi.MarginItem {
-				return []marksapi.MarginItem{{Start: 0, End: 4, Look: kind}}
+				return []marksapi.MarginItem{{Start: 0, End: 4, Look: look}}
 			}})
 		}}
 	}
-	h, err := ext.New(ext.Options{}, Module, source("first", editor.MarkAI), source("second", editor.MarkForeshadow))
+	h, err := ext.New(ext.Options{}, Module, source("first", "ai"), source("second", "foreshadow"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer h.Close()
 	values := ext.Items(h, hostapi.ProseMarks)
 	got := values[0].Value.Marks("chapter", "text")
-	if len(got) != 2 || got[0].Kind != editor.MarkAI || got[1].Kind != editor.MarkForeshadow {
+	if len(got) != 2 || got[0].Style != editor.DecoUnderlineSolid || got[1].Style != editor.DecoUnderlineDotted {
 		t.Fatal(got)
 	}
 }

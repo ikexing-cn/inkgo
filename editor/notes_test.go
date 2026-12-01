@@ -32,36 +32,36 @@ func TestRangeBoxIncludesTheMarginOutsideTheViewport(t *testing.T) {
 	}
 }
 
-func TestMarginHighlightAndMarkedGlyphHoverAreDisplayOnly(t *testing.T) {
+func TestOverlayShadeAndDecorationHoverAreDisplayOnly(t *testing.T) {
 	e := New(NewDoc("林晚推开门，旧钥匙掉了出来。\n"+strings.Repeat("她没有回头。", 25)), Options{})
-	e.SetDoubts([][2]int{{0, 2}})
-	e.AddMark(Mark{Kind: MarkForeshadow, Start: 6, End: 9})
-	e.SetNameLinks([]NameLink{{"回头", "entry"}}, nil)
+	e.SetDecorations("extra", []Decoration{{ID: "check-0", Start: 0, End: 2, Style: DecoUnderlineDashed, Exclusive: true, Hoverable: true}})
+	e.AddRange(Range{Kind: "foreshadow", Start: 6, End: 9})
+	e.SetPatternDecorations([]PatternDecoration{{Pattern: "回头", Style: DecoUnderlineDashed, HoverOnly: true}})
 	tt := newTester(e)
 	tt.Move(590, 390)
-	version, marks := e.Doc.Version(), e.Doc.Marks()
+	version, ranges := e.Doc.Version(), e.Doc.Ranges()
 	base := tt.Image()
-	e.SetNoteHighlight(0, 2)
+	e.SetDecorations("shade", []Decoration{{Start: 0, End: 2, Style: DecoShade}})
 	tt.Frame()
 	r, _ := e.RangeBox(0, 2)
 	if !nameLineChanged(base, tt.Image(), image.Rect(int(r.X), int(r.Y), int(r.X+e.FontSize()*2), int(r.Y+r.H))) {
-		t.Fatal("host range has no background")
+		t.Fatal("shade decoration has no background")
 	}
 	for _, span := range [][2]int{{0, 2}, {6, 9}} {
 		r, _ := e.RangeBox(span[0], span[1])
 		tt.Move(r.X+2, r.Y+r.H/2)
-		a, b := e.HoveredLine()
-		if a != span[0] || b != span[1] {
-			t.Fatal("marked glyph hover", a, b, span)
+		d, ok := e.HoveredDecoration()
+		if !ok || d.Start != span[0] || d.End != span[1] {
+			t.Fatal("decoration glyph hover", d, ok, span)
 		}
 	}
 	tt.Move(e.Width()-20, r.Y+r.H/2)
-	if a, b := e.HoveredLine(); a != b {
-		t.Fatal("empty space hit a marked range")
+	if _, ok := e.HoveredDecoration(); ok {
+		t.Fatal("empty space hit a decoration")
 	}
-	e.SetNoteHighlight(0, 0)
+	e.SetDecorations("shade", nil)
 	tt.Frame()
-	if e.Doc.Version() != version || len(e.Doc.Marks()) != len(marks) || e.Doc.String() != "林晚推开门，旧钥匙掉了出来。\n"+strings.Repeat("她没有回头。", 25) {
+	if e.Doc.Version() != version || len(e.Doc.Ranges()) != len(ranges) || e.Doc.String() != "林晚推开门，旧钥匙掉了出来。\n"+strings.Repeat("她没有回头。", 25) {
 		t.Fatal("display state entered the document")
 	}
 }

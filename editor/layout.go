@@ -67,8 +67,8 @@ type paragraphShape struct {
 }
 
 // line is a line of the layout. Indexes are of the display text: the
-// document with the composition and the prediction inserted at the caret,
-// and what an AI proposes after the words it replaces or follows.
+// document with the composition and ghost text inserted at the caret,
+// and inline blocks after the words they replace or follow.
 type line struct {
 	start, end int // runes [start, end), without the line break
 	pstart     int // where the paragraph starts
@@ -86,8 +86,8 @@ type layout struct {
 	left, textW, height float32
 	// The text inserted at the caret, as display indexes.
 	extraAt, preEnd, extraEnd int
-	// All that is inserted, in the order it shows; and where the room
-	// after each proposal is, by its ID.
+	// All that is inserted, in the order it shows; and where the trailing
+	// gap after each inline block is, by its ID.
 	ins  []insert
 	gaps map[string]int
 }
@@ -101,10 +101,10 @@ type runeKind uint8
 
 const (
 	runeText   runeKind = iota // of the text, or of the composition
-	runeGhost                  // of a prediction
-	runeNew                    // of what an AI proposes
-	runeStruck                 // of the text, to be replaced by what is proposed
-	runeGap                    // the room after what is proposed
+	runeGhost                  // of ghost text
+	runeNew                    // of inline block replacement/addition
+	runeStruck                 // of the text, to be replaced by an inline block
+	runeGap                    // the trailing room after an inline block
 )
 
 // buildLayout lays the text out for an element width wide.
@@ -171,20 +171,20 @@ func (e *Editor) buildLayout(width float32) {
 }
 
 // display builds the display text of l: the document with what shows in
-// it without being in it, the composition and the prediction at the caret
-// and what is proposed after the words it replaces or follows, the caret's
+// it without being in it, the composition and ghost text at the caret
+// and active inline blocks after the words they replace or follow, the caret's
 // first where they meet.
 func (e *Editor) display(l *layout) {
 	text := e.Doc.text
 	type piece struct {
 		at    int
 		caret bool
-		p     Proposal
+		blk   InlineBlock
 	}
 	var pieces []piece
 	extra, at := e.extra()
 	pre, ghost := []rune(e.preedit), []rune(extra)
-	if len(pre)+len(ghost) == 0 && len(e.props) == 0 {
+	if len(pre)+len(ghost) == 0 && len(e.blocks) == 0 {
 		l.disp = text
 		return
 	}
@@ -192,10 +192,10 @@ func (e *Editor) display(l *layout) {
 		pieces = append(pieces, piece{at: clamp(at, 0, len(text)), caret: true})
 	}
 	struck := map[int]bool{}
-	for _, p := range e.proseLayers().proposals {
-		pieces = append(pieces, piece{at: clamp(p.B, 0, len(text)), p: p})
-		if !p.Keep {
-			for i := clamp(p.A, 0, len(text)); i < clamp(p.B, 0, len(text)); i++ {
+	for _, blk := range e.decoLayers().blocks {
+		pieces = append(pieces, piece{at: clamp(blk.End, 0, len(text)), blk: blk})
+		if !blk.Keep {
+			for i := clamp(blk.Start, 0, len(text)); i < clamp(blk.End, 0, len(text)); i++ {
 				struck[i] = true
 			}
 		}
@@ -230,11 +230,11 @@ func (e *Editor) display(l *layout) {
 			add(ghost, runeGhost)
 			l.extraEnd = len(l.disp)
 		} else {
-			if pc.p.Apart {
+			if pc.blk.Separate {
 				add([]rune{'\n'}, runeNew)
 			}
-			add([]rune(pc.p.Text), runeNew)
-			l.gaps[pc.p.ID] = len(l.disp)
+			add([]rune(pc.blk.Text), runeNew)
+			l.gaps[pc.blk.ID] = len(l.disp)
 			add([]rune{gapRune}, runeGap)
 		}
 		l.ins = append(l.ins, insert{pc.at, len(l.disp) - start})

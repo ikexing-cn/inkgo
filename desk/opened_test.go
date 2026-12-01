@@ -42,9 +42,9 @@ func TestEditorSettingsReachEveryOpenTab(t *testing.T) {
 	}
 	tt.Frame()
 	a.turnAI(false)
-	if first.ed.FontSize() != 18 || !first.ed.NoAI() || first.ed.PredictOnDemand() {
+	if first.ed.FontSize() != 18 || !first.ed.GhostDisabled() || first.ed.GhostOnDemand() {
 		t.Fatalf("settings did not reach the hidden tab: size %v, noAI %v, on demand %v",
-			first.ed.FontSize(), first.ed.NoAI(), first.ed.PredictOnDemand())
+			first.ed.FontSize(), first.ed.GhostDisabled(), first.ed.GhostOnDemand())
 	}
 }
 
@@ -52,7 +52,7 @@ func TestEditorSettingsReachEveryOpenTab(t *testing.T) {
 func TestAutoPredictChangesTheEditorShown(t *testing.T) {
 	a, tt, _ := writingFixture(t, "正文。")
 	ed := a.write.cur().ed
-	if !ed.PredictOnDemand() {
+	if !ed.GhostOnDemand() {
 		t.Fatal("the editor did not start on demand")
 	}
 	a.openPrefs("AI")
@@ -61,7 +61,7 @@ func TestAutoPredictChangesTheEditorShown(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if ed.PredictOnDemand() {
+	if ed.GhostOnDemand() {
 		t.Fatal("the box did not change the editor shown")
 	}
 }

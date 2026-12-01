@@ -28,11 +28,11 @@ func benchEditor(text string, names bool) *Editor {
 	e := New(NewDoc(text), Options{Prose: true})
 	e.width, e.height = 900, 700
 	if names {
-		var nl []NameLink
+		var nl []PatternDecoration
 		for _, n := range []string{"林晚", "沈砚", "青石镇", "老井", "钥匙", "檐下", "屋里", "灯", "雨", "夜"} {
-			nl = append(nl, NameLink{n, n})
+			nl = append(nl, PatternDecoration{Pattern: n, Style: DecoUnderlineDashed, HoverOnly: true, OnClick: func() {}})
 		}
-		e.SetNameLinks(nl, func(string) {})
+		e.SetPatternDecorations(nl)
 	}
 	e.ensureLayout()
 	return e
@@ -89,36 +89,36 @@ func BenchmarkLayoutHugeParagraphKeystroke(b *testing.B) {
 func BenchmarkNameSpansAfterKeystroke(b *testing.B) {
 	e := benchEditor(chapter(120, 100), true)
 	e.MoveTo(e.Doc.Len(), false)
-	b.Logf("spans %d", len(e.nameRanges()))
+	b.Logf("spans %d", len(e.patternRanges()))
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		e.Insert("字")
 		e.ensureLayout()
-		e.nameRanges()
+		e.patternRanges()
 		e.Replace(e.Caret()-1, e.Caret(), "")
 		e.ensureLayout()
-		e.nameRanges()
+		e.patternRanges()
 	}
 }
 
 func BenchmarkNameAt(b *testing.B) {
 	e := benchEditor(chapter(120, 100), true)
-	b.Logf("spans %d lines %d", len(e.nameRanges()), len(e.lay.lines))
+	b.Logf("spans %d lines %d", len(e.patternRanges()), len(e.lay.lines))
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		e.nameAt(300, 300)
+		e.patternSpanAt(300, 300)
 	}
 }
 
 func BenchmarkNameRangesFilterOnly(b *testing.B) {
 	e := benchEditor(chapter(120, 100), true)
-	e.nameRanges()
+	e.patternRanges()
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		e.nameRanges()
+		e.patternRanges()
 	}
 }
 
@@ -181,11 +181,11 @@ func sparse(paras int) string {
 func sparseEditor() *Editor {
 	e := New(NewDoc(sparse(70)), Options{Prose: true})
 	e.width, e.height = 900, 700
-	var nl []NameLink
+	var nl []PatternDecoration
 	for _, n := range []string{"林晚", "沈砚", "青石镇", "老井", "周祥", "何主任", "晚晚", "钥匙", "旧城", "雨城"} {
-		nl = append(nl, NameLink{n, n})
+		nl = append(nl, PatternDecoration{Pattern: n, Style: DecoUnderlineDashed, HoverOnly: true, OnClick: func() {}})
 	}
-	e.SetNameLinks(nl, func(string) {})
+	e.SetPatternDecorations(nl)
 	e.ensureLayout()
 	return e
 }
@@ -193,16 +193,16 @@ func sparseEditor() *Editor {
 func BenchmarkSparseNameSpansAfterKeystroke(b *testing.B) {
 	e := sparseEditor()
 	e.MoveTo(e.Doc.Len(), false)
-	b.Logf("runes %d spans %d lines %d", e.Doc.Len(), len(e.nameRanges()), len(e.lay.lines))
+	b.Logf("runes %d spans %d lines %d", e.Doc.Len(), len(e.patternRanges()), len(e.lay.lines))
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		e.Insert("字")
 		e.ensureLayout()
-		e.nameRanges()
+		e.patternRanges()
 		e.Replace(e.Caret()-1, e.Caret(), "")
 		e.ensureLayout()
-		e.nameRanges()
+		e.patternRanges()
 	}
 }
 
@@ -211,23 +211,23 @@ func BenchmarkSparseNameAt(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		e.nameAt(300, 300)
+		e.patternSpanAt(300, 300)
 	}
 }
 
 func BenchmarkSparseKeystrokeNoNames(b *testing.B) {
 	e := sparseEditor()
-	e.SetNameLinks(nil, nil)
+	e.SetPatternDecorations(nil)
 	e.MoveTo(e.Doc.Len(), false)
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		e.Insert("字")
 		e.ensureLayout()
-		e.nameRanges()
+		e.patternRanges()
 		e.Replace(e.Caret()-1, e.Caret(), "")
 		e.ensureLayout()
-		e.nameRanges()
+		e.patternRanges()
 	}
 }
 

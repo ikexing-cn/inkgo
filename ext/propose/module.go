@@ -82,7 +82,7 @@ func module(v *View) ext.Module {
 			if v.ed() != nil {
 				v.placeProps()
 				v.aiBar(c)
-				v.ed().SetRewriting(v.Rewriting)
+				v.ed().SetSelectionPriority(v.Rewriting)
 			}
 		}})
 		ext.Contribute(r, hostapi.ProseOverlays, "actions", hostapi.DrawItem{Draw: func(c *ui.Context) {
@@ -123,9 +123,9 @@ func module(v *View) ext.Module {
 				return nil
 			}
 			var out []marksapi.MarginItem
-			for _, m := range v.ed().Doc.Marks() {
-				if m.Kind == editor.MarkAI && !m.Orphaned {
-					out = append(out, marksapi.MarginItem{Start: m.Start, End: m.End, Look: editor.MarkAI})
+			for _, r := range v.ed().Doc.Ranges() {
+				if r.Kind == workspace.MarkAI && !r.Orphaned {
+					out = append(out, marksapi.MarginItem{Start: r.Start, End: r.End, Look: workspace.MarkAI})
 				}
 			}
 			return out
@@ -143,8 +143,8 @@ func module(v *View) ext.Module {
 				v.dropProps(v.Props, workspace.FateOff)
 			}
 			if ed := v.ed(); ed != nil {
-				ed.SetProposals(nil, propRoom)
-				ed.SetRewriting(false)
+				ed.SetInlineBlocks(nil, propRoom)
+				ed.SetSelectionPriority(false)
 			}
 			v.Rewriting = false
 			v.Leaving = nil

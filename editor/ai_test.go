@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -8,15 +9,21 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// On demand, a prediction comes only when the author asks, and anywhere.
-func TestPredictionOnDemand(t *testing.T) {
-	e := New(NewDoc("她推开门。窗外下雨"), Options{Predictor: testPredictor{}, PredictOnDemand: true})
+// On demand, a ghost suggestion comes only when requested, and anywhere.
+func TestGhostOnDemand(t *testing.T) {
+	e := New(NewDoc("她推开门。窗外下雨"), Options{
+		GhostProvider: testGhostProvider{},
+		GhostOnDemand: true,
+		OnAcceptGhost: func(d *Doc, start, end int) {
+			d.AddRange(Range{Kind: "ai", Start: start, End: end, SplitOnEdit: true})
+		},
+	})
 	e.MoveTo(5, false)
 	tt := newTester(e)
 	time.Sleep(30 * time.Millisecond)
 	tt.Frame()
-	if e.Ghost() != "" || e.Predicting() {
-		t.Fatal("a prediction came unasked")
+	if e.Ghost() != "" || e.Suggesting() {
+		t.Fatal("ghost text came unasked")
 	}
 	tt.Key(ui.Cmd, ui.KeyJ)
 	deadline := time.Now().Add(2 * time.Second)
@@ -25,29 +32,30 @@ func TestPredictionOnDemand(t *testing.T) {
 		tt.Frame()
 	}
 	if e.Ghost() == "" {
-		t.Fatal("no prediction when asked")
+		t.Fatal("no ghost text when asked")
 	}
 	tt.Key(0, ui.KeyTab)
-	if ms := e.Doc.Marks(); len(ms) != 1 || ms[0].Kind != MarkAI {
-		t.Fatalf("marks %+v", ms)
+	if rs := e.Doc.Ranges(); len(rs) != 1 || rs[0].Kind != "ai" || !rs[0].SplitOnEdit {
+		t.Fatalf("ranges %+v", rs)
 	}
 }
 
-// What an AI proposes shows in the text, which stays as it was: in
-// place of the words struck, after the words it follows, or as
-// paragraphs of its own; the author goes on typing elsewhere. Taken, all
-// go in as one step, marked as the AI's, with the caret after the last.
-func TestProposalsShowAndGoInAsOneStep(t *testing.T) {
+// Inline blocks render in display text without changing Doc until accepted;
+// streaming append, edit tracking, atomic single-step accept, and undo/redo work.
+func TestInlineBlocksShowStreamAndAcceptAsOneStep(t *testing.T) {
 	e := New(NewDoc("她走到井边。井里有光。\n雨停了。"), Options{Prose: true})
 	tt := newTester(e)
-	ps := []Proposal{
-		{ID: "swap", A: 0, B: 6, Text: "她慢慢走到井边，\n\n停住了。"},
-		{ID: "end", A: 16, B: 16, Keep: true, Text: "\n天亮了。"},
+	blocks := []InlineBlock{
+		{ID: "swap", Start: 0, End: 6, Text: "她慢慢走到井边，\n\n停住了。"},
+		{ID: "end", Start: 16, End: 16, Keep: true, Text: "\n天亮"},
 	}
-	e.SetProposals(ps, 80)
+	e.SetInlineBlocks(blocks, 80)
+	if !e.AppendInlineBlock("end", "了。") {
+		t.Fatal("AppendInlineBlock failed")
+	}
 	tt.Frame()
 	if e.Doc.String() != "她走到井边。井里有光。\n雨停了。" {
-		t.Fatal("a proposal changed the text")
+		t.Fatal("an inline block changed the text")
 	}
 	if got := string(e.lay.disp); got != "她走到井边。她慢慢走到井边，\n停住了。\uFFFC井里有光。\n雨停了。\n天亮了。\uFFFC" {
 		t.Fatalf("shown %q", got)
@@ -64,8 +72,7 @@ func TestProposalsShowAndGoInAsOneStep(t *testing.T) {
 	if strings.Join(struck, "") != "她走到井边。" || strings.Join(green, "") != "她慢慢走到井边，\n停住了。\n天亮了。" {
 		t.Fatalf("struck %q, green %q", struck, green)
 	}
-	// The room after each is as wide as asked, after its last word.
-	gap, ok := e.ProposalGap("swap")
+	gap, ok := e.InlineBlockGap("swap")
 	if !ok || gap.W != 80 {
 		t.Fatalf("room %+v %v", gap, ok)
 	}
@@ -73,7 +80,6 @@ func TestProposalsShowAndGoInAsOneStep(t *testing.T) {
 	if x := e.lay.x(ln, e.lay.gaps["swap"]+1) - e.lay.x(ln, e.lay.gaps["swap"]); x != 80 {
 		t.Fatalf("the room is %v wide", x)
 	}
-	// A click on the words proposed is a click at the place they show.
 	if d := e.lay.toDoc(e.lay.gaps["swap"] - 2); d != 6 {
 		t.Fatalf("maps to %d", d)
 	}
@@ -85,41 +91,47 @@ func TestProposalsShowAndGoInAsOneStep(t *testing.T) {
 	if e.Doc.String() != "她走到井边。井里有光。\n雨停了。后来" {
 		t.Fatalf("typed %q", e.Doc.String())
 	}
-	ps[1].A, ps[1].B = e.Doc.Len(), e.Doc.Len()
-	e.Take(ps, "deepseek/deepseek-flash")
-	if e.Doc.String() != "她慢慢走到井边，\n停住了。井里有光。\n雨停了。后来\n天亮了。" {
-		t.Fatalf("taken %q", e.Doc.String())
+	ok = e.AcceptInlineBlocks([]string{"swap", "end"}, func(d *Doc, start, end int) {
+		d.AddRange(Range{Kind: "ai", Start: start, End: end, Tag: "deepseek/deepseek-flash", SplitOnEdit: true})
+	})
+	if !ok {
+		t.Fatal("AcceptInlineBlocks returned false")
 	}
-	ms := e.Doc.Marks()
-	if len(ms) != 2 || ms[0].Kind != MarkAI || e.Doc.Slice(ms[0].Start, ms[0].End) != "她慢慢走到井边，\n停住了。" ||
-		e.Doc.Slice(ms[1].Start, ms[1].End) != "天亮了。" || ms[1].Note != "deepseek/deepseek-flash" || e.Caret() != e.Doc.Len() {
-		t.Fatalf("marks %+v, caret %d", ms, e.Caret())
+	if e.Doc.String() != "她慢慢走到井边，\n停住了。井里有光。\n雨停了。后来\n天亮了。" {
+		t.Fatalf("accepted %q", e.Doc.String())
+	}
+	if len(e.InlineBlocks()) != 0 {
+		t.Fatalf("accepted blocks remained: %+v", e.InlineBlocks())
+	}
+	rs := e.Doc.Ranges()
+	if len(rs) != 2 || rs[0].Kind != "ai" || e.Doc.Slice(rs[0].Start, rs[0].End) != "她慢慢走到井边，\n停住了。" ||
+		e.Doc.Slice(rs[1].Start, rs[1].End) != "天亮了。" || rs[1].Tag != "deepseek/deepseek-flash" || e.Caret() != e.Doc.Len() {
+		t.Fatalf("ranges %+v, caret %d", rs, e.Caret())
 	}
 	e.Undo()
-	// Undone, the caret is where the first went in, though it was at the
-	// end before; redone, after the last.
-	if e.Doc.String() != "她走到井边。井里有光。\n雨停了。后来" || len(e.Doc.Marks()) != 0 || e.Caret() != 0 {
-		t.Fatalf("undo %q %+v, caret %d", e.Doc.String(), e.Doc.Marks(), e.Caret())
+	if e.Doc.String() != "她走到井边。井里有光。\n雨停了。后来" || len(e.Doc.Ranges()) != 0 || e.Caret() != 0 {
+		t.Fatalf("undo %q %+v, caret %d", e.Doc.String(), e.Doc.Ranges(), e.Caret())
 	}
 	e.Redo()
-	if e.Doc.String() != "她慢慢走到井边，\n停住了。井里有光。\n雨停了。后来\n天亮了。" || len(e.Doc.Marks()) != 2 || e.Caret() != e.Doc.Len() {
-		t.Fatalf("redo %q %+v, caret %d", e.Doc.String(), e.Doc.Marks(), e.Caret())
+	if e.Doc.String() != "她慢慢走到井边，\n停住了。井里有光。\n雨停了。后来\n天亮了。" || len(e.Doc.Ranges()) != 2 || e.Caret() != e.Doc.Len() {
+		t.Fatalf("redo %q %+v, caret %d", e.Doc.String(), e.Doc.Ranges(), e.Caret())
 	}
 }
 
-// A proposal for the whole chapter shows below the words it would
-// replace, and taken it takes their place.
-func TestAProposalOfAllShowsApart(t *testing.T) {
+// A separate inline block shows below the words it would replace, and accepted replaces them.
+func TestInlineBlockSeparateShowsBelow(t *testing.T) {
 	e := New(NewDoc("旧的开头。"), Options{Prose: true})
 	tt := newTester(e)
-	e.SetProposals([]Proposal{{ID: "all", A: 0, B: 5, Apart: true, Text: "雨下了一夜。\n她醒了。"}}, 60)
+	e.SetInlineBlocks([]InlineBlock{{ID: "all", Start: 0, End: 5, Separate: true, Text: "雨下了一夜。\n她醒了。"}}, 60)
 	tt.Frame()
 	if got := string(e.lay.disp); got != "旧的开头。\n雨下了一夜。\n她醒了。\uFFFC" || e.lay.lines[1].y == e.lay.lines[0].y {
 		t.Fatalf("shown %q", got)
 	}
-	e.Take(e.Proposals(), "m")
-	if ms := e.Doc.Marks(); e.Doc.String() != "雨下了一夜。\n她醒了。" || len(ms) != 1 || ms[0].Start != 0 || ms[0].End != e.Doc.Len() {
-		t.Fatalf("taken %q %+v", e.Doc.String(), ms)
+	e.AcceptInlineBlocks([]string{"all"}, func(d *Doc, start, end int) {
+		d.AddRange(Range{Kind: "ai", Start: start, End: end, Tag: "m", SplitOnEdit: true})
+	})
+	if rs := e.Doc.Ranges(); e.Doc.String() != "雨下了一夜。\n她醒了。" || len(rs) != 1 || rs[0].Start != 0 || rs[0].End != e.Doc.Len() {
+		t.Fatalf("accepted %q %+v", e.Doc.String(), rs)
 	}
 	e.Undo()
 	if e.Doc.String() != "旧的开头。" {
@@ -127,65 +139,88 @@ func TestAProposalOfAllShowsApart(t *testing.T) {
 	}
 }
 
-// A proposal growing at the end of the text keeps its end in view while
-// that was in view; brought into view, its start shows.
-func TestAProposalComesIntoView(t *testing.T) {
+// Editing inside an inline block's anchored span invalidates it, while editing outside shifts it.
+// RejectInlineBlocks drops blocks cleanly.
+func TestInlineBlockInvalidationAndReject(t *testing.T) {
+	e := New(NewDoc("甲乙丙丁戊己"), Options{})
+	e.SetInlineBlocks([]InlineBlock{
+		{ID: "first", Start: 0, End: 2, Text: "新甲"},
+		{ID: "second", Start: 4, End: 6, Text: "新己"},
+		{ID: "stream", Start: 2, End: 4, Text: "流", Streaming: true},
+	}, 40)
+	// Edit inside "first" invalidates only "first", keeping "stream" (Streaming) and "second".
+	e.Replace(0, 1, "改")
+	if inv := e.InvalidatedInlineBlocks(); !slices.Equal(inv, []string{"first"}) {
+		t.Fatalf("invalidated = %v", inv)
+	}
+	if inv := e.InvalidatedInlineBlocks(); len(inv) != 0 {
+		t.Fatalf("invalidated not cleared: %v", inv)
+	}
+	blks := e.InlineBlocks()
+	if len(blks) != 2 || blks[0].ID != "second" || blks[0].Start != 4 || blks[0].End != 6 || blks[1].ID != "stream" {
+		t.Fatalf("remaining blocks = %+v", blks)
+	}
+	e.RejectInlineBlocks("stream")
+	if blks = e.InlineBlocks(); len(blks) != 1 || blks[0].ID != "second" {
+		t.Fatalf("after reject = %+v", blks)
+	}
+}
+
+// A streaming inline block keeps its end in view while that was in view;
+// revealed explicitly, its start comes into view.
+func TestInlineBlockRevealAndFollow(t *testing.T) {
 	e := New(NewDoc(strings.Repeat("雨下了一夜。\n", 40)), Options{Prose: true})
 	tt := newTester(e)
 	n := e.Doc.Len()
-	e.SetProposals([]Proposal{{ID: "d", A: n, B: n, Keep: true, Text: "她"}}, 60)
+	e.SetInlineBlocks([]InlineBlock{{ID: "d", Start: n, End: n, Keep: true, Text: "她"}}, 60)
 	tt.Frame()
-	if _, ok := e.ProposalGap("d"); ok {
+	if _, ok := e.InlineBlockGap("d"); ok {
 		t.Fatal("the end of a long text is in view")
 	}
-	e.RevealProposal("d")
+	e.RevealInlineBlock("d")
 	tt.Frame()
-	if _, ok := e.ProposalGap("d"); !ok {
+	if _, ok := e.InlineBlockGap("d"); !ok {
 		t.Fatal("not brought into view")
 	}
-	e.SetProposals([]Proposal{{ID: "d", A: n, B: n, Keep: true, Text: "她" + strings.Repeat("醒了。\n", 12)}}, 60)
+	e.AppendInlineBlock("d", strings.Repeat("醒了。\n", 12))
 	tt.Frame()
-	if _, ok := e.ProposalGap("d"); !ok {
+	if _, ok := e.InlineBlockGap("d"); !ok {
 		t.Fatal("the end went out of view as it grew")
 	}
-	// Asked to show it in the frame the caret would come into view, as a
-	// tab comes back, it shows.
-	e.SetProposals([]Proposal{{ID: "d", A: n, B: n, Keep: true, Text: "她"}}, 60)
+	e.SetInlineBlocks([]InlineBlock{{ID: "d", Start: n, End: n, Keep: true, Text: "她"}}, 60)
 	e.MoveTo(0, false)
-	e.RevealProposal("d")
+	e.RevealInlineBlock("d")
 	tt.Frame()
-	if _, ok := e.ProposalGap("d"); !ok {
-		t.Fatal("the caret took the view from the proposal asked for")
+	if _, ok := e.InlineBlockGap("d"); !ok {
+		t.Fatal("the caret took the view from the inline block asked for")
 	}
 }
 
-// Words the author changes leave what an AI wrote; what is around stays
-// marked.
-func TestTheAIMarkLetsGoOfEditedWords(t *testing.T) {
+// SplitOnEdit ranges shrink/split around inner edits while keeping outer ends intact.
+func TestSplitOnEditRangeLetsGoOfEditedWords(t *testing.T) {
 	d := NewDoc("雨下了一夜，她醒了。")
-	d.Add(Mark{Kind: MarkAI, Start: 0, End: 10, Note: ""})
+	d.AddRange(Range{Kind: "ai", Start: 0, End: 10, SplitOnEdit: true})
 	d.replace(3, 5, []rune("整整一夜")) // "一夜" becomes "整整一夜"
-	ms := d.Marks()
-	if len(ms) != 2 || d.Slice(ms[0].Start, ms[0].End) != "雨下了" || d.Slice(ms[1].Start, ms[1].End) != "，她醒了。" {
-		t.Fatalf("split %+v %q", ms, d.String())
+	rs := d.Ranges()
+	if len(rs) != 2 || d.Slice(rs[0].Start, rs[0].End) != "雨下了" || d.Slice(rs[1].Start, rs[1].End) != "，她醒了。" {
+		t.Fatalf("split %+v %q", rs, d.String())
 	}
 	d.replace(0, 3, []rune("大雨"))
-	if ms = d.Marks(); len(ms) != 1 || d.Slice(ms[0].Start, ms[0].End) != "，她醒了。" {
-		t.Fatalf("rewritten whole %+v", ms)
+	if rs = d.Ranges(); len(rs) != 1 || d.Slice(rs[0].Start, rs[0].End) != "，她醒了。" {
+		t.Fatalf("rewritten whole %+v", rs)
 	}
 	d.replace(d.Len(), d.Len(), []rune("后来"))
-	if ms = d.Marks(); len(ms) != 1 || d.Slice(ms[0].Start, ms[0].End) != "，她醒了。" {
-		t.Fatalf("typing after %+v", ms)
+	if rs = d.Ranges(); len(rs) != 1 || d.Slice(rs[0].Start, rs[0].End) != "，她醒了。" {
+		t.Fatalf("typing after %+v", rs)
 	}
 }
 
-// With the AI off, nothing asks the predictor and a prediction shown goes;
-// what an AI wrote is not underlined nor a mark at the caret, yet its mark
-// stays, for when the AI is back.
-func TestNoAI(t *testing.T) {
+// With ghost text disabled, nothing asks the provider and any shown ghost drops.
+// Caller-filtered RangeAt/RemoveRange hides ranges dynamically without deleting them.
+func TestGhostDisabledAndFilteredRanges(t *testing.T) {
 	const text = "她推开门。窗外下雨"
-	e := New(NewDoc(text), Options{Predictor: testPredictor{}, PredictOnDemand: true})
-	e.Doc.Add(Mark{Kind: MarkAI, Start: 0, End: 5, Note: "deepseek/deepseek-flash"})
+	e := New(NewDoc(text), Options{GhostProvider: testGhostProvider{}, GhostOnDemand: true})
+	e.Doc.AddRange(Range{Kind: "ai", Start: 0, End: 5, Tag: "deepseek/deepseek-flash", SplitOnEdit: true})
 	e.MoveTo(len([]rune(text)), false)
 	tt := newTester(e)
 	tt.Key(ui.Cmd, ui.KeyJ)
@@ -195,40 +230,38 @@ func TestNoAI(t *testing.T) {
 		tt.Frame()
 	}
 	if e.Ghost() == "" {
-		t.Fatal("no prediction when asked")
+		t.Fatal("no ghost text when asked")
 	}
 	on := pixels(tt)
-	e.SetNoAI(true)
+	e.SetGhostDisabled(true)
 	tt.Frame()
 	if e.Ghost() != "" {
-		t.Fatal("the prediction stayed with the AI off")
+		t.Fatal("the ghost text stayed while disabled")
 	}
 	tt.Key(ui.Cmd, ui.KeyJ)
 	time.Sleep(50 * time.Millisecond)
 	tt.Frame()
-	if e.Ghost() != "" || e.Predicting() {
-		t.Fatal("Cmd+J asked for a prediction with the AI off")
+	if e.Ghost() != "" || e.Suggesting() {
+		t.Fatal("Cmd+J asked for ghost text while disabled")
 	}
-	plain := New(NewDoc(text), Options{NoAI: true})
+	plain := New(NewDoc(text), Options{GhostDisabled: true})
 	plain.MoveTo(len([]rune(text)), false)
 	if off := pixels(tt); off == on || off != pixels(newTester(plain)) {
-		t.Fatal("with the AI off, the draft is still underlined")
+		t.Fatal("with decorations suppressed, underline still painted")
 	}
 	e.MoveTo(2, false)
-	if e.Marked() {
-		t.Fatal("the draft is a mark at the caret with the AI off")
+	if _, ok := e.RangeAt(e.Caret(), func(r Range) bool { return r.Kind != "ai" }); ok {
+		t.Fatal("filtered RangeAt matched hidden kind")
 	}
-	e.Unmark()
-	if len(e.Doc.Marks()) != 1 {
-		t.Fatalf("the draft's mark went with the AI off: %+v", e.Doc.Marks())
+	if len(e.Doc.Ranges()) != 1 {
+		t.Fatalf("range disappeared: %+v", e.Doc.Ranges())
 	}
-	e.SetNoAI(false)
-	if !e.Marked() {
-		t.Fatal("the draft's mark did not come back with the AI")
+	e.SetGhostDisabled(false)
+	if _, ok := e.RangeAt(e.Caret(), nil); !ok {
+		t.Fatal("RangeAt missed range")
 	}
 }
 
-// pixels is what tt shows now.
 func pixels(tt *ui.Tester) string {
 	tt.Frame()
 	img := tt.Image()
@@ -243,13 +276,13 @@ func pixels(tt *ui.Tester) string {
 	return string(out)
 }
 
-func TestPredictionSurvivesMarkChanges(t *testing.T) {
+func TestGhostSurvivesRangeChanges(t *testing.T) {
 	e := New(NewDoc("雨"), Options{})
 	e.MoveTo(1, false)
-	e.predict.ghost, e.predict.ghostAt, e.predict.ghostVer = "停了。", 1, e.Doc.textVer
-	e.Doc.Add(Mark{Kind: MarkForeshadow, Start: 0, End: 1})
+	e.ghost.ghost, e.ghost.ghostAt, e.ghost.ghostVer = "停了。", 1, e.Doc.textVer
+	e.Doc.AddRange(Range{Kind: "foreshadow", Start: 0, End: 1})
 	if e.Ghost() != "停了。" {
-		t.Fatal("mark edit invalidated ghost")
+		t.Fatal("range edit invalidated ghost")
 	}
 	e.Insert("又下")
 	if e.Ghost() != "" {

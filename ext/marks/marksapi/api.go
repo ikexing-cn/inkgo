@@ -2,7 +2,7 @@
 package marksapi
 
 import (
-	"writer/editor"
+	"github.com/egoist/mygo/ui"
 	"writer/ext"
 	"writer/workspace"
 )
@@ -23,8 +23,10 @@ type MarginItem struct {
 	Start, End            int
 	// Paragraph and Character locate the start in the chapter, in runes.
 	Paragraph, Character int
-	// Look is zero for a note without a prose mark.
-	Look    editor.MarkKind
+	// Look is empty for a note without a prose decoration; otherwise
+	// "foreshadow", "payoff", "ai", or "check".
+	Look    string
+	Color   ui.Color
 	Dropped bool
 	Warn    bool
 	Open    func()

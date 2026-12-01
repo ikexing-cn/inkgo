@@ -118,33 +118,31 @@ func TestUnorderedSelectionAndMarksSplitAtVisualGaps(t *testing.T) {
 	}
 }
 
-func TestUnorderedMarkedAndNameHoverExcludeVisualGaps(t *testing.T) {
+func TestUnorderedMarkedAndPatternHoverExcludeVisualGaps(t *testing.T) {
 	s := visualFixture()
 	e := New(NewDoc("甲乙丙丁戊"), Options{})
 	e.width = 200
 	e.shapes = []paragraphShape{{text: e.Doc.text, sh: &s}}
 	e.ensureLayout()
-	e.SetDoubts([][2]int{{0, 2}})
-	supplyTestMarks(e)
+	e.SetDecorations("marks", []Decoration{{ID: "d", Start: 0, End: 2, Style: DecoUnderlineDashed, Exclusive: true, Hoverable: true}})
 	ln := &e.lay.lines[0]
 	for _, c := range []struct {
 		x   float32
 		hit bool
 	}{{5, true}, {15, false}, {25, false}, {35, true}, {45, false}} {
-		got := e.markedRangeAt(e.lay.left+c.x, ln.y+5)
-		if (got == [2]int{0, 2}) != c.hit {
-			t.Fatalf("mark x %v: %v", c.x, got)
+		got, ok := e.decorationAt(e.lay.left+c.x, ln.y+5)
+		if (ok && got.Start == 0 && got.End == 2) != c.hit {
+			t.Fatalf("decoration x %v: %v %v", c.x, got, ok)
 		}
 	}
-	e.SetDoubts(nil)
-	supplyTestMarks(e)
-	e.SetNameLinks([]NameLink{{Name: "甲乙", Entry: "entry"}}, nil)
+	e.SetDecorations("marks", nil)
+	e.SetPatternDecorations([]PatternDecoration{{Pattern: "甲乙", Style: DecoUnderlineDashed, HoverOnly: true}})
 	for _, c := range []struct {
 		x   float32
 		hit bool
 	}{{5, true}, {15, false}, {35, true}, {45, false}} {
-		if got := e.nameAt(e.lay.left+c.x, ln.y+5); (got == "entry") != c.hit {
-			t.Fatalf("name x %v: %v", c.x, got)
+		if ps, ok := e.patternSpanAt(e.lay.left+c.x, ln.y+5); (ok && ps.a == 0 && ps.b == 2) != c.hit {
+			t.Fatalf("pattern x %v: %v %v", c.x, ps, ok)
 		}
 	}
 }
@@ -171,17 +169,18 @@ func TestUnorderedDecorationsPaintOnlyTheirVisualIntervals(t *testing.T) {
 	for _, kind := range []string{"selection", "highlight", "mark"} {
 		t.Run(kind, func(t *testing.T) {
 			e.anchor, e.caret = 0, 0
-			e.noteHighlight = [2]int{}
-			e.Doc.marks = nil
+			e.SetDecorations("shade", nil)
+			e.SetDecorations("marks", nil)
+			e.Doc.ranges = nil
 			switch kind {
 			case "selection":
 				e.caret = 2
 			case "highlight":
-				e.noteHighlight = [2]int{0, 2}
+				e.SetDecorations("shade", []Decoration{{Start: 0, End: 2, Style: DecoShade}})
 			case "mark":
-				e.Doc.marks = []Mark{{Kind: MarkAI, Start: 0, End: 2}}
+				e.Doc.ranges = []Range{{Kind: "ai", Start: 0, End: 2}}
 			}
-			supplyTestMarks(e)
+			supplyTestDecorations(e)
 			tt := ui.NewTester(func(c *ui.Context) {
 				ui.Box(c).Fill().Background(ui.RGB(255, 255, 255)).Draw(func(p *ui.Painter, r ui.Rect) { e.paintDecorations(p, 10, 0, 0, 100) })
 			}, 80, 40)

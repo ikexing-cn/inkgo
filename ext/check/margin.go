@@ -3,7 +3,6 @@ package check
 import (
 	"strings"
 	"unicode/utf8"
-	"writer/editor"
 	"writer/ext/marks/marksapi"
 
 	"writer/ext/check/checktext"
@@ -24,7 +23,7 @@ func (a *Panel) checkMarginSource(chapter, text string) []marksapi.MarginItem {
 			continue
 		}
 		start := utf8.RuneCountInString(text[:at])
-		n := marksapi.MarginItem{ID: "check-" + it.F.ID, Kind: kindLabel(it.F.Kind), Title: it.F.Title, Start: start, End: start + utf8.RuneCountInString(it.F.Quote), Warn: true, Look: editor.MarkCheck, Open: func() { a.State.Tab = 0; a.openCheck(it.F.ID) }}
+		n := marksapi.MarginItem{ID: "check-" + it.F.ID, Kind: kindLabel(it.F.Kind), Title: it.F.Title, Start: start, End: start + utf8.RuneCountInString(it.F.Quote), Warn: true, Look: "check", Color: a.pal().Amber, Open: func() { a.State.Tab = 0; a.openCheck(it.F.ID) }}
 		switch it.F.Kind {
 		case workspace.FindConflict:
 			n.Kind, n.Text = checktext.NotesKindInconsistent(), checktext.NotesSays(it.F.Says)

@@ -54,7 +54,7 @@ func (c *openChapter) marks() []workspace.ChapterMark {
 	if c.ed == nil {
 		return nil
 	}
-	return storedMarks(c.ed.Doc.Marks())
+	return storedMarks(c.ed.Doc.Ranges())
 }
 
 // look reads the chapter's stamp and text from the disk. Other words than

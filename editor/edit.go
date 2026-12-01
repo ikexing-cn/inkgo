@@ -19,20 +19,21 @@ func (e *Editor) replaceRange(a, b int, s string, typing bool) {
 		return
 	}
 	now := time.Now()
-	marksBefore := e.Doc.Marks()
+	rangesBefore := e.Doc.Ranges()
 	removed := slices.Clone(e.Doc.text[a:b])
 	e.Doc.replace(a, b, ins)
+	e.updateBlocksOnEdit(a, b, len(ins))
 	step := undoStep{
 		at: a, removed: removed, inserted: ins,
 		caretBefore: e.caret, anchorBefore: e.anchor, caretAfter: a + len(ins),
-		marksBefore: marksBefore, marksAfter: e.Doc.Marks(), typing: typing, when: now,
+		rangesBefore: rangesBefore, rangesAfter: e.Doc.Ranges(), typing: typing, when: now,
 	}
 	if last := len(e.undo) - 1; typing && last >= 0 && e.undo[last].typing &&
 		len(removed) == 0 && len(e.undo[last].removed) == 0 &&
 		e.undo[last].caretAfter == a && now.Sub(e.undo[last].when) < typingMerge {
 		u := &e.undo[last]
 		u.inserted = append(u.inserted, ins...)
-		u.caretAfter, u.marksAfter, u.when = step.caretAfter, step.marksAfter, now
+		u.caretAfter, u.rangesAfter, u.when = step.caretAfter, step.rangesAfter, now
 	} else {
 		e.undo = append(e.undo, step)
 	}
@@ -45,8 +46,8 @@ func (e *Editor) replaceRange(a, b int, s string, typing bool) {
 func (e *Editor) edited() {
 	e.hasGoal, e.reveal = false, true
 	e.lastEdit = time.Now()
-	e.predict.ghost = ""
-	e.predict.cancel()
+	e.ghost.ghost = ""
+	e.ghost.cancel()
 }
 
 // Insert types s at the caret, replacing the selection.
@@ -63,7 +64,7 @@ func (e *Editor) Undo() {
 		u := e.undo[len(e.undo)-1]
 		e.undo = e.undo[:len(e.undo)-1]
 		e.Doc.replace(u.at, u.at+len(u.inserted), u.removed)
-		e.Doc.setMarks(u.marksBefore)
+		e.Doc.setRanges(u.rangesBefore)
 		e.redo = append(e.redo, u)
 		e.caret, e.anchor = u.caretBefore, u.anchorBefore
 		if !u.joined {
@@ -83,7 +84,7 @@ func (e *Editor) Redo() {
 		}
 		e.redo = e.redo[:len(e.redo)-1]
 		e.Doc.replace(u.at, u.at+len(u.removed), u.inserted)
-		e.Doc.setMarks(u.marksAfter)
+		e.Doc.setRanges(u.rangesAfter)
 		u.typing = false
 		e.undo = append(e.undo, u)
 		e.caret, e.anchor = u.caretAfter, u.caretAfter
@@ -94,7 +95,7 @@ func (e *Editor) Redo() {
 }
 
 // CanUndo and CanRedo report whether there is a step to take back, or to
-// put back: a menu pales the row otherwise.
+// put back.
 func (e *Editor) CanUndo() bool { return len(e.undo) > 0 }
 
 func (e *Editor) CanRedo() bool { return len(e.redo) > 0 }
@@ -105,7 +106,7 @@ func (e *Editor) Replace(a, b int, s string) {
 	e.compOpen = false
 }
 
-// ReplaceAll replaces every q with s as one undoable step, marks moving
+// ReplaceAll replaces every q with s as one undoable step, ranges moving
 // with the text around each, and returns how many it replaced.
 func (e *Editor) ReplaceAll(q, s string) int {
 	found := e.Doc.Find(q)
@@ -126,20 +127,6 @@ func (e *Editor) Select(a, b int) {
 	e.anchor, e.caret = clamp(a, 0, n), clamp(b, 0, n)
 	e.hasGoal, e.reveal, e.compOpen = false, true, false
 }
-
-// SetFound shows ranges found in the text, current the one stronger; nil
-// clears them.
-func (e *Editor) SetFound(ranges [][2]int, current int) {
-	if !slices.Equal(e.found, ranges) {
-		e.found = slices.Clone(ranges)
-		e.foundVer++
-	}
-	e.current = current
-}
-
-// SetDoubts shows ranges of the text something is in doubt about, with a
-// light dashed line under them; nil clears them.
-func (e *Editor) SetDoubts(ranges [][2]int) { e.doubts = ranges }
 
 func (e *Editor) LastEdit() time.Time { return e.lastEdit }
 
@@ -279,52 +266,74 @@ func (e *Editor) paragraphAt(i int) (int, int) {
 	return a, b
 }
 
-// acceptGhost inserts the prediction shown, as one step, marking it as
-// accepted AI text. It reports whether there was one.
+// acceptGhost inserts the shown ghost text as one undoable step and notifies
+// OnAcceptGhost so the caller can attach a Range atomically.
 func (e *Editor) acceptGhost() bool {
-	if !e.predict.valid(e) {
+	if !e.ghost.valid(e) {
 		return false
 	}
-	s, at := e.predict.ghost, e.caret
+	s, at := e.ghost.ghost, e.caret
 	e.replaceRange(at, at, s, false)
 	n := len([]rune(s))
-	note := ""
-	if e.opts.GhostNote != nil {
-		note = e.opts.GhostNote()
+	if e.opts.OnAcceptGhost != nil && n > 0 {
+		e.opts.OnAcceptGhost(e.Doc, at, at+n)
+		e.undo[len(e.undo)-1].rangesAfter = e.Doc.Ranges()
 	}
-	e.Doc.Add(Mark{Kind: MarkAI, Start: at, End: at + n, Note: note})
-	e.undo[len(e.undo)-1].marksAfter = e.Doc.Marks()
 	return true
 }
 
-// MarkSelection marks the selection; it reports whether there was one.
-func (e *Editor) MarkSelection(kind MarkKind, note string) bool {
-	a, b := e.Selection()
-	if a == b {
-		return false
-	}
-	before := e.Doc.Marks()
-	e.Doc.Add(Mark{Kind: kind, Start: a, End: b, Note: note})
-	e.pushMarkStep(before).at = a
-	return true
-}
-
-// AddMark marks m's range with all m holds, as one step to undo, and
-// returns the mark's id.
-func (e *Editor) AddMark(m Mark) int {
-	before := e.Doc.Marks()
-	id := e.Doc.Add(m)
-	e.pushMarkStep(before).at = m.Start
+// AddRange attaches r to Doc as one undoable step and returns its ID.
+func (e *Editor) AddRange(r Range) int {
+	before := e.Doc.Ranges()
+	id := e.Doc.AddRange(r)
+	e.pushRangeStep(before).at = r.Start
 	return id
 }
 
-// updateCompletion offers the entities matching what was just typed.
+// RemoveRange removes the range with id as one undoable step and reports whether it existed.
+func (e *Editor) RemoveRange(id int) bool {
+	before := e.Doc.Ranges()
+	if !slices.ContainsFunc(before, func(r Range) bool { return r.ID == id }) {
+		return false
+	}
+	e.Doc.RemoveRange(id)
+	e.pushRangeStep(before)
+	return true
+}
+
+// RangeSelection attaches r covering the current non-empty selection as one
+// undoable step, returning its ID and whether a selection existed.
+func (e *Editor) RangeSelection(r Range) (int, bool) {
+	a, b := e.Selection()
+	if a == b {
+		return 0, false
+	}
+	r.Start, r.End = a, b
+	return e.AddRange(r), true
+}
+
+// RangeAt returns the innermost non-empty range containing pos for which match
+// returns true (or any non-empty range if match is nil).
+func (e *Editor) RangeAt(pos int, match func(Range) bool) (Range, bool) {
+	var best Range
+	size := -1
+	for _, r := range e.Doc.ranges {
+		if r.Start <= pos && pos <= r.End && r.End > r.Start && (match == nil || match(r)) {
+			if size < 0 || r.End-r.Start < size {
+				best, size = cloneRange(r), r.End-r.Start
+			}
+		}
+	}
+	return best, size >= 0
+}
+
+// updateCompletion offers the items matching what was just typed.
 func (e *Editor) updateCompletion() {
 	e.compOpen = false
-	if e.caret != e.anchor || len(e.opts.Entities) == 0 {
+	if e.caret != e.anchor || len(e.opts.Completions) == 0 {
 		return
 	}
-	c, k := candidates(e.Doc.text[:e.caret], e.opts.Entities)
+	c, k := candidates(e.Doc.text[:e.caret], e.opts.Completions)
 	if len(c) == 0 {
 		return
 	}
@@ -335,14 +344,17 @@ func (e *Editor) acceptCompletion() bool {
 	if !e.compOpen || e.compSel >= len(e.comp) {
 		return false
 	}
-	rest := []rune(e.comp[e.compSel].Name)[e.compTyped:]
+	rest := []rune(e.comp[e.compSel].Label)[e.compTyped:]
 	e.compOpen = false
 	e.replaceRange(e.caret, e.caret, string(rest), false)
 	return true
 }
 
-func (e *Editor) pushMarkStep(before []Mark) *undoStep {
-	e.undo = append(e.undo, undoStep{at: e.caret, caretBefore: e.caret, anchorBefore: e.anchor, caretAfter: e.caret, marksBefore: before, marksAfter: e.Doc.Marks(), when: time.Now()})
+func (e *Editor) pushRangeStep(before []Range) *undoStep {
+	e.undo = append(e.undo, undoStep{
+		at: e.caret, caretBefore: e.caret, anchorBefore: e.anchor, caretAfter: e.caret,
+		rangesBefore: before, rangesAfter: e.Doc.Ranges(), when: time.Now(),
+	})
 	e.redo = nil
 	return &e.undo[len(e.undo)-1]
 }

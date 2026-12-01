@@ -14,22 +14,19 @@ const defaultFontFamily = "Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC"
 type Options struct {
 	// ReadOnly allows selection and copying without changing the document.
 	ReadOnly bool
-	// Entities are the confirmed names that complete as they are typed.
-	Entities []Entity
-	// Predictor predicts the text after the caret; nil turns predictions
-	// off. PredictDelay is how long typing pauses before it is asked.
-	Predictor    Predictor
-	PredictDelay time.Duration
-	// PredictOnDemand asks the predictor only when the author asks, with
-	// Cmd+J, never as typing pauses.
-	PredictOnDemand bool
-	// NoAI shows nothing of the AI: the predictor is never asked, and what
-	// an AI wrote is neither underlined nor a mark at the caret.
-	NoAI bool
-	// GhostNote, if set, names what wrote a prediction the author accepts,
-	// as the note of its mark.
-	GhostNote func() string
-	Font      ui.Font
+	// Completions are the completion candidates offered as prefixes are typed.
+	Completions []CompletionItem
+	// GhostProvider supplies inline ghost-text suggestions at the caret.
+	GhostProvider GhostProvider
+	GhostDelay    time.Duration
+	// GhostOnDemand asks GhostProvider only on explicit RequestGhost / Cmd+J.
+	GhostOnDemand bool
+	// GhostDisabled suppresses ghost-text requests and display.
+	GhostDisabled bool
+	// OnAcceptGhost, if set, runs right after Tab accepts ghost text within
+	// the same undoable step, receiving the inserted rune span [start, end).
+	OnAcceptGhost func(d *Doc, start, end int)
+	Font          ui.Font
 	// Column limits the text inside the full editor viewport. Zero uses
 	// the default line width and margins.
 	Column TextColumn
@@ -53,9 +50,8 @@ type Options struct {
 // Editor edits a Doc in a window of native UI. Its methods run on the main
 // thread, as the view does.
 type Editor struct {
-	proseMarks []ProseMark
-	Doc        *Doc
-	opts       Options
+	Doc  *Doc
+	opts Options
 
 	caret, anchor int
 	goalX         float32
@@ -66,40 +62,40 @@ type Editor struct {
 	preedit      string
 	preeditCaret int
 
-	predict  predictor
+	ghost    ghostState
 	lastEdit time.Time
 
-	// Entity completion.
-	comp      []Entity
+	// Completion popup state.
+	comp      []CompletionItem
 	compTyped int
 	compSel   int
 	compOpen  bool
 
-	// What an AI proposes, shown in the text, with room after each; the
-	// version tells the layout they changed. follow keeps the end of one
-	// in view as it grows, and show brings the start of one into view.
-	props                             []Proposal
-	gap                               float32
-	propVer                           int
-	rewriting                         bool
-	proseCache                        proseCache
-	marksVer, foundVer, namesRevision int
-	follow, show                      string
+	// Transient inline blocks and layered decorations.
+	blocks            []InlineBlock
+	invalidatedBlocks []string
+	gap               float32
+	blockVer          int
+	selectionPriority bool
+	follow, show      string
 
-	// Ranges found, painted under the text; the current one stronger.
-	found                 [][2]int
-	doubts                [][2]int
-	doubtColor            ui.Color
-	noteHighlight         [2]int
-	lineHover             [2]int
-	current               int
-	names                 []NameLink
-	namesVer              int
-	nameSpans             []nameRange
-	nameBoxes             []nameBox
-	nameHover             nameRange
-	nameLayout, layoutVer int
-	openName              func(string)
+	exclusiveLayers map[string][]Decoration
+	exclusiveOrder  []string
+	overlayLayers   map[string][]Decoration
+	overlayOrder    []string
+	decoVer         int
+	decoCache       decoCache
+	decoHover       Decoration
+
+	patternRules   []PatternDecoration
+	patternRev     int
+	patternTextVer int
+	patternSpans   []patternSpan
+	patternBoxes   []patternBox
+	patternHover   patternSpan
+	hasPatternHover bool
+	patternLayout  int
+	layoutVer      int
 
 	// View state.
 	sv            ui.Services // the window's clipboard and redraw, also outside a frame
@@ -132,7 +128,7 @@ type undoStep struct {
 	removed, inserted         []rune
 	caretBefore, anchorBefore int
 	caretAfter                int
-	marksBefore, marksAfter   []Mark
+	rangesBefore, rangesAfter []Range
 	typing                    bool
 	when                      time.Time
 	// joined undoes and redoes the step with the one before it.
@@ -148,7 +144,7 @@ func New(doc *Doc, opts Options) *Editor {
 		opts.Font.Family = defaultFontFamily
 	}
 	return &Editor{
-		Doc: doc, opts: opts, predict: predictor{predictVer: -1, results: make(chan prediction, 4)},
+		Doc: doc, opts: opts, ghost: ghostState{suggestVer: -1, results: make(chan ghostResult, 4)},
 		lastEdit: time.Now(), wantFocus: true,
 	}
 }
@@ -159,18 +155,18 @@ func (e *Editor) Selection() (int, int) {
 	return min(e.caret, e.anchor), max(e.caret, e.anchor)
 }
 
-// Preedit is the input method's composition; Ghost the prediction shown.
+// Preedit is the input method's composition; Ghost the active suggestion shown.
 func (e *Editor) Preedit() string { return e.preedit }
 func (e *Editor) Ghost() string {
-	if e.predict.valid(e) {
-		return e.predict.ghost
+	if e.ghost.valid(e) {
+		return e.ghost.ghost
 	}
 	return ""
 }
-func (e *Editor) Predicting() bool { return e.predict.predicting }
+func (e *Editor) Suggesting() bool { return e.ghost.suggesting }
 
-// Completions returns the names offered at the caret, if any.
-func (e *Editor) Completions() []Entity {
+// Completions returns the candidates offered at the caret, if any.
+func (e *Editor) Completions() []CompletionItem {
 	if !e.compOpen {
 		return nil
 	}

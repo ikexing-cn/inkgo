@@ -7,71 +7,71 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// Predictor predicts how the text before the caret goes on. What it
-// returns is only shown; the text changes when a human presses Tab.
-type Predictor interface {
-	Predict(ctx context.Context, before string) (string, error)
+// GhostProvider supplies inline ghost-text suggestions after the caret. What it
+// returns is display-only until accepted with Tab.
+type GhostProvider interface {
+	Suggest(ctx context.Context, before string) (string, error)
 }
 
-type predictor struct {
+type ghostState struct {
 	ghost                 string
 	ghostAt, ghostVer     int
-	predictVer, predictAt int
-	predicting, asked     bool
+	suggestVer, suggestAt int
+	suggesting, asked     bool
 	stop                  context.CancelFunc
-	results               chan prediction
+	results               chan ghostResult
 }
 
-type prediction struct {
+type ghostResult struct {
 	text    string
 	err     error
 	ver, at int
 }
 
-func (e *Editor) canPredict() bool {
-	return !e.opts.ReadOnly && !e.opts.NoAI && e.opts.Predictor != nil
+func (e *Editor) canSuggest() bool {
+	return !e.opts.ReadOnly && !e.opts.GhostDisabled && e.opts.GhostProvider != nil
 }
 
-func (p *predictor) ask(e *Editor, c *ui.Context) {
-	if !e.canPredict() || !e.focused || p.predicting || e.caret != e.anchor || e.preedit != "" ||
-		p.predictVer == e.Doc.textVer && p.predictAt == e.caret {
+func (p *ghostState) ask(e *Editor, c *ui.Context) {
+	if !e.canSuggest() || !e.focused || p.suggesting || e.caret != e.anchor || e.preedit != "" ||
+		p.suggestVer == e.Doc.textVer && p.suggestAt == e.caret {
 		return
 	}
-	if e.opts.PredictOnDemand && !p.asked || e.compOpen && !p.asked {
-		return // while completions are offered, Tab is theirs
+	if e.opts.GhostOnDemand && !p.asked || e.compOpen && !p.asked {
+		return // while completions are offered, Tab belongs to them
 	}
 	if !p.asked {
 		if e.caret < e.Doc.Len() && e.Doc.text[e.caret] != '\n' {
-			return // predictions continue a paragraph, not the middle of one
+			return // automatic ghost text continues at paragraph ends
 		}
-		if wait := e.opts.PredictDelay - time.Since(e.lastEdit); wait > 0 {
+		if wait := e.opts.GhostDelay - time.Since(e.lastEdit); wait > 0 {
 			c.After(wait)
 			return
 		}
 	}
 	p.asked = false
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	p.stop, p.predicting = cancel, true
-	p.predictVer, p.predictAt = e.Doc.textVer, e.caret
+	p.stop, p.suggesting = cancel, true
+	p.suggestVer, p.suggestAt = e.Doc.textVer, e.caret
 	ver, at := e.Doc.textVer, e.caret
 	from := max(0, at-2000)
 	before := e.Doc.Slice(from, at)
-	model, results, sv := e.opts.Predictor, p.results, c.Services()
+	provider, results, sv := e.opts.GhostProvider, p.results, c.Services()
 	go func() {
-		s, err := model.Predict(ctx, before)
-		results <- prediction{text: singleLine(s), err: err, ver: ver, at: at}
+		s, err := provider.Suggest(ctx, before)
+		results <- ghostResult{text: singleLine(s), err: err, ver: ver, at: at}
 		sv.Invalidate()
 	}()
 }
 
-func (p *predictor) poll(e *Editor) {
+func (p *ghostState) poll(e *Editor) {
 	for {
 		select {
 		case r := <-p.results:
-			if r.ver != p.predictVer || r.at != p.predictAt {
+			if r.ver != p.suggestVer || r.at != p.suggestAt {
 				continue // a request cancelled since
 			}
-			p.predicting, p.stop = false, nil
+			p.suggesting, p.stop = false, nil
 			if r.err == nil && r.ver == e.Doc.textVer && r.at == e.caret && r.text != "" {
 				p.ghost, p.ghostAt, p.ghostVer = r.text, r.at, r.ver
 			}
@@ -81,35 +81,53 @@ func (p *predictor) poll(e *Editor) {
 	}
 }
 
-func (p *predictor) cancel() {
+func (p *ghostState) cancel() {
 	if p.stop != nil {
 		p.stop()
 		p.stop = nil
 	}
-	p.predicting = false
+	p.suggesting = false
 }
 
-func (p *predictor) valid(e *Editor) bool {
-	return !e.opts.NoAI && p.ghost != "" && p.ghostAt == e.caret && e.anchor == e.caret &&
+func (p *ghostState) valid(e *Editor) bool {
+	return !e.opts.GhostDisabled && p.ghost != "" && p.ghostAt == e.caret && e.anchor == e.caret &&
 		p.ghostVer == e.Doc.textVer && e.preedit == ""
 }
 
-func (p *predictor) dismiss(e *Editor) {
+func (p *ghostState) dismiss(e *Editor) {
 	p.ghost = ""
 	p.cancel()
-	p.predictVer, p.predictAt = e.Doc.textVer, e.caret
+	p.suggestVer, p.suggestAt = e.Doc.textVer, e.caret
 }
 
-// DismissGhost drops the prediction shown, without asking again here.
-func (e *Editor) DismissGhost() { e.predict.dismiss(e) }
+// SetGhostOnDemand controls whether ghost text requests run only when asked
+// via RequestGhost / Cmd+J, or also after typing pauses.
+func (e *Editor) SetGhostOnDemand(on bool) { e.opts.GhostOnDemand = on }
 
-// RequestPrediction asks the predictor for a prediction at the caret now,
-// wherever the caret is, as a shortcut does when predictions come on
-// demand.
-func (e *Editor) RequestPrediction() {
-	if !e.canPredict() {
+// GhostOnDemand reports whether ghost text runs only on explicit request.
+func (e *Editor) GhostOnDemand() bool { return e.opts.GhostOnDemand }
+
+// SetGhostDisabled turns ghost text requests and display off or back on.
+func (e *Editor) SetGhostDisabled(off bool) {
+	e.opts.GhostDisabled = off
+	if off {
+		e.DismissGhost()
+		e.ghost.asked = false
+	}
+}
+
+// GhostDisabled reports whether ghost text is turned off.
+func (e *Editor) GhostDisabled() bool { return e.opts.GhostDisabled }
+
+// DismissGhost drops any shown ghost text without re-requesting at this caret.
+func (e *Editor) DismissGhost() { e.ghost.dismiss(e) }
+
+// RequestGhost asks the GhostProvider for a suggestion at the caret now,
+// regardless of paragraph position or on-demand setting.
+func (e *Editor) RequestGhost() {
+	if !e.canSuggest() {
 		return
 	}
-	e.predict.cancel()
-	e.predict.ghost, e.predict.asked, e.predict.predictVer, e.compOpen = "", true, -1, false
+	e.ghost.cancel()
+	e.ghost.ghost, e.ghost.asked, e.ghost.suggestVer, e.compOpen = "", true, -1, false
 }

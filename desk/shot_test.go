@@ -72,7 +72,7 @@ func TestShotAI(t *testing.T) {
 	if err := tt.Click("改写"); err != nil {
 		t.Fatal(err)
 	}
-	until(t, tt, "the rewrite", func() bool { return len(ed.Proposals()) == 1 })
+	until(t, tt, "the rewrite", func() bool { return len(ed.InlineBlocks()) == 1 })
 	shot(t, tt, "ai-rewriting.png")
 	close(hold)
 	replied(t, a, tt)
@@ -88,7 +88,7 @@ func TestShotAI(t *testing.T) {
 	if err := tt.Click("开始起草"); err != nil {
 		t.Fatal(err)
 	}
-	until(t, tt, "the draft", func() bool { return len(ed.Proposals()) == 1 })
+	until(t, tt, "the draft", func() bool { return len(ed.InlineBlocks()) == 1 })
 	shot(t, tt, "ai-drafting.png")
 	close(hold)
 	replied(t, a, tt)

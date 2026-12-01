@@ -142,7 +142,7 @@ func TestWritingToolsKeepTheirPlaces(t *testing.T) {
 	search, focus := find(t, tt, "查找替换"), find(t, tt, "专注写作")
 	ed := shownEditor(a)
 	ed.Select(0, 2)
-	ed.MarkSelection(editor.MarkForeshadow, "")
+	ed.RangeSelection(editor.Range{Kind: workspace.MarkForeshadow})
 	a.doc.hidden = true
 	backupOf(a).Configure(archive.Settings{Dir: t.TempDir()})
 	backupOf(a).State.Policy.RecordResult("", os.ErrNotExist, time.Now())

@@ -7,39 +7,42 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func TestNameLinksYieldToAnnotations(t *testing.T) {
+func TestPatternsYieldToHigherPriorityDecorations(t *testing.T) {
 	e := New(NewDoc("林晚 林晚 林晚 林晚 林晚 林晚"), Options{})
-	e.SetNameLinks([]NameLink{{"林晚", "entry"}}, func(string) {})
-	e.Doc.LoadMarks([]Mark{{Kind: MarkForeshadow, Start: 0, End: 2}, {Kind: MarkAI, Start: 3, End: 5}})
-	e.found = [][2]int{{6, 8}}
-	e.doubts = [][2]int{{9, 11}}
-	e.props = []Proposal{{ID: "prop", A: 12, B: 14}}
-	supplyTestMarks(e)
-	if spans := e.nameRanges(); len(spans) != 1 || spans[0].a != 15 {
+	e.SetPatternDecorations([]PatternDecoration{{Pattern: "林晚", Style: DecoUnderlineDashed, HoverOnly: true, OnClick: func() {}}})
+	e.Doc.LoadRanges([]Range{{Kind: "foreshadow", Start: 0, End: 2}, {Kind: "ai", Start: 3, End: 5}})
+	e.SetDecorations("find", []Decoration{{Start: 6, End: 8, Style: DecoHighlight, Layer: 10, Exclusive: true}})
+	e.SetDecorations("extra", []Decoration{{Start: 9, End: 11, Style: DecoUnderlineDashed, Exclusive: true}})
+	e.SetInlineBlocks([]InlineBlock{{ID: "prop", Start: 12, End: 14}}, 0)
+	supplyTestDecorations(e)
+	if spans := e.patternRanges(); len(spans) != 1 || spans[0].a != 15 {
 		t.Fatal(spans)
 	}
 	e.Select(15, 17)
-	if len(e.nameRanges()) != 0 {
+	if len(e.patternRanges()) != 0 {
 		t.Fatal("selection did not win")
 	}
 	e.Select(0, 0)
-	e.opts.NoAI = true
-	supplyTestMarks(e)
-	if len(e.nameRanges()) != 2 {
-		t.Fatal("hidden AI annotation suppressed names")
+	e.SetGhostDisabled(true)
+	supplyTestDecorations(e)
+	if len(e.patternRanges()) != 2 {
+		t.Fatal("suppressed AI decoration still hid patterns")
 	}
-	if len(e.Doc.Marks()) != 2 {
-		t.Fatal("name links entered document marks")
+	if len(e.Doc.Ranges()) != 2 {
+		t.Fatal("pattern decorations entered document ranges")
 	}
 }
 
-func TestNameLinksFollowEditedProse(t *testing.T) {
+func TestPatternDecorationsFollowEditedProse(t *testing.T) {
 	e := New(NewDoc("林晚推门，晚晚回头。"), Options{})
 	opened := ""
-	e.SetNameLinks([]NameLink{{"林晚", "entry"}, {"晚晚", "entry"}}, func(id string) { opened = id })
+	e.SetPatternDecorations([]PatternDecoration{
+		{Pattern: "林晚", Style: DecoUnderlineDashed, HoverOnly: true, Tooltip: "See entry", Cursor: ui.CursorPointer, OnClick: func() { opened = "entry" }},
+		{Pattern: "晚晚", Style: DecoUnderlineDashed, HoverOnly: true, Tooltip: "See entry", Cursor: ui.CursorPointer, OnClick: func() { opened = "entry" }},
+	})
 	tt := newTester(e)
-	if len(e.nameRanges()) != 2 {
-		t.Fatal(e.nameRanges())
+	if len(e.patternRanges()) != 2 {
+		t.Fatal(e.patternRanges())
 	}
 	r, ok := e.RangeBox(0, 2)
 	if !ok {
@@ -48,34 +51,38 @@ func TestNameLinksFollowEditedProse(t *testing.T) {
 	caret := e.Caret()
 	tt.Move(r.X+e.FontSize()/2, r.Y+r.H/2)
 	if tt.Cursor() != ui.CursorPointer {
-		t.Fatal("no name pointer")
+		t.Fatal("no pattern pointer")
 	}
 	tt.ClickAt(r.X+e.FontSize()/2, r.Y+r.H/2)
 	if opened != "entry" || e.Caret() != caret {
 		t.Fatal(opened, e.Caret())
 	}
 	tt.Type("雨")
-	if e.Doc.String() != "雨林晚推门，晚晚回头。" || len(e.Doc.Marks()) != 0 {
-		t.Fatal(e.Doc.String(), e.Doc.Marks())
+	if e.Doc.String() != "雨林晚推门，晚晚回头。" || len(e.Doc.Ranges()) != 0 {
+		t.Fatal(e.Doc.String(), e.Doc.Ranges())
 	}
-	supplyTestMarks(e)
-	if spans := e.nameRanges(); len(spans) != 2 || spans[0].a != 1 {
+	supplyTestDecorations(e)
+	if spans := e.patternRanges(); len(spans) != 2 || spans[0].a != 1 {
 		t.Fatal(spans)
 	}
-	e.SetNameLinks(nil, nil)
+	e.SetPatternDecorations(nil)
 	opened = ""
 	tt.Frame()
 	tt.ClickAt(r.X+e.FontSize(), r.Y+r.H/2)
 	if opened != "" {
-		t.Fatal("hidden name opened")
+		t.Fatal("cleared pattern opened")
 	}
 }
 
-func TestNamesKeepInputPriority(t *testing.T) {
+func TestPatternsKeepInputPriority(t *testing.T) {
 	e := New(NewDoc("甲乙丙甲乙丙甲乙"), Options{})
-	e.SetNameLinks([]NameLink{{"乙丙", "first"}, {"甲乙", "second"}, {"乙", "third"}}, nil)
-	want := []nameRange{{1, 3, "first"}, {4, 6, "first"}, {6, 8, "second"}}
-	if got := e.nameRanges(); !slices.Equal(got, want) {
+	e.SetPatternDecorations([]PatternDecoration{
+		{Pattern: "乙丙"},
+		{Pattern: "甲乙"},
+		{Pattern: "乙"},
+	})
+	want := []patternSpan{{1, 3, 0}, {4, 6, 0}, {6, 8, 1}}
+	if got := e.patternRanges(); !slices.Equal(got, want) {
 		t.Fatal(got)
 	}
 }

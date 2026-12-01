@@ -12,32 +12,61 @@ import (
 	"writer/workspace"
 )
 
-var markKinds = map[editor.MarkKind]string{
-	editor.MarkForeshadow: workspace.MarkForeshadow,
-	editor.MarkAI:         workspace.MarkAI,
-	editor.MarkPayoff:     workspace.MarkPayoff,
-}
-
-func storedMarks(ms []editor.Mark) []workspace.ChapterMark {
+func storedMarks(rs []editor.Range) []workspace.ChapterMark {
 	var out []workspace.ChapterMark
-	for _, m := range ms {
-		out = append(out, workspace.ChapterMark{Kind: markKinds[m.Kind], Start: m.Start, End: m.End, Note: m.Note, Orphaned: m.Orphaned, Quote: m.Quote,
-			ID: m.Key, Of: m.Ref, At: m.At, Dropped: m.Dropped})
+	for _, r := range rs {
+		out = append(out, workspace.ChapterMark{
+			Kind: r.Kind, Start: r.Start, End: r.End, Note: r.Tag,
+			Orphaned: r.Orphaned, Quote: r.Quote,
+			ID: r.Meta["key"], Of: r.Meta["ref"], At: r.Meta["at"], Dropped: r.Meta["dropped"] == "1",
+		})
 	}
 	return out
 }
 
-func editorMarks(ms []workspace.ChapterMark) []editor.Mark {
-	var out []editor.Mark
+func editorRanges(ms []workspace.ChapterMark) []editor.Range {
+	var out []editor.Range
 	for _, m := range ms {
-		for k, name := range markKinds {
-			if name == m.Kind {
-				out = append(out, editor.Mark{Kind: k, Start: m.Start, End: m.End, Note: m.Note, Orphaned: m.Orphaned, Quote: m.Quote,
-					Key: m.ID, Ref: m.Of, At: m.At, Dropped: m.Dropped})
+		switch m.Kind {
+		case workspace.MarkForeshadow, workspace.MarkAI, workspace.MarkPayoff:
+		default:
+			continue
+		}
+		var meta map[string]string
+		if m.ID != "" || m.Of != "" || m.At != "" || m.Dropped {
+			meta = map[string]string{}
+			if m.ID != "" {
+				meta["key"] = m.ID
+			}
+			if m.Of != "" {
+				meta["ref"] = m.Of
+			}
+			if m.At != "" {
+				meta["at"] = m.At
+			}
+			if m.Dropped {
+				meta["dropped"] = "1"
 			}
 		}
+		out = append(out, editor.Range{
+			Kind: m.Kind, Tag: m.Note, Start: m.Start, End: m.End,
+			Orphaned: m.Orphaned, Quote: m.Quote,
+			SplitOnEdit: m.Kind == workspace.MarkAI,
+			Meta:        meta,
+		})
 	}
 	return out
+}
+
+func (a *App) visibleRange(r editor.Range) bool {
+	return a.aiOn() || r.Kind != workspace.MarkAI
+}
+
+func (a *App) markedRange(ed *editor.Editor) (editor.Range, bool) {
+	if ed == nil {
+		return editor.Range{}, false
+	}
+	return ed.RangeAt(ed.Caret(), a.visibleRange)
 }
 
 // firstChapter is the first document in the tree, "" when there is none.
@@ -84,12 +113,14 @@ func (a *App) enterWriting() {
 // shown, continuing it with the writing model.
 func (a *App) chapterEditor(text string, marks []workspace.ChapterMark) *editor.Editor {
 	doc := editor.NewDoc(text)
-	doc.LoadMarks(editorMarks(marks))
+	doc.LoadRanges(editorRanges(marks))
 	return editor.New(doc, editor.Options{Prose: true, Placeholder: locales.EditorStartHint, Font: ui.Font{Size: float32(a.write.textSize())}, LineHeight: kit.LhPaper,
-		Predictor: chapterPrediction{feed: &a.prediction, chapter: a.write.node}, PredictDelay: a.book.Timing.SaveAfter, PredictOnDemand: true, NoAI: !a.aiOn(),
-		GhostNote: func() string { return a.predictionNote() },
-		Zoom:      a.sizeText,
-		OwnMenu:   func(x, y float32) { a.menu = kit.MenuState{Owner: "prose", X: x, Y: y} },
+		GhostProvider: chapterPrediction{feed: &a.prediction, chapter: a.write.node}, GhostDelay: a.book.Timing.SaveAfter, GhostOnDemand: true, GhostDisabled: !a.aiOn(),
+		OnAcceptGhost: func(d *editor.Doc, start, end int) {
+			d.AddRange(editor.Range{Kind: workspace.MarkAI, Start: start, End: end, Tag: a.predictionNote(), SplitOnEdit: true})
+		},
+		Zoom:    a.sizeText,
+		OwnMenu: func(x, y float32) { a.menu = kit.MenuState{Owner: "prose", X: x, Y: y} },
 	})
 }
 
@@ -117,7 +148,7 @@ func (a *App) textMenu(m *kit.Menu) {
 	}
 
 	a.selectionMenusGroup(m, ed.Doc.Slice(s, e), "hooks", true)
-	if a.marksOn() && ed.Marked() {
+	if _, ok := a.markedRange(ed); a.marksOn() && ok {
 		cmdUnmark.item(a, m).Do(cmdUnmark.act(a))
 	}
 }
@@ -135,7 +166,7 @@ func (a *App) openNode(id string) {
 	from := w.node
 	if id != from {
 		if old := w.open[from]; old != nil && old.ed != nil {
-			old.ed.SetFound(nil, 0)
+			old.ed.SetDecorations("find", nil)
 		}
 	}
 	if !w.stepping && from != "" && from != id {

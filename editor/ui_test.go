@@ -10,9 +10,9 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-type testPredictor struct{}
+type testGhostProvider struct{}
 
-func (testPredictor) Predict(ctx context.Context, _ string) (string, error) {
+func (testGhostProvider) Suggest(ctx context.Context, _ string) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
@@ -20,7 +20,7 @@ func (testPredictor) Predict(ctx context.Context, _ string) (string, error) {
 }
 
 func newTester(e *Editor) *ui.Tester {
-	tt := ui.NewTester(func(c *ui.Context) { supplyTestMarks(e); e.View(c).Fill() }, 600, 400)
+	tt := ui.NewTester(func(c *ui.Context) { supplyTestDecorations(e); e.View(c).Fill() }, 600, 400)
 	tt.Frame()
 	tt.Frame() // the first paint learns the size
 	return tt
@@ -58,7 +58,7 @@ func TestTypeComposeAndKeys(t *testing.T) {
 }
 
 func TestReadOnlySourceSelection(t *testing.T) {
-	e := New(NewDoc("雨夜🌙，林晚怕黑。"), Options{ReadOnly: true, Predictor: testPredictor{}})
+	e := New(NewDoc("雨夜🌙，林晚怕黑。"), Options{ReadOnly: true, GhostProvider: testGhostProvider{}})
 	tt := newTester(e)
 	tt.Key(ui.Cmd, ui.KeyA)
 	if e.SelectedText() != e.Doc.String() {
@@ -104,7 +104,12 @@ func TestLongTextWraps(t *testing.T) {
 }
 
 func TestGhostAcceptedWithTab(t *testing.T) {
-	e := New(NewDoc("她推开门"), Options{Predictor: testPredictor{}, PredictDelay: 0})
+	e := New(NewDoc("她推开门"), Options{
+		GhostProvider: testGhostProvider{},
+		OnAcceptGhost: func(d *Doc, start, end int) {
+			d.AddRange(Range{Kind: "ai", Start: start, End: end, SplitOnEdit: true})
+		},
+	})
 	e.MoveTo(e.Doc.Len(), false)
 	tt := newTester(e)
 	deadline := time.Now().Add(2 * time.Second)
@@ -114,27 +119,27 @@ func TestGhostAcceptedWithTab(t *testing.T) {
 	}
 	g := e.Ghost()
 	if g == "" {
-		t.Fatal("no prediction shown")
+		t.Fatal("no ghost text shown")
 	}
 	if e.Doc.String() != "她推开门" {
-		t.Fatal("a prediction must not change the text before Tab")
+		t.Fatal("ghost text must not change the text before Tab")
 	}
 	tt.Key(0, ui.KeyTab)
 	if e.Doc.String() != "她推开门"+g {
 		t.Fatalf("after Tab: %q", e.Doc.String())
 	}
-	ms := e.Doc.Marks()
-	if len(ms) != 1 || ms[0].Kind != MarkAI || e.Doc.Slice(ms[0].Start, ms[0].End) != g {
-		t.Fatalf("accepted text not marked: %+v", ms)
+	rs := e.Doc.Ranges()
+	if len(rs) != 1 || rs[0].Kind != "ai" || e.Doc.Slice(rs[0].Start, rs[0].End) != g {
+		t.Fatalf("accepted text not ranged: %+v", rs)
 	}
 	tt.Key(ui.Cmd, ui.KeyZ)
-	if e.Doc.String() != "她推开门" || len(e.Doc.Marks()) != 0 {
-		t.Fatalf("undo accept: %q %+v", e.Doc.String(), e.Doc.Marks())
+	if e.Doc.String() != "她推开门" || len(e.Doc.Ranges()) != 0 {
+		t.Fatalf("undo accept: %q %+v", e.Doc.String(), e.Doc.Ranges())
 	}
 }
 
-func TestEntityCompletion(t *testing.T) {
-	e := New(NewDoc(""), Options{Entities: []Entity{{Name: "沈砚", Kind: "人物"}}})
+func TestCompletion(t *testing.T) {
+	e := New(NewDoc(""), Options{Completions: []CompletionItem{{Label: "沈砚", Kind: "人物"}}})
 	tt := newTester(e)
 	// An input method composes, commits, then ends the composition.
 	tt.Compose("shen", 4)
@@ -155,17 +160,16 @@ func TestEntityCompletion(t *testing.T) {
 	}
 }
 
-// Another name completes too, showing whose it is; at most a few are
-// offered.
-func TestCompleteAnotherName(t *testing.T) {
-	ents := []Entity{{Name: "林晚", Kind: "人物"}, {Name: "晚晚", Kind: "人物", Of: "林晚"}}
+// Secondary completion details show too; at most maxCandidates are offered.
+func TestCompletionDetailAndLimit(t *testing.T) {
+	items := []CompletionItem{{Label: "林晚", Kind: "人物"}, {Label: "晚晚", Kind: "人物", Detail: "林晚"}}
 	for _, n := range []string{"林一", "林二", "林三", "林四", "林五", "林六"} {
-		ents = append(ents, Entity{Name: n})
+		items = append(items, CompletionItem{Label: n})
 	}
-	e := New(NewDoc(""), Options{Entities: ents})
+	e := New(NewDoc(""), Options{Completions: items})
 	tt := newTester(e)
 	tt.Type("晚")
-	if c := e.Completions(); len(c) != 1 || c[0].Of != "林晚" {
+	if c := e.Completions(); len(c) != 1 || c[0].Detail != "林晚" {
 		t.Fatalf("completions = %v", c)
 	}
 	tt.Frame()
@@ -176,16 +180,15 @@ func TestCompleteAnotherName(t *testing.T) {
 	}
 }
 
-// While completions are offered, no prediction comes by itself; one asked
-// for closes them.
-func TestCompletionHoldsThePrediction(t *testing.T) {
-	e := New(NewDoc(""), Options{Entities: []Entity{{Name: "沈砚"}}, Predictor: testPredictor{}, PredictDelay: 0})
+// While completions are offered, ghost text waits; requesting explicitly closes completions.
+func TestCompletionHoldsGhost(t *testing.T) {
+	e := New(NewDoc(""), Options{Completions: []CompletionItem{{Label: "沈砚"}}, GhostProvider: testGhostProvider{}})
 	tt := newTester(e)
 	tt.Type("沈")
 	time.Sleep(30 * time.Millisecond)
 	tt.Frame()
-	if e.Predicting() || e.Ghost() != "" {
-		t.Fatal("predicted over the completions")
+	if e.Suggesting() || e.Ghost() != "" {
+		t.Fatal("suggested over the completions")
 	}
 	tt.Key(ui.Cmd, ui.KeyJ)
 	if len(e.Completions()) != 0 {
@@ -197,7 +200,7 @@ func TestCompletionHoldsThePrediction(t *testing.T) {
 		tt.Frame()
 	}
 	if e.Ghost() == "" {
-		t.Fatal("no prediction when asked")
+		t.Fatal("no ghost text when asked")
 	}
 }
 
@@ -358,16 +361,26 @@ func TestSelectionTop(t *testing.T) {
 	}
 }
 
-// supplyTestMarks is the standalone editor fixture's adapter for persisted marks.
-func supplyTestMarks(e *Editor) {
-	var out []ProseMark
-	for _, m := range e.Doc.Marks() {
-		if !e.hidden(m) {
-			out = append(out, ProseMark{Kind: m.Kind, Start: m.Start, End: m.End, Dropped: m.Dropped})
+// supplyTestDecorations is the standalone editor fixture's adapter for persisted ranges.
+func supplyTestDecorations(e *Editor) {
+	var out []Decoration
+	for _, r := range e.Doc.Ranges() {
+		if e.opts.GhostDisabled && r.Kind == "ai" {
+			continue
 		}
+		style := DecoUnderlineDotted
+		tone := DecoToneMuted
+		hoverable := true
+		switch r.Kind {
+		case "ai":
+			style, tone, hoverable = DecoUnderlineSolid, DecoToneDefault, false
+		case "payoff":
+			style, tone = DecoUnderlineDotted, DecoToneText
+		}
+		out = append(out, Decoration{
+			ID: r.Kind, Start: r.Start, End: r.End,
+			Style: style, Tone: tone, Exclusive: true, Hoverable: hoverable,
+		})
 	}
-	for _, r := range e.doubts {
-		out = append(out, ProseMark{Kind: MarkCheck, Start: r[0], End: r[1]})
-	}
-	e.SetProseMarks(out)
+	e.SetDecorations("marks", out)
 }

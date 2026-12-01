@@ -105,12 +105,12 @@ func TestNamesComplete(t *testing.T) {
 	shownEditor(a).Focus()
 	tt.Frame()
 	tt.Type("林")
-	if c := shownEditor(a).Completions(); !slices.Equal(c, []editor.Entity{{Name: "林晚", Kind: "人物"}}) {
+	if c := shownEditor(a).Completions(); !slices.Equal(c, []editor.CompletionItem{{Label: "林晚", Kind: "人物"}}) {
 		t.Fatal("completions", c)
 	}
 	tt.Key(0, ui.KeyEnter)
 	tt.Type("和晚")
-	if c := shownEditor(a).Completions(); len(c) != 1 || c[0].Of != "林晚" {
+	if c := shownEditor(a).Completions(); len(c) != 1 || c[0].Detail != "林晚" {
 		t.Fatal("another name", c)
 	}
 }

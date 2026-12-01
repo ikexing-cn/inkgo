@@ -39,7 +39,7 @@ func TestContinueAndUsageSwitchesRemoveTheirContributionsAndRestoreThem(t *testi
 					t.Fatal("disabled contribution remained")
 				}
 				if id == "continue" {
-					if !shownEditor(a).NoAI() || len(ext.Items(a.extensions, hostapi.Predictions)) != 0 {
+					if !shownEditor(a).GhostDisabled() || len(ext.Items(a.extensions, hostapi.Predictions)) != 0 {
 						t.Fatal("prediction remained")
 					}
 				}

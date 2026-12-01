@@ -67,6 +67,6 @@ func (a *App) applyAI(on bool) {
 		}
 	}
 	for _, ed := range a.write.editors() {
-		ed.SetNoAI(!on)
+		ed.SetGhostDisabled(!on)
 	}
 }

@@ -66,13 +66,13 @@ func TestCaretChangesKeepLayout(t *testing.T) {
 			t.Fatal("plain caret movement rebuilt layout")
 		}
 	}
-	e.SetProposals([]Proposal{{ID: "p", A: 0, B: 2, Text: "沈砚"}}, 20)
+	e.SetInlineBlocks([]InlineBlock{{ID: "p", Start: 0, End: 2, Text: "沈砚"}}, 20)
 	e.ensureLayout()
 	lines = &e.lay.lines[0]
 	e.MoveTo(2, false)
 	e.ensureLayout()
 	if &e.lay.lines[0] != lines {
-		t.Fatal("proposal-only caret movement rebuilt layout")
+		t.Fatal("inline-block-only caret movement rebuilt layout")
 	}
 	e.preedit = "雨"
 	e.ensureLayout()

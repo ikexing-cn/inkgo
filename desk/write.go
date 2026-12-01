@@ -210,7 +210,7 @@ func (a *App) writeTools(c *ui.Context) {
 	}
 	ui.Row(c).MaxWidth(max(0, room)).MinWidth(0).Shrink(1).Gap(6).AlignItems(ui.Center).Children(func() {
 		if open {
-			if w.cur().ed.Predicting() {
+			if w.cur().ed.Suggesting() {
 				ui.Text(c, locales.EditorContinuing()).FontSize(kit.FsNote).TextColor(a.pal.Faint).SingleLine().Ellipsis("…").Shrink(1).Tooltip(locales.EditorContinuing())
 			} else if w.cur().ed.Ghost() != "" {
 				ui.Text(c, locales.EditorGhostHint()).FontSize(kit.FsNote).TextColor(a.pal.Faint).SingleLine().Ellipsis("…").Shrink(1).Tooltip(locales.EditorGhostHint())
@@ -288,7 +288,7 @@ func (a *App) chapterView(c *ui.Context) {
 	// Keyed, as the bars over it come and go: the prose keeps the keyboard.
 	w.cur().ed.SetTextColumn(a.paperColumn(c))
 	w.cur().ed.SetScrollBarOffset(a.fold.edge - a.fold.offset)
-	w.cur().ed.SetNoteHighlight(0, 0)
+	w.cur().ed.SetDecorations("shade", nil)
 	ui.Box(c.Key("prose")).Grow(1).FillWidth().Children(func() {
 		prose := a.slide(w.cur().ed.View(c).Fill())
 		a.LastProse = prose.Bounds()

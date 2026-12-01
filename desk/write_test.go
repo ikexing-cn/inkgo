@@ -84,11 +84,11 @@ func TestTheHeadLinesUpWithTheProse(t *testing.T) {
 func TestMarksSurviveReopening(t *testing.T) {
 	a, tt, id := writingFixture(t, "井边有一把钥匙。")
 	shownEditor(a).Select(5, 7)
-	shownEditor(a).MarkSelection(editor.MarkForeshadow, "")
+	shownEditor(a).RangeSelection(editor.Range{Kind: workspace.MarkForeshadow})
 	tt.Frame()
 	forgetChapter(a)
 	a.openNode(id)
-	marks := shownEditor(a).Doc.Marks()
+	marks := shownEditor(a).Doc.Ranges()
 	if len(marks) != 1 || shownEditor(a).Doc.Slice(marks[0].Start, marks[0].End) != "钥匙" {
 		t.Fatalf("marks %+v", marks)
 	}
@@ -339,7 +339,7 @@ func TestWritingSwitchesKeepAsTicked(t *testing.T) {
 		t.Fatal(err, tt.Texts())
 	}
 	tt.Frame()
-	if shownEditor(a).PredictOnDemand() {
+	if shownEditor(a).GhostOnDemand() {
 		t.Fatal("automatic continuation was not applied")
 	}
 	raw, err := os.ReadFile(filepath.Join(a.Store.Root(), ".inkgo", "state.json"))

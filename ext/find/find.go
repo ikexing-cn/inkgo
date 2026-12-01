@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"writer/desk/kit"
+	"writer/editor"
 	"writer/ext/find/findtext"
 	"writer/locales"
 	"writer/workspace"
@@ -39,7 +40,7 @@ func (a *View) closeFind() {
 	w := a
 	w.Finding, w.Wide, w.Texts, w.Sure = false, false, nil, false
 	if a.editor() != nil {
-		a.editor().SetFound(nil, 0)
+		a.editor().SetDecorations("find", nil)
 	}
 }
 
@@ -53,7 +54,26 @@ func (a *View) findBar(c *ui.Context) {
 	if w.Current >= len(found) {
 		w.Current = 0
 	}
-	a.editor().SetFound(found, w.Current)
+	var decos []editor.Decoration
+	if len(found) > 0 {
+		decos = make([]editor.Decoration, len(found))
+		for i, f := range found {
+			var color ui.Color
+			if i == w.Current {
+				color = ui.RGB(240, 190, 40).Alpha(0.55)
+			}
+			decos[i] = editor.Decoration{
+				ID:        fmt.Sprintf("find-%d", i),
+				Start:     f[0],
+				End:       f[1],
+				Style:     editor.DecoHighlight,
+				Color:     color,
+				Layer:     10,
+				Exclusive: true,
+			}
+		}
+	}
+	a.editor().SetDecorations("find", decos)
 	show := func() {
 		if len(found) > 0 {
 			a.editor().Select(found[w.Current][0], found[w.Current][1])

@@ -46,7 +46,7 @@ type pen struct {
 	chapter string
 }
 
-func (p pen) Predict(ctx context.Context, before string) (string, error) {
+func (p pen) Suggest(ctx context.Context, before string) (string, error) {
 	if w := p.Writer.Load(); w != nil {
 		return (*w).Predict(ctx, aiapi.Scene{Chapter: p.chapter, Before: before})
 	}
@@ -75,7 +75,7 @@ func setupView(r *ext.Registrar, s *View) {
 	})
 	r.OnStop(func(*ext.Session) { s.Writer.Store(nil); s.Valid = false; s.Err = nil })
 	ext.Contribute(r, hostapi.FrameTicks, "pen", hostapi.FrameTick{Tick: func(*ui.Context) { s.keepPen() }})
-	ext.Contribute(r, hostapi.Predictions, "ghost", hostapi.Prediction{Predictor: func(id string) editor.Predictor { return pen{&s.Writer, id} }, Note: func() string {
+	ext.Contribute(r, hostapi.Predictions, "ghost", hostapi.Prediction{Predictor: func(id string) editor.GhostProvider { return pen{&s.Writer, id} }, Note: func() string {
 		if w := s.Writer.Load(); w != nil {
 			return (*w).Name()
 		}
@@ -92,7 +92,7 @@ func setupView(r *ext.Registrar, s *View) {
 			s.notices.Get().Notices().Warn(s.Err)
 			return
 		}
-		ed.RequestPrediction()
+		ed.RequestGhost()
 		ed.Focus()
 	}
 	ext.Contribute(r, hostapi.Commands, "continue", hostapi.Command{ID: "continue", Menu: hostapi.MenuPosition{Menu: hostapi.MenuEdit, Order: 50}, Name: continuetext.CmdContinue, Key: ui.KeyJ, Mods: ui.Cmd, Can: can, Run: run, HelpGroup: locales.HelpGroupWrite, HelpText: continuetext.HelpContinue, HelpBefore: "accept-drop"})
@@ -143,7 +143,7 @@ func (s *View) Invalidate() { s.Valid = false }
 
 // Predict requests continuation on a worker.
 func (s *View) Predict(ctx context.Context, chapter, before string) (string, error) {
-	return (pen{&s.Writer, chapter}).Predict(ctx, before)
+	return (pen{&s.Writer, chapter}).Suggest(ctx, before)
 }
 
 // SetBackend overrides the pen backend in integration fixtures on the frame thread.

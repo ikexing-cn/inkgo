@@ -6,6 +6,7 @@ import (
 	"sort"
 
 	"github.com/egoist/mygo/i18n"
+	"github.com/egoist/mygo/ui"
 	"writer/editor"
 	"writer/ext"
 	"writer/ext/hostapi"
@@ -19,12 +20,46 @@ var Module = ext.Module{ID: "marks", Kind: ext.Library, Name: markstext.ModMarks
 	ext.DeclareCalls(r, marksapi.MarginSources, sourceCall)
 	reader := &library{sources: ext.ReadPoint(r, marksapi.MarginSources)}
 	ext.Provide(r, marksapi.Service, func(*ext.Session) marksapi.Reader { return reader })
-	ext.Contribute(r, hostapi.ProseMarks, "editor", hostapi.ProseMarkProvider{Revision: reader.Revision, Marks: func(chapter, text string) []editor.ProseMark {
-		var out []editor.ProseMark
+	ext.Contribute(r, hostapi.ProseMarks, "editor", hostapi.ProseMarkProvider{Revision: reader.Revision, Marks: func(chapter, text string) []editor.Decoration {
+		var out []editor.Decoration
 		for _, v := range reader.Items(chapter, text) {
-			if v.Look != 0 && v.End > v.Start {
-				out = append(out, editor.ProseMark{Kind: v.Look, Start: v.Start, End: v.End, Dropped: v.Dropped, Open: v.Open})
+			if v.Look == "" || v.End <= v.Start {
+				continue
 			}
+			d := editor.Decoration{
+				ID:        v.ID,
+				Start:     v.Start,
+				End:       v.End,
+				Color:     v.Color,
+				Exclusive: true,
+				Hoverable: true,
+				OnClick:   v.Open,
+			}
+			if v.Open != nil {
+				d.Cursor = ui.CursorPointer
+			}
+			switch v.Look {
+			case "foreshadow":
+				d.Style = editor.DecoUnderlineDotted
+				if v.Dropped {
+					d.Tone = editor.DecoToneSubtle
+				} else {
+					d.Tone = editor.DecoToneMuted
+				}
+			case "payoff":
+				d.Style = editor.DecoUnderlineDotted
+				d.Tone = editor.DecoToneText
+			case "check":
+				d.Style = editor.DecoUnderlineDashed
+				d.Tone = editor.DecoToneWarning
+			case "ai":
+				d.Style = editor.DecoUnderlineSolid
+				d.Color = ui.RGB(90, 140, 230).Alpha(0.55)
+				d.Hoverable = false
+			default:
+				continue
+			}
+			out = append(out, d)
 		}
 		return out
 	}})

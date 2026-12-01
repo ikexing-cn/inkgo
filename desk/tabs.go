@@ -48,7 +48,7 @@ func (a *App) keepUnsettled() {
 		if ed == nil || disk == nil || workspace.CleanProse(ed.Doc.String()) == disk.Text {
 			return
 		}
-		_, err := a.Store.TakeSnapshot(id, workspace.SnapExternal, ed.Doc.String(), storedMarks(ed.Doc.Marks()))
+		_, err := a.Store.TakeSnapshot(id, workspace.SnapExternal, ed.Doc.String(), storedMarks(ed.Doc.Ranges()))
 		a.warn(err)
 	}
 	for id, s := range w.open {
