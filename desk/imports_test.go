@@ -8,13 +8,9 @@ import (
 	"testing"
 )
 
-// What each package under desk may depend on, through direct imports. Public API contracts may expose model handle types.
-// desk draws all of the AI and sends nothing itself: what sends is in package
-// ai, which desk reaches through aiapi alone. book is the book's content, with
-// no view and nothing of desk. kit is what the pages draw with, and knows
-// nothing of desk. Any other package under desk is a page, which reaches desk
-// only through kit and book; one added later is held to that without naming it
-// here, as go list finds it.
+// What each package under desk may depend on, through direct imports.
+// desk draws UI chrome and delegates domain workflows via writer/modules
+// interfaces alone without importing any concrete modules/* implementation.
 func TestImports(t *testing.T) {
 	out, err := exec.Command("go", "list", "-f", `{{.ImportPath}} {{join .Imports " "}}`, "writer/desk/...").CombinedOutput()
 	if err != nil {
@@ -27,8 +23,8 @@ func TestImports(t *testing.T) {
 		deps[f[0]] = f[1:]
 		packages = append(packages, f[0])
 	}
-	if !slices.Contains(deps["writer/desk"], "writer/ext/ai/aiapi") {
-		t.Fatalf("not the dependencies of desk: %q", deps["writer/desk"])
+	if !slices.Contains(deps["writer/desk"], "writer/modules") {
+		t.Fatalf("desk missing writer/modules dependency: %q", deps["writer/desk"])
 	}
 	sort.Strings(packages)
 	within := func(p, root string) bool { return p == root || strings.HasPrefix(p, root+"/") }
@@ -36,7 +32,7 @@ func TestImports(t *testing.T) {
 		wrong := slices.DeleteFunc(slices.Clone(deps[p]), func(d string) bool {
 			underDesk := within(d, "writer/desk")
 			switch {
-			case slices.Contains([]string{"writer/ai", "writer/model", "writer/ext/talk/engine", "writer/writing", "writer/inference", "writer/prompt"}, d):
+			case within(d, "writer/ext") || within(d, "writer/ai") || within(d, "writer/model") || within(d, "writer/writing") || within(d, "writer/inference") || within(d, "writer/prompt") || within(d, "writer/tokens") || within(d, "writer/talkbook") || (strings.HasPrefix(d, "writer/modules/")):
 				return false
 			case p == "writer/desk":
 				return true

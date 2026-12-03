@@ -5,12 +5,12 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-	"writer/ext/backup"
-	"writer/ext/backup/backuptext"
+	"writer/modules/backup"
+	"writer/modules/backup/backuptext"
 
 	"github.com/egoist/mygo/ui"
 
-	"writer/ext/backup/archive"
+	"writer/modules/backup/archive"
 	"writer/internal/testshot"
 )
 
@@ -130,7 +130,7 @@ func TestDisabledBackupDiscardsAnOutstandingFolderChoice(t *testing.T) {
 		close(release)
 		t.Fatal("picker never started")
 	}
-	requireExtension(t, a.extensions.Set("backup", false))
+	requireExtension(t, a.modules.Set("backup", false))
 	close(release)
 	for n := 0; !a.jobs.pending(); n++ {
 		if n == 500 {
@@ -139,7 +139,7 @@ func TestDisabledBackupDiscardsAnOutstandingFolderChoice(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 	tt.Frame()
-	requireExtension(t, a.extensions.Set("backup", true))
+	requireExtension(t, a.modules.Set("backup", true))
 	tt.Frame()
 	if s, _ := backupOf(a).Settings(); s.Dir != "" || zips(t, dir) != 0 {
 		t.Fatal("disabled extension accepted stale picker result", s)

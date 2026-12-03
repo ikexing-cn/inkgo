@@ -3,7 +3,6 @@ package desk
 import (
 	"github.com/egoist/mygo/ui"
 	"writer/desk/kit"
-	"writer/workspace"
 
 	"writer/locales"
 )
@@ -53,15 +52,4 @@ func (a *App) paneFind(c *ui.Context, query *string, hint, add string, more func
 		}
 	})
 	return added
-}
-
-// chapterTitle is the title of chapter node, if the book has it.
-func (a *App) chapterTitle(node string) (string, bool) {
-	title, ok := "", false
-	a.book.Tree().Walk(func(nd *workspace.Node, _ int) {
-		if !nd.Folder && nd.ID == node {
-			title, ok = nd.Title, true
-		}
-	})
-	return title, ok
 }

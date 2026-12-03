@@ -16,7 +16,7 @@ func TestSettingsCloseKeepsTheWorkAndBackup(t *testing.T) {
 			a.openPrefs("appearance")
 			aiViewOf(a).ServiceForm.New()
 			aiViewOf(a).ServiceForm.Provider.Name = "unsaved service"
-			backupBefore := backupOf(a).State
+			backupRunning, backupPolicy, backupAsk, backupPlace := backupOf(a).State.Running, backupOf(a).State.Policy, backupOf(a).State.Ask, backupOf(a).State.Place
 			tt.Frame()
 			switch how {
 			case "button":
@@ -34,7 +34,7 @@ func TestSettingsCloseKeepsTheWorkAndBackup(t *testing.T) {
 			if a.settings.open || a.settings.askAI || a.settings.tab != "appearance" {
 				t.Fatal("settings did not close cleanly", a.settings)
 			}
-			if aiViewOf(a).ServiceForm.Provider.Name != "unsaved service" || !reflect.DeepEqual(backupOf(a).State, backupBefore) {
+			if aiViewOf(a).ServiceForm.Provider.Name != "unsaved service" || backupOf(a).State.Running != backupRunning || !reflect.DeepEqual(backupOf(a).State.Policy, backupPolicy) || backupOf(a).State.Ask != backupAsk || backupOf(a).State.Place != backupPlace {
 				t.Fatal("closing settings changed a draft or backup state")
 			}
 			a.openPrefs(a.settings.tab)
@@ -103,7 +103,7 @@ func TestNoGPUWaitsForTheNextStart(t *testing.T) {
 	if !tt.HasText("重启软件后生效。") || tt.HasText("立即重启") {
 		t.Fatal("ticked, it does not say it waits, or offers what cannot be done", tt.Texts())
 	}
-	b := newApp(a.ai.ConfigFile())
+	b := newApp(a.configFile)
 	if !b.NoGPU() || b.ranNoGPU != b.NoGPU() {
 		t.Fatal("not kept for the next start")
 	}

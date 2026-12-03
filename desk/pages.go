@@ -19,6 +19,7 @@ type pageView struct {
 }
 
 func (a *App) initPages() {
+	a.pageIDs = map[string]page{"cats.categories": pageCategories, "talk.page": pageTalk, "host.write": pageWrite, "check.check": pageCheck, "outline.outline": pagePlan}
 	a.pages = []pageView{
 		pageTalk: {},
 		pageWrite: {
@@ -30,9 +31,12 @@ func (a *App) initPages() {
 			},
 			view: a.writing,
 		},
-		pagePlan:       {},
-		pageCheck:      {},
-		pageCategories: {},
+		pagePlan:  {},
+		pageCheck: {},
+		pageCategories: {
+			tabEntry: tabEntry[page]{name: locales.CmdCategories, icon: kit.IcTag, label: "作品分类", order: 50, work: true},
+			view:     a.catsView,
+		},
 	}
 	for id := range a.pages {
 		a.pages[id].id = page(id)

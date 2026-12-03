@@ -29,7 +29,7 @@ npm run verify
 `DESIGN.md`、`desk/kit`（`tokens.css` / `theme.go`）与 Go 无头/截图测试（`SHOT=`）共同构成界面的唯一事实来源；`prototype/` 仅作历史参考，不再作为强制 1:1 镜像维护。
 
 1. 界面规则、色值、尺寸与交互以 `DESIGN.md` 和 Go 界面/截图测试为准；作者提了一条不只管一处的要求（「按钮应该统一右对齐」这种），照 `DESIGN.md` 的「怎么维护」写进去，与代码同一次提交。
-2. 改了主程序 `locales/` 或扩展 `ext/<id>/<id>text/` 文案后，扩展侧跑 `npm run ext-locales`，主程序按 `verify-ui` 提示更新 `locales/catalog_gen.go`。
+2. 改了主程序 `locales/` 或模块 `modules/<id>/<id>text/` 文案后，模块侧跑 `npm run ext-locales`，主程序按 `verify-ui` 提示更新 `locales/catalog_gen.go`。
 3. 换界面的方向、给界面做视觉评审，照 `.agents/skills/oil-ui/SKILL.md` 的做法；它和 `DESIGN.md` 说的不一样时，以 `DESIGN.md` 为准。
 
 ## 架构决策记录（docs/decisions/）

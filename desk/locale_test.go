@@ -6,12 +6,12 @@ import (
 	"slices"
 	"testing"
 	"writer/config"
-	"writer/ext/backup/backuptext"
-	"writer/ext/lore/loretext"
+	"writer/modules/backup/backuptext"
+	"writer/modules/story/storytext"
 
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
-	"writer/ext/check/checktext"
+	"writer/modules/ai/aitext"
 	"writer/internal/testshot"
 	"writer/locales"
 )
@@ -56,7 +56,7 @@ func TestLanguageChoiceCallsHostAndPersistsEnglishThenSystem(t *testing.T) {
 	tt.Frame()
 	for _, choice := range []struct{ name, tag string }{{"English", "en"}, {"跟随系统", ""}} {
 		clickLanguage(t, tt, choice.name)
-		kept, fresh, _, err := config.LoadSettings(config.SettingsPath(filepath.Dir(a.ai.ConfigFile())))
+		kept, fresh, _, err := config.LoadSettings(config.SettingsPath(filepath.Dir(a.configFile)))
 		if err != nil || fresh || kept.Locale != choice.tag || a.Locale() != choice.tag {
 			t.Fatal(kept.Locale, fresh, err)
 		}
@@ -79,7 +79,7 @@ func TestLocaleChangedRefreshesSettingsExtensionsMenusAndCommandsBothWays(t *tes
 		a.openPrefs("extensions")
 		tt.Frame()
 		want := locales.In(tag)
-		for _, text := range []string{want.ViewLook(), want.SettingsTabExtensions(), backuptext.In(tag).ModBackup(), loretext.In(tag).ModLore()} {
+		for _, text := range []string{want.ViewLook(), want.SettingsTabExtensions(), backuptext.In(tag).ModBackup(), storytext.In(tag).ModLore()} {
 			if !tt.HasText(text) {
 				t.Fatalf("%s missing %q", tag, text)
 			}
@@ -98,7 +98,7 @@ func TestLocaleChangedRefreshesSettingsExtensionsMenusAndCommandsBothWays(t *tes
 			t.Fatal("command list kept old words", tag)
 		}
 		for _, note := range a.marginNotes() {
-			if note.id == "check-conflict" && note.kind != checktext.NotesKindInconsistent() {
+			if note.id == "check-conflict" && note.kind != aitext.NotesKindInconsistent() {
 				t.Fatal("margin cache kept old words", tag, note.kind)
 			}
 		}

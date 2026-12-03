@@ -10,8 +10,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"writer/desk/kit"
-	"writer/ext/usage"
 	"writer/internal/testshot"
+	"writer/modules/ai/usage"
 	"writer/workspace"
 )
 
@@ -32,12 +32,12 @@ func TestLeavingWorkClearsSettingsAndRecords(t *testing.T) {
 			a.openPrefs("AI")
 			tt.Frame()
 			click(t, tt, "查看全部 50 次")
-			usageViews[a].Record.Only, usageViews[a].Record.Expanded = 5, 49
+			usageOf(a).Record.Only, usageOf(a).Record.Expanded = 5, 49
 			tt.Frame()
-			usageViews[a].Record.List.ScrollTo(35, ui.Start)
+			usageOf(a).Record.List.ScrollTo(35, ui.Start)
 			tt.Frame()
 			tt.Frame()
-			if first, _ := usageViews[a].Record.List.Visible(); first == 0 {
+			if first, _ := usageOf(a).Record.List.Visible(); first == 0 {
 				t.Fatal("fixture did not scroll the record list")
 			}
 			a.settings.askAI = true
@@ -64,7 +64,7 @@ func TestLeavingWorkClearsSettingsAndRecords(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if a.settings != (settingsView{}) || !reflect.DeepEqual(usageViews[a].Record, usage.RecordView{Expanded: -1}) || aiViewOf(a).ServiceForm.Key != "" {
+			if a.settings != (settingsView{}) || !reflect.DeepEqual(usageOf(a).Record, usage.RecordView{Expanded: -1}) || aiViewOf(a).ServiceForm.Key != "" {
 				t.Fatal("leaving work kept settings, records or an unsaved key")
 			}
 			old, err := workspace.Open(oldRoot)
@@ -81,14 +81,14 @@ func TestLeavingWorkClearsSettingsAndRecords(t *testing.T) {
 			a.openPrefs("AI")
 			tt.Frame()
 			if next != nil {
-				if len(usageViews[a].Record.Records) != 1 || usageViews[a].Record.Records[0].Model != "local/new-model" {
+				if len(usageOf(a).Record.Records) != 1 || usageOf(a).Record.Records[0].Model != "local/new-model" {
 					t.Fatal("new work did not load its own records")
 				}
 				click(t, tt, "查看全部 1 次")
-				if first, _ := usageViews[a].Record.List.Visible(); first != 0 || usageViews[a].Record.Only != 0 || usageViews[a].Record.Expanded != -1 {
+				if first, _ := usageOf(a).Record.List.Visible(); first != 0 || usageOf(a).Record.Only != 0 || usageOf(a).Record.Expanded != -1 {
 					t.Fatal("new work inherited the previous record selection")
 				}
-			} else if len(usageViews[a].Record.Records) != 0 || slices.Contains(tt.Texts(), "用量") || tt.HasText("AI 记录") {
+			} else if len(usageOf(a).Record.Records) != 0 || slices.Contains(tt.Texts(), "用量") || tt.HasText("AI 记录") {
 				t.Fatal("shelf settings still show the previous work")
 			}
 		})
@@ -184,12 +184,12 @@ func TestTheWorkShowsWhatItSpent(t *testing.T) {
 	if !tt.HasText("qwen3 · 不思考") || tt.HasText("发了：规则 900 · 本章正文 4.4K") {
 		t.Fatal("one line opens at a time", tt.Texts())
 	}
-	usageViews[a].Record.Only = 5 // 检查
+	usageOf(a).Record.Only = 5 // 检查
 	tt.Frame()
 	if !tt.HasText("检查 · 已删除的章节") || tt.HasText("续写 · 第一章") || tt.HasText("讨论 · 灯为什么会灭") {
 		t.Fatal("the filter", tt.Texts())
 	}
-	usageViews[a].Record.Only = 2 // 起草
+	usageOf(a).Record.Only = 2 // 起草
 	tt.Frame()
 	if !tt.HasText("没有记录。") {
 		t.Fatal(tt.Texts())
@@ -201,7 +201,7 @@ func TestTheWorkShowsWhatItSpent(t *testing.T) {
 	if !slices.Contains(tt.Texts(), "用量") || tt.HasText("AI 记录") {
 		t.Fatal(tt.Texts())
 	}
-	usageViews[a].Record.Showing = true
+	usageOf(a).Record.Showing = true
 	a.turnAI(false)
 	tt.Frame()
 	if tt.HasText("AI 记录") || slices.Contains(tt.Texts(), "用量") || tt.HasText("检查 · 已删除的章节") {
@@ -226,15 +226,15 @@ func TestTheRecordBuildsOnlyWhatShows(t *testing.T) {
 	a, tt, _ := fixture(t)
 	a.openPrefs("AI")
 	tt.Frame()
-	usageViews[a].Record.Showing = true
-	usageViews[a].Record.Records = make([]workspace.Record, 10_000)
+	usageOf(a).Record.Showing = true
+	usageOf(a).Record.Records = make([]workspace.Record, 10_000)
 	at := time.Now()
-	for i := range usageViews[a].Record.Records {
-		usageViews[a].Record.Records[i] = workspace.Record{Feature: workspace.FeatureTalk, Model: "deepseek/deepseek-flash",
+	for i := range usageOf(a).Record.Records {
+		usageOf(a).Record.Records[i] = workspace.Record{Feature: workspace.FeatureTalk, Model: "deepseek/deepseek-flash",
 			Usage: workspace.Usage{Input: 100, Output: 10}, Outcome: workspace.OutcomeDone, At: at.Add(-time.Duration(i) * time.Minute)}
 	}
-	usageViews[a].Record.Rows = nil
-	usageViews[a].Record.Expanded = -1
+	usageOf(a).Record.Rows = nil
+	usageOf(a).Record.Expanded = -1
 	tt.Frame()
 	tt.Frame()
 	built := 0
@@ -250,12 +250,12 @@ func TestTheRecordBuildsOnlyWhatShows(t *testing.T) {
 	if built == 0 || built > 40 {
 		t.Fatalf("%d lines built of 10000", built)
 	}
-	if len(usageViews[a].Record.Rows) != len(usageViews[a].Record.Records) {
-		t.Fatalf("%d lines found", len(usageViews[a].Record.Rows))
+	if len(usageOf(a).Record.Rows) != len(usageOf(a).Record.Records) {
+		t.Fatalf("%d lines found", len(usageOf(a).Record.Rows))
 	}
-	rows := &usageViews[a].Record.Rows[0]
+	rows := &usageOf(a).Record.Rows[0]
 	tt.Frame()
-	if &usageViews[a].Record.Rows[0] != rows {
+	if &usageOf(a).Record.Rows[0] != rows {
 		t.Fatal("the lines were found again with nothing changed")
 	}
 	if err := tt.Click(first); err != nil {
@@ -263,16 +263,16 @@ func TestTheRecordBuildsOnlyWhatShows(t *testing.T) {
 	}
 	tt.Frame()
 	tt.Frame()
-	if usageViews[a].Record.Expanded != len(usageViews[a].Record.Records)-1 {
-		t.Fatalf("opened record %d", usageViews[a].Record.Expanded)
+	if usageOf(a).Record.Expanded != len(usageOf(a).Record.Records)-1 {
+		t.Fatalf("opened record %d", usageOf(a).Record.Expanded)
 	}
 	if !tt.HasText("实际用量：输入 100；输出 10") {
 		t.Fatal("the line did not open", tt.Texts())
 	}
-	usageViews[a].Record.Only = 5 // 检查, which nothing was asked for
+	usageOf(a).Record.Only = 5 // 检查, which nothing was asked for
 	tt.Frame()
-	if !tt.HasText("没有记录。") || len(usageViews[a].Record.Rows) != 0 {
-		t.Fatalf("the filter left %d lines", len(usageViews[a].Record.Rows))
+	if !tt.HasText("没有记录。") || len(usageOf(a).Record.Rows) != 0 {
+		t.Fatalf("the filter left %d lines", len(usageOf(a).Record.Rows))
 	}
 	for _, s := range tt.Texts() {
 		if strings.HasPrefix(s, "记录-") {
@@ -312,11 +312,11 @@ func TestShotRecord(t *testing.T) {
 	}
 	a.openPrefs("AI")
 	tt.Frame()
-	usageViews[a].Record.Showing = true
-	usageViews[a].Record.Only = 0
-	usageViews[a].Record.Expanded = 4 // the check, whose detail is longest
+	usageOf(a).Record.Showing = true
+	usageOf(a).Record.Only = 0
+	usageOf(a).Record.Expanded = 4 // the check, whose detail is longest
 	shot(t, tt, "record.png")
-	usageViews[a].Record.Expanded = -1
-	usageViews[a].Record.Only = 2 // 起草, which nothing was asked for
+	usageOf(a).Record.Expanded = -1
+	usageOf(a).Record.Only = 2 // 起草, which nothing was asked for
 	shot(t, tt, "record-none.png")
 }

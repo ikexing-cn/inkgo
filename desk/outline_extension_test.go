@@ -3,23 +3,26 @@ package desk
 import (
 	"github.com/egoist/mygo/ui"
 	"slices"
+	"strings"
 	"testing"
 	"time"
-	"writer/ext"
-	"writer/ext/draft/drafttext"
-	"writer/ext/hostapi"
 	"writer/internal/testshot"
+	"writer/modules/ai/aitext"
 )
 
 func TestOutlineGlobalAndBookSwitchRemoveEverySurfaceSaveDraftAndRestore(t *testing.T) {
 	for _, book := range []bool{false, true} {
+		id := "outline"
+		if book {
+			id = "story"
+		}
 		t.Run(map[bool]string{false: "global", true: "book"}[book], func(t *testing.T) {
 			a, tt, _ := writingFixture(t, "正文")
 			a.book.Timing.SaveAfter = time.Hour
-			id := a.write.node
+			nodeID := a.write.node
 			setChapterOutline(a, "关闭前尚未存盘")
 			a.page = pagePlan
-			a.setExtension("outline", false, book)
+			a.setExtension(id, false, book)
 			tt.Frame()
 			if a.page != pageWrite {
 				t.Fatal("missing page did not return to writing")
@@ -33,18 +36,20 @@ func TestOutlineGlobalAndBookSwitchRemoveEverySurfaceSaveDraftAndRestore(t *test
 				t.Fatal("draft command survived")
 			}
 			click(t, tt, "编辑")
-			if tt.HasText(drafttext.CmdDraft()) {
+			if tt.HasText(aitext.CmdDraft()) {
 				t.Fatal("draft menu survived")
 			}
 			tt.Key(0, ui.KeyEscape)
-			if hasOwner(ext.Items(a.extensions, hostapi.Overlays), "outline") {
-				t.Fatal("outline dialogs survived")
+			for _, o := range a.modViews.overlay {
+				if book && o.owner == "story" || !book && strings.HasPrefix(o.value.ID, "outline") {
+					t.Fatal("story overlays survived", o.value.ID)
+				}
 			}
-			ch, err := a.Store.ReadChapter(id)
+			ch, err := a.Store.ReadChapter(nodeID)
 			if err != nil || ch.Outline != "关闭前尚未存盘" {
 				t.Fatal(ch, err)
 			}
-			a.setExtension("outline", true, book)
+			a.setExtension(id, true, book)
 			tt.Frame()
 			if !slices.Contains(a.commandList(), draftCommand(a)) || chapterOutline(a) != ch.Outline {
 				t.Fatal("outline did not return")
@@ -54,17 +59,17 @@ func TestOutlineGlobalAndBookSwitchRemoveEverySurfaceSaveDraftAndRestore(t *test
 	}
 }
 
-func TestContextOffCascadesToOutlineAndOutlineOnEnablesContext(t *testing.T) {
+func TestStoryOffStopsOutlinesAndStoryOnEnablesOutlines(t *testing.T) {
 	a, tt, _ := writingFixture(t, "正文")
-	a.setExtension("context", false, false)
+	a.setExtension("story", false, false)
 	tt.Frame()
-	if a.extensions.Ledger("outline").State != ext.Off || a.hasOutlines() {
+	if a.modules.Enabled("story") || a.hasOutlines() {
 		t.Fatal("outline survived dependency")
 	}
-	a.setExtension("outline", true, false)
+	a.setExtension("story", true, false)
 	tt.Frame()
-	if a.extensions.Ledger("context").State != ext.On || !a.hasOutlines() {
-		t.Fatal("required library not enabled")
+	if !a.modules.Enabled("story") || !a.hasOutlines() {
+		t.Fatal("required module not enabled")
 	}
 }
 
@@ -100,12 +105,12 @@ func TestDiscussionUsesUnsavedOutlineAndOmitsItWhenOutlineIsOff(t *testing.T) {
 func TestDraftDisappearsWithoutProviderAndEmptyOutlineStaysDisabledWithHint(t *testing.T) {
 	a, tt, _ := writingFixture(t, "正文")
 	setChapterOutline(a, "")
-	if !slices.Contains(a.commandList(), draftCommand(a)) || draftCommand(a).available(a) || draftCommand(a).menuHint(a) != drafttext.CmdDraftNeedsOutline() {
+	if !slices.Contains(a.commandList(), draftCommand(a)) || draftCommand(a).available(a) || draftCommand(a).menuHint(a) != aitext.CmdDraftNeedsOutline() {
 		t.Fatal("empty outline lost disabled command or hint")
 	}
 	click(t, tt, "编辑")
-	hasText(t, tt, drafttext.CmdDraft())
-	hasText(t, tt, drafttext.CmdDraftNeedsOutline())
+	hasText(t, tt, aitext.CmdDraft())
+	hasText(t, tt, aitext.CmdDraftNeedsOutline())
 	a.setExtension("outline", false, false)
 	if slices.Contains(a.commandList(), draftCommand(a)) || draftCommand(a).available(a) {
 		t.Fatal("missing provider kept command")
@@ -118,8 +123,8 @@ func TestContextAndOutlineBookRestartIsCheapAndClearsSessionState(t *testing.T) 
 	setChapterOutline(a, "跨书不得保留")
 	start := time.Now()
 	for range 50 {
-		a.extensions.Close()
-		requireExtension(t, a.extensions.Open(ext.Book{Dir: a.Store.Root()}))
+		a.modules.Close()
+		requireExtension(t, a.modules.Open(a.Store.Root()))
 	}
 	if elapsed := time.Since(start); elapsed > time.Second {
 		t.Fatal("book restart too expensive", elapsed)
@@ -163,7 +168,7 @@ func TestShotOutlineExtension(t *testing.T) {
 	setChapterOutline(a, "林晚沿着路灯寻找旧城的秘密。")
 	a.openPrefs("extensions")
 	shot(t, tt, "ext-outline-overview.png")
-	click(t, tt, "扩展-outline")
+	click(t, tt, "扩展-story")
 	shot(t, tt, "ext-outline-details.png")
 	a.closePrefs()
 	a.setExtension("outline", false, false)

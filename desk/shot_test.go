@@ -61,6 +61,7 @@ func TestShotAI(t *testing.T) {
 	penWith(a, g)
 	take := func() {
 		proposeOf(a).TakeProps(proposeOf(a).Props)
+		tt.Advance(noticeFor + time.Second)
 	}
 	ed.Select(15, 34)
 	tt.Frame()
@@ -112,6 +113,7 @@ func TestShotAI(t *testing.T) {
 	ed.Select(at, at+2)
 	ed.Insert("五天")
 	shot(t, tt, "ai-void.png")
+	click(t, tt, "关闭提示")
 
 	// Proposed in another chapter, it opens in a tab beside.
 	two, err := a.Store.NewChapter("", "第二章", false)

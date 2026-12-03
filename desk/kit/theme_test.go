@@ -307,7 +307,7 @@ func deskSources(t *testing.T) []string {
 		t.Fatal(err)
 	}
 	var files []string
-	for _, tree := range []string{root, filepath.Join(root, "..", "ext")} {
+	for _, tree := range []string{root, filepath.Join(root, "..", "modules")} {
 		err = filepath.WalkDir(tree, func(path string, entry fs.DirEntry, err error) error {
 			if err != nil {
 				return err

@@ -2,13 +2,12 @@ package desk
 
 import (
 	"time"
-	"writer/ext"
-	"writer/ext/hostapi"
 
 	"github.com/egoist/mygo/ui"
 	"writer/desk/kit"
 	"writer/editor"
 	"writer/locales"
+	"writer/modules"
 	"writer/workspace"
 )
 
@@ -70,7 +69,7 @@ type writeView struct {
 	names       nameFeed
 	named       *editor.Editor
 	namedRevs   uint64
-	namedValues hostapi.Names
+	namedValues modules.Names
 	prose       proseFeed
 
 	// What is pending: the list open, showing the open chapter's alone, the
@@ -89,11 +88,6 @@ type writeView struct {
 
 }
 
-// warn shows err, leaving an error shown alone when there is none.
-func (a *App) warn(err error) {
-	a.status.Warn(err)
-}
-
 // writingTurn is the writing page's work before its keys and its build:
 // the tree as the page shows, the editor, the counts and the names, and
 // saving as the author pauses.
@@ -105,7 +99,6 @@ func (a *App) writingTurn(c *ui.Context) {
 		a.write.cur().ed.SetTypewriter(a.write.focus) // focused, the line written on stays mid-view
 	}
 	a.watch(c)
-	a.feedMarks()
 }
 
 // writing is the writing page: the node shown between the chapter tree in
@@ -147,7 +140,8 @@ func (a *App) writing(c *ui.Context) {
 
 // settingColumn is the setting beside the page, unless the author hid it.
 func (a *App) settingColumn(c *ui.Context) {
-	if a.page != pageWrite && len(ext.Items(a.extensions, hostapi.BesideItems)) == 0 {
+	a.syncModules()
+	if a.page != pageWrite && len(a.modViews.beside) == 0 {
 		return
 	}
 	if !a.foldLeaving(false) && (!a.paneOpen() || a.page == pageWrite && a.write.focus) {
@@ -183,9 +177,9 @@ func (a *App) paneColumn(c *ui.Context, width float32) {
 	a.LastSetting = panel.Bounds()
 	panel.Children(func() {
 		shown := a.paneTabs.shown(a, a.doc.tab)
-		extension, contributed := a.extensionTab(shown)
+		moduleTab, contributed := a.moduleTab(shown)
 		if a.page == pageWrite && contributed {
-			a.extensionPane(c, extension)
+			a.modulePane(c, moduleTab)
 		} else {
 			a.besideItems(c)
 		}
@@ -202,7 +196,8 @@ func (a *App) writeTools(c *ui.Context) {
 	// notices appear together; their full words remain in the tooltips.
 	// Find, focus and pane are three square buttons, with the pane's
 	// margins (2 and 8) and the three gaps between notices and buttons.
-	tools := 1 + len(ext.Items(a.extensions, hostapi.Tools))
+	a.syncModules()
+	tools := 3 + len(a.modViews.tools)
 	fixed := float32(tools*kit.HControlSm + 2 + 8 + tools*2)
 	room := win/2 - a.pageSwitchWidth(c)/2 - c.TitleBar().Right - fixed
 	if w.focus {
@@ -216,13 +211,13 @@ func (a *App) writeTools(c *ui.Context) {
 				ui.Text(c, locales.EditorGhostHint()).FontSize(kit.FsNote).TextColor(a.pal.Faint).SingleLine().Ellipsis("…").Shrink(1).Tooltip(locales.EditorGhostHint())
 			}
 		}
-		for _, item := range ext.Items(a.extensions, hostapi.ToolHints) {
-			_, _ = ext.Call(a.extensions, ext.HookOf(ext.CallPoint[hostapi.DrawItem, *ui.Context, struct{}]{Point: hostapi.ToolHints}, item.ID), c, drawItemCall(item.Value))
-		}
-		a.extensionTitle(c)
+		a.drawModuleItems(c, "tool_hints", a.modViews.toolHints, false)
+		a.moduleTitle(c)
 		a.pendingButton(c)
 	})
-	a.extensionTools(c)
+	a.findTool(c)
+	a.focusTool(c)
+	a.moduleTools(c)
 }
 
 // stepButton goes to the chapter opened before the one shown, or after it:
@@ -284,7 +279,8 @@ func (a *App) chapterView(c *ui.Context) {
 			a.chapterHead(c)
 		})
 	})
-	a.extensionDraw(c, hostapi.BeforeEditor, a.extViews.beforeEditor)
+	a.drawModuleItems(c, "before_editor", a.modViews.beforeEditor, true)
+	a.feedMarks()
 	// Keyed, as the bars over it come and go: the prose keeps the keyboard.
 	w.cur().ed.SetTextColumn(a.paperColumn(c))
 	w.cur().ed.SetScrollBarOffset(a.fold.edge - a.fold.offset)
@@ -293,9 +289,7 @@ func (a *App) chapterView(c *ui.Context) {
 		prose := a.slide(w.cur().ed.View(c).Fill())
 		a.LastProse = prose.Bounds()
 		a.selectionBar(c)
-		for _, item := range ext.Items(a.extensions, hostapi.ProseOverlays) {
-			_, _ = ext.Call(a.extensions, ext.HookOf(ext.CallPoint[hostapi.DrawItem, *ui.Context, struct{}]{Point: hostapi.ProseOverlays}, item.ID), c, drawItemCall(item.Value))
-		}
+		a.drawModuleItems(c, "prose_overlays", a.modViews.proseOverlays, false)
 		a.menu.MenuAt(c, a.pal, "prose", a.textMenu)
 	}).DrawOver(func(_ *ui.Painter, r ui.Rect) { a.LastProse = r })
 	a.footBar(c, true)
@@ -401,9 +395,9 @@ func (a *App) footBar(c *ui.Context, chapter bool) {
 	foot := ui.Row(c).FillWidth().Height(kit.HRow).Gap(8).AlignItems(ui.Center).Shrink(0).Label("底栏")
 	foot.Padding(0, 24, 0, a.paperInset(c))
 	foot.Children(func() {
-		a.extensionProseFooter(c, chapter)
+		a.moduleProseFooter(c, chapter)
 		ui.Spacer(c)
-		a.extensionFooter(c)
+		a.moduleFooter(c)
 		a.wordCount(c)
 	})
 }

@@ -4,8 +4,6 @@ import (
 	"github.com/egoist/mygo/ui"
 	"writer/desk/book"
 	"writer/desk/kit"
-	"writer/ext"
-	"writer/ext/hostapi"
 	"writer/locales"
 	"writer/workspace"
 )
@@ -53,6 +51,7 @@ func (a *App) wordsIn(n *workspace.Node) int {
 // wordCount draws selection/chapter and book totals with contributed suffixes
 // and popovers at the right of the footer.
 func (a *App) wordCount(c *ui.Context) {
+	a.syncModules()
 	t := a.pal.Theme
 	w := &a.write
 	n, ok := a.book.Tree().Node(w.node)
@@ -70,19 +69,19 @@ func (a *App) wordCount(c *ui.Context) {
 			scope = locales.StatusSelected(here, a.countUnit())
 		}
 	}
-	book := locales.StatusBookWords(kit.Words(a.total(), a.countLanguage()))
-	suffix, tip := "", book
-	for _, item := range ext.Items(a.extensions, hostapi.WordSuffix) {
-		_ = ext.Guard(a.extensions, item.Owner, item.ID, func() {
-			if item.Value.Text != nil {
-				suffix += item.Value.Text()
+	bookWord := locales.StatusBookWords(kit.Words(a.total(), a.countLanguage()))
+	suffix, tip := "", bookWord
+	for _, item := range a.modViews.wordSuffix {
+		_ = a.modules.Guard(item.owner, "word_suffix", func() {
+			if item.value.Text != nil {
+				suffix += item.value.Text()
 			}
-			if item.Value.Tooltip != nil {
-				tip = item.Value.Tooltip(book)
+			if item.value.Tooltip != nil {
+				tip = item.value.Tooltip(bookWord)
 			}
 		})
 	}
-	popovers := ext.Items(a.extensions, hostapi.WordPopovers)
+	popovers := a.modViews.wordPopovers
 	color := a.pal.Faint // as the design has it, met or not: the numbers say so
 	var counts ui.Element
 	if len(popovers) > 0 {
@@ -90,9 +89,9 @@ func (a *App) wordCount(c *ui.Context) {
 	} else {
 		counts = ui.Box(c)
 	}
-	line := locales.StatusBookCountLine(book, suffix)
+	line := locales.StatusBookCountLine(bookWord, suffix)
 	if ok {
-		line = locales.StatusCountLine(scope, book, suffix)
+		line = locales.StatusCountLine(scope, bookWord, suffix)
 	}
 	width, _ := c.MeasureText(0, ui.Span{Text: line, Size: kit.FsNote})
 	// Allocate counts from the space left by the fixed footer items. A large
@@ -105,13 +104,12 @@ func (a *App) wordCount(c *ui.Context) {
 	counts.Children(func() {
 		ui.Text(c, line).FontSize(kit.FsNote).TextColor(color).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
 	})
+	clicked := counts.Clicked()
 	for _, item := range popovers {
-		_, _ = ext.Call(a.extensions, ext.HookOf(ext.CallPoint[hostapi.WordPopover, func(hostapi.WordPopover) struct{}, struct{}]{Point: hostapi.WordPopovers}, item.ID), func(p hostapi.WordPopover) struct{} { p.Draw(c, counts, counts.Clicked()); return struct{}{} }, wordPopoverCall(item.Value))
+		_ = a.modules.Guard(item.owner, "word_popover", func() {
+			item.value.WordPopover(c, counts, clicked)
+		})
 	}
-}
-
-func wordPopoverCall(p hostapi.WordPopover) func(func(hostapi.WordPopover) struct{}) struct{} {
-	return func(draw func(hostapi.WordPopover) struct{}) struct{} { return draw(p) }
 }
 
 // nodeWords is the count of every node under root: a chapter's own, or for

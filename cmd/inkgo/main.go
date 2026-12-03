@@ -17,9 +17,9 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"writer/desk"
-	aimod "writer/ext/ai"
 	"writer/locales"
-	"writer/model"
+	aimod "writer/modules/ai"
+	"writer/modules/ai/model"
 )
 
 func main() {

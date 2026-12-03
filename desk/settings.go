@@ -4,10 +4,6 @@ import (
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 	"writer/desk/kit"
-
-	"writer/ext"
-
-	"writer/ext/hostapi"
 	"writer/locales"
 )
 
@@ -60,15 +56,24 @@ func (a *App) prefName(tab string) string {
 // record's, which shows in the AI's part.
 func (a *App) prefTitle(tab string) string {
 	if tab == "AI" && a.showsLog() {
-		return a.settingsDetail().Value.Title()
+		d := a.settingsDetail()
+		if d.value.Title != nil {
+			var title string
+			_ = a.modules.Guard(d.owner, "settings_detail.title."+d.value.ID, func() { title = d.value.Title() })
+			return title
+		}
 	}
 	return a.prefName(tab)
 }
 
 func (a *App) prefNote(tab string) string {
-	switch {
-	case tab == "AI" && a.showsLog():
-		return a.settingsDetail().Value.Note()
+	if tab == "AI" && a.showsLog() {
+		d := a.settingsDetail()
+		if d.value.Note != nil {
+			var note string
+			_ = a.modules.Guard(d.owner, "settings_detail.note."+d.value.ID, func() { note = d.value.Note() })
+			return note
+		}
 	}
 	if say := prefAbout[tab]; say != nil {
 		return say()
@@ -77,31 +82,35 @@ func (a *App) prefNote(tab string) string {
 }
 
 // showsLog is whether the AI's part of the settings shows the AI record.
-func (a *App) showsLog() bool { return a.settingsDetail().ID != "" }
-func (a *App) settingsDetail() ext.Item[hostapi.SettingsDetail] {
-	for _, item := range ext.Items(a.extensions, hostapi.SettingsDetails) {
+func (a *App) showsLog() bool { return a.settingsDetail().owner != "" }
+func (a *App) settingsDetail() ownedDetail {
+	for _, item := range a.modViews.details {
 		matched := false
-		_ = ext.Guard(a.extensions, item.Owner, item.ID, func() { matched = item.Value.Matches(a.settings.tab) })
+		_ = a.modules.Guard(item.owner, "settings_detail.matches."+item.value.ID, func() {
+			if item.value.Matches != nil {
+				matched = item.value.Matches(a.settings.tab)
+			}
+		})
 		if matched {
 			return item
 		}
 	}
-	return ext.Item[hostapi.SettingsDetail]{}
+	return ownedDetail{}
 }
 func (a *App) closeSettingsDetails() {
-	for _, item := range ext.Items(a.extensions, hostapi.SettingsDetails) {
-		_ = ext.Guard(a.extensions, item.Owner, item.ID, item.Value.Close)
+	for _, item := range a.modViews.details {
+		_ = a.modules.Guard(item.owner, "settings_detail.close."+item.value.ID, item.value.Close)
 	}
 }
 
 // openPrefs opens the settings at the part named, or the AI.
 func (a *App) openPrefs(tab string) {
-	a.ledgerData.page = ""
-	a.ledgerData.generation++
+	a.modData.page = ""
+	a.modData.generation++
 	if tab == "" {
 		tab = "AI"
 	}
-	if page, ok := a.extViews.settingsTabs[tab]; ok {
+	if page, ok := a.modViews.settingsTabs[tab]; ok {
 		tab = page
 	}
 	a.settings.open = true
@@ -111,42 +120,39 @@ func (a *App) openPrefs(tab string) {
 // closePrefs also drops an unanswered AI-switch question. It keeps this
 // work's selected tab and service draft for reopening the settings.
 func (a *App) closePrefs() {
-	a.ledgerData.page = ""
-	a.ledgerData.generation++
+	a.modData.page = ""
+	a.modData.generation++
 	a.settings.open, a.settings.askAI = false, false
 	a.settings.ext, a.settings.flip, a.settings.askExt = "", "", false
-	a.closeExtensionMenu()
+	a.closeModuleMenu()
 }
 
 // resetPrefs releases state belonging to the work being left. Saved model
 // settings and AI records stay on disk; only their views and drafts go.
 func (a *App) resetPrefs() {
-	a.ledgerData = ledgerDataCache{generation: a.ledgerData.generation + 1}
+	a.modData = moduleDataCache{generation: a.modData.generation + 1}
 	a.settings = settingsView{}
 	a.closeSettingsDetails()
 }
 
-// showPref shows a part of the settings. The reminders count the book's
-// foreshadowings from the tree and the marks Book read, from any page. The
-// AI's part reads the AI record, and shows what it adds up to.
+// showPref shows a part of the settings.
 func (a *App) showPref(tab string) {
 	a.settings.tab = tab
-	for _, item := range ext.Items(a.extensions, hostapi.SettingsDetails) {
-		if item.Value.Enter != nil {
-			_ = ext.Guard(a.extensions, item.Owner, item.ID, func() { item.Value.Enter(tab) })
+	for _, item := range a.modViews.details {
+		if item.value.Enter != nil {
+			_ = a.modules.Guard(item.owner, "settings_detail.enter."+item.value.ID, func() { item.value.Enter(tab) })
 		}
 	}
 	a.closeSettingsDetails()
 	a.settings.ext, a.settings.flip, a.settings.askExt = "", "", false
-	a.closeExtensionMenu()
-
+	a.closeModuleMenu()
 }
 
 // preferences is the settings dialog: the AI, the appearance, the
-// reminders and extension pages, over whatever page it was opened on.
-// Registered extension pages remain visible on the shelf.
+// reminders and module pages, over whatever page it was opened on.
+// Registered module pages remain visible on the shelf.
 func (a *App) preferences(c *ui.Context) {
-	a.syncExtensions()
+	a.syncModules()
 	if !a.settings.open {
 		a.closePrefs()
 		return
@@ -158,7 +164,7 @@ func (a *App) preferences(c *ui.Context) {
 		scrim := ui.Color{}
 		// What is asked over the settings shades the window, them with it:
 		// one shade, not two.
-		if !a.settings.askAI && !a.settings.askExt && !a.extensionModalOpen() {
+		if !a.settings.askAI && !a.settings.askExt && !a.find.Sure && !a.trash.TrashOpen && !a.export.Open && !a.moduleModalOpen() {
 			scrim = a.pal.Scrim
 		}
 		kit.DialogIn(back, panel, scrim)
@@ -201,7 +207,7 @@ func (a *App) preferences(c *ui.Context) {
 			// The title stays where it is: what is under it scrolls up to
 			// the line, not over it and the close button.
 			ui.Column(c).FillWidth().Shrink(0).Gap(4).Padding(24, 56, 16, 32).Children(func() {
-				a.extensionPrefTitle(c)
+				a.modulePrefTitle(c)
 				if note := a.prefNote(a.settings.tab); note != "" {
 					ui.Text(c, note).FontSize(kit.FsNote).TextColor(t.TextMuted).LineHeight(kit.LhBody)
 				}
@@ -209,7 +215,11 @@ func (a *App) preferences(c *ui.Context) {
 			a.pal.Hairline(c)
 			if a.showsLog() {
 				item := a.settingsDetail()
-				_, _ = ext.Call(a.extensions, ext.HookOf(ext.CallPoint[hostapi.SettingsDetail, *ui.Context, struct{}]{Point: hostapi.SettingsDetails}, item.ID), c, func(c *ui.Context) struct{} { item.Value.Draw(c); return struct{}{} })
+				_ = a.modules.Guard(item.owner, "settings_detail.draw."+item.value.ID, func() {
+					if item.value.Draw != nil {
+						item.value.Draw(c)
+					}
+				})
 			} else {
 				ui.Scroll(c.Key("prefs-" + a.settings.tab + a.settings.ext)).Grow(1).Shrink(1).FillWidth().Children(func() {
 					ui.Column(c).FillWidth().Padding(12, 56, 32, 32).Gap(prefsGap).Children(func() {
@@ -218,12 +228,12 @@ func (a *App) preferences(c *ui.Context) {
 							a.looksView(c)
 						case "extensions":
 							if a.settings.ext != "" {
-								a.extensionSection(c, a.settings.ext)
+								a.moduleDetailSection(c, a.settings.ext)
 							} else {
-								a.extensionOverview(c)
+								a.moduleOverview(c)
 							}
 						default:
-							a.extensionSettings(c, a.settings.tab)
+							a.moduleSettings(c, a.settings.tab)
 						}
 					})
 				})
@@ -235,7 +245,7 @@ func (a *App) preferences(c *ui.Context) {
 	})
 	if a.settings.open {
 		a.askAI(c) // over the settings
-		a.askExtension(c)
+		a.askModule(c)
 	} else {
 		a.closePrefs()
 	}
@@ -276,13 +286,6 @@ func languageOptions() (values, names []string) {
 	return values, names
 }
 
-// Locale returns the language selected on this machine, empty for the system.
-func (a *App) Locale() string { return a.machineSettings.Locale }
-
-// LocaleChanged schedules translated state to be refreshed on the view thread.
-// MyGo calls listeners on its main thread, independently of drawing a frame.
-func (a *App) LocaleChanged() { a.localeRevision.Add(1) }
-
 // offerNoGPU offers 禁用 GPU 加速 and draws by it. It was off until mygo
 // v0.6.4: drawing without the GPU on Windows mostly left the window white,
 // and whoever ticked it could not see to untick it. Off, the option hides
@@ -308,10 +311,6 @@ func (a *App) gpuSwitch(c *ui.Context) {
 		}
 	})
 }
-
-// NoGPU reports whether this machine draws the window without the GPU;
-// cmd/inkgo asks before the window draws.
-func (a *App) NoGPU() bool { return offerNoGPU && a.machineSettings.NoGPU }
 
 // relaunch opens the software again, on the same work, from the
 // settings, which close first: what the AI proposed and is not decided

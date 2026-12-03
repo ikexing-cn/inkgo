@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"writer/internal/testtmp"
+	"writer/modules/ai/writing"
 	"writer/workspace"
-	"writer/writing"
 )
 
 // Both books are written as works the app opens: fifteen chapters each,

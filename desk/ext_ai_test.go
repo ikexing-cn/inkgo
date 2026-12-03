@@ -1,26 +1,24 @@
 package desk
 
 import (
-	"encoding/json"
 	"slices"
 	"testing"
 	"time"
 
-	"writer/ai"
-	"writer/ext"
-	aimod "writer/ext/ai"
-	"writer/ext/ai/aiapi"
-	"writer/ext/ai/aitext"
 	"writer/internal/testshot"
-	"writer/model"
-	"writer/workspace"
+	"writer/modules"
+	aimod "writer/modules/ai"
+	"writer/modules/ai/aitext"
+	"writer/modules/ai/backend"
+	"writer/modules/ai/model"
 )
 
 func TestAIServiceExistsOnlyWhileExtensionIsOn(t *testing.T) {
 	a, _, _ := fixture(t)
 	for _, on := range []bool{true, false, true} {
 		a.turnAI(on)
-		_, ok := a.aiRef.Get()
+		api := a.modules.AI()
+		ok := api != nil && api.Enabled()
 		if ok != on {
 			t.Fatalf("service available=%v, switch=%v", ok, on)
 		}
@@ -29,19 +27,19 @@ func TestAIServiceExistsOnlyWhileExtensionIsOn(t *testing.T) {
 
 func TestAIHasNoBookSwitchAndIgnoresPersistedBookOverride(t *testing.T) {
 	a, tt, _ := fixture(t)
-	if err := a.extensions.SetBook("ai", false); err == nil {
+	if err := a.modules.SetBook("ai", false); err == nil {
 		t.Fatal("accepted per-book AI switch")
 	}
-	if err := (bookExtensions{a.extStore}).Save(ext.Book{Dir: a.Store.Root()}, map[string]bool{"ai": false}); err != nil {
+	if err := a.modStore.SaveBookSwitches(a.Store.Root(), map[string]bool{"ai": false}); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.extensions.Open(ext.Book{}); err != nil {
+	if err := a.modules.Open(""); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.extensions.Open(ext.Book{Dir: a.Store.Root()}); err != nil {
+	if err := a.modules.Open(a.Store.Root()); err != nil {
 		t.Fatal(err)
 	}
-	a.syncExtensions()
+	a.syncModules()
 	if !a.aiOn() {
 		t.Fatal("per-book value disabled prerequisite")
 	}
@@ -49,32 +47,6 @@ func TestAIHasNoBookSwitchAndIgnoresPersistedBookOverride(t *testing.T) {
 	tt.Frame()
 	if _, ok := tt.Find("ext-more-ai"); ok {
 		t.Fatal("AI has a per-book menu")
-	}
-}
-
-func TestAIToolsPointIsOpenAndFakeToolIsOnContributionLedger(t *testing.T) {
-	fake := ext.Module{ID: "faketool", Requires: []string{"ai"}, Setup: func(r *ext.Registrar) {
-		ext.Contribute(r, aiapi.Tools, "lookup", aiapi.Tool{Name: "lookup", Description: "Fake lookup", Schema: func(workspace.Work) json.RawMessage { return json.RawMessage(`{"type":"object"}`) }})
-	}}
-	a := newTestApp(ai.New(""), fake)
-	defer a.Close()
-	if !slices.Contains(a.extensions.Ledger("ai").Points, "ai.tools") {
-		t.Fatal("missing AI tools point")
-	}
-	if got := ext.Items(a.extensions, aiapi.Tools); !slices.ContainsFunc(got, func(i ext.Item[aiapi.Tool]) bool { return i.Value.Name == "lookup" }) {
-		t.Fatal(got)
-	}
-	contributions := a.extensions.Ledger("faketool").Contributions
-	if len(contributions) != 1 || contributions[0].ID != "faketool.lookup" || contributions[0].Point != "ai.tools" {
-		t.Fatal(contributions)
-	}
-	a.turnAI(false)
-	if len(ext.Items(a.extensions, aiapi.Tools)) != 0 || a.extensions.Ledger("faketool").State == ext.On {
-		t.Fatal("required consumer survived")
-	}
-	a.turnAI(true)
-	if len(ext.Items(a.extensions, aiapi.Tools)) != 1 {
-		t.Fatal("tools did not return")
 	}
 }
 
@@ -95,22 +67,22 @@ func TestAIErrorTranslationExistsOnlyWhileExtensionIsOn(t *testing.T) {
 
 func TestAISwitchingBooksRestartsCheaply(t *testing.T) {
 	a, _, _ := fixture(t)
-	a.extensions.Close()
-	a.initExtensions(append([]ext.Module{aimod.New(aimod.Options{ConfigFile: a.configFile})}, testModules()...))
+	a.modules.Close()
+	a.initModules(append([]modules.Module{aimod.New(aimod.Options{ConfigFile: a.configFile})}, testModules()...))
 	start := time.Now()
 	for range 20 {
-		if err := a.extensions.Open(ext.Book{}); err != nil {
+		if err := a.modules.Open(""); err != nil {
 			t.Fatal(err)
 		}
-		if err := a.extensions.Open(ext.Book{Dir: a.Store.Root()}); err != nil {
+		if err := a.modules.Open(a.Store.Root()); err != nil {
 			t.Fatal(err)
 		}
 	}
-	a.syncExtensions()
+	a.syncModules()
 	if time.Since(start) > time.Second {
 		t.Fatal("book switches exceeded one second")
 	}
-	if _, ok := a.aiRef.Get(); !ok {
+	if api := a.modules.AI(); api == nil || !api.Enabled() {
 		t.Fatal("missing service after switching")
 	}
 }
@@ -126,14 +98,18 @@ func TestShotExtAISettingsOnOffAndOverview(t *testing.T) {
 	shot(t, tt, "ext-ai-overview.png")
 }
 
-func TestLoreAndOutlineToolsAreContributionsOnTheirOwnersLedgers(t *testing.T) {
+func TestLoreAndOutlineToolsAreExposedViaStoryAPI(t *testing.T) {
 	a, _, _ := fixture(t)
-	for owner, names := range map[string][]string{"lore": {"look_up_setting", "note_setting"}, "outline": {"read_outline"}} {
-		ledger := a.extensions.Ledger(owner)
-		for _, name := range names {
-			if !slices.ContainsFunc(ledger.Contributions, func(c ext.Contribution) bool { return c.Point == "ai.tools" && c.ID == owner+"."+name }) {
-				t.Fatal(owner, name, ledger.Contributions)
-			}
+	st := a.modules.Story()
+	if st == nil {
+		t.Fatal("missing StoryAPI")
+	}
+	tools := st.AITools()
+	for _, name := range []string{"look_up_setting", "note_setting", "read_outline"} {
+		if !slices.ContainsFunc(tools, func(tool modules.AITool) bool { return tool.Name == name }) {
+			t.Fatal(name, tools)
 		}
 	}
 }
+
+func unusedBackendKeepImport(_ backend.Backend) {}

@@ -5,11 +5,12 @@ import (
 	"errors"
 	"testing"
 	"time"
-	talkmod "writer/ext/talk"
-	"writer/ext/talk/talkapi"
 
 	"github.com/egoist/mygo/ui"
-	"writer/ext/ai/aiapi"
+	"writer/modules"
+	"writer/modules/ai/backend"
+	"writer/modules/ai/engine"
+	talkmod "writer/modules/ai/talk"
 	"writer/workspace"
 )
 
@@ -49,20 +50,19 @@ func TestOldRequestCannotFinishNewWork(t *testing.T) {
 }
 
 type capturedStream struct {
-	aiapi.Backend
-	talkapi.ServiceAPI
-	progress func(talkapi.Progress)
+	backend.Backend
+	progress func(talkmod.Progress)
 	step     func(workspace.Event)
 }
 
-func (s *capturedStream) Build(_ *workspace.Store, _ aiapi.Material, _ []aiapi.Tool, _ *talkapi.Beside, progress func(talkapi.Progress), step func(workspace.Event)) (talkapi.Talk, error) {
+func (s *capturedStream) Build(_ *workspace.Store, _ backend.Material, _ []modules.AITool, _ *engine.Writing, progress func(talkmod.Progress), step func(workspace.Event)) (talkmod.Talk, error) {
 	s.progress, s.step = progress, step
 	return nil, nil
 }
 
 func TestOldStreamCannotEnterNewDiscussion(t *testing.T) {
 	a, _, _ := fixture(t)
-	stream := &capturedStream{Backend: a.ai}
+	stream := &capturedStream{Backend: aiViewOf(a).Backend()}
 	talkOf(a).Build = stream.Build
 	start := true
 	stillTester(func(c *ui.Context) {
@@ -78,7 +78,7 @@ func TestOldStreamCannotEnterNewDiscussion(t *testing.T) {
 	a.setExtension("talk", true, false)
 	talkOf(a).Turn = &talkmod.Turn{}
 	a.SetError(errors.New("current error"))
-	stream.progress(talkapi.Progress{Text: "old reply"})
+	stream.progress(talkmod.Progress{Text: "old reply"})
 	stream.step(workspace.Event{Revision: "old revision"})
 	a.poll()
 	_, text, steps, _ := talkOf(a).Turn.Live.Read()

@@ -113,7 +113,7 @@ func TestWritingSavesAsTheAuthorPauses(t *testing.T) {
 	// Coming back opens the chapter last written.
 	tt.Click("讨论")
 	tt.Frame()
-	b := newApp(a.ai.ConfigFile())
+	b := newApp(a.configFile)
 	if err := b.Open(a.Store.Root()); err != nil {
 		t.Fatal(err)
 	}

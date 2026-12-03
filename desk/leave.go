@@ -1,15 +1,11 @@
 package desk
 
-import (
-	"writer/ext"
-	"writer/ext/hostapi"
-)
-
-// Leave asks extensions about undecided author work before leaving.
+// Leave asks active modules about undecided author work before leaving.
 func (a *App) Leave(then func()) bool {
-	for _, i := range ext.Items(a.extensions, hostapi.LeaveQuestions) {
+	a.syncModules()
+	for _, h := range a.modViews.hooks {
 		asked := false
-		_ = ext.Guard(a.extensions, i.Owner, i.ID, func() { asked = i.Value(then) })
+		_ = a.modules.Guard(h.owner, "leave_question", func() { asked = h.value.LeaveQuestion(then) })
 		if asked {
 			return true
 		}

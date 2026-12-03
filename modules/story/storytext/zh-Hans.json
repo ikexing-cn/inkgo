@@ -1,0 +1,884 @@
+{
+  "modStory": "故事工具",
+  "@modStory": {
+    "description": "「模块」里故事工具模块的名字。"
+  },
+  "modStoryAbout": "设定文档、大纲、伏笔、名字补全与页边批注",
+  "@modStoryAbout": {
+    "description": "「模块」里：故事工具模块是做什么的，一句话。"
+  },
+  "editorAddedToLore": "「{name}」已加入设定的{cat}，输入时可自动补全",
+  "@editorAddedToLore": {
+    "description": "选中的字加入设定以后的提示。",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "林晚"
+      },
+      "cat": {
+        "type": "String",
+        "example": "人物"
+      }
+    }
+  },
+  "editorAddName": "加入名字表",
+  "editorAlreadyNamed": "已在名字表中",
+  "paneTabLore": "设定",
+  "@paneTabLore": {
+    "description": "右栏标签：设定。"
+  },
+  "notesKindIdea": "设定待确认",
+  "notesLoreChanged": "{name}的设定从本章起有变化",
+  "@notesLoreChanged": {
+    "description": "AI 建议的设定变化，批注的标题。",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "林晚"
+      }
+    }
+  },
+  "commonIgnore": "忽略",
+  "commonAnswer": "回答",
+  "commonEdit": "修改",
+  "commonNew": "新增",
+  "loreNamesChanged": "名称改为：{names}",
+  "@loreNamesChanged": {
+    "description": "应用界面提示。",
+    "placeholders": {
+      "names": {
+        "type": "String",
+        "example": "阿棠"
+      }
+    }
+  },
+  "loreNamesRemoved": "移除名称：{text}",
+  "@loreNamesRemoved": {
+    "description": "应用界面提示。",
+    "placeholders": {
+      "text": {
+        "type": "String",
+        "example": "描述"
+      }
+    }
+  },
+  "loreAddedPlace": "新增到{place} · {category}：{text}",
+  "@loreAddedPlace": {
+    "description": "应用界面提示。",
+    "placeholders": {
+      "place": {
+        "type": "String",
+        "example": "正文"
+      },
+      "category": {
+        "type": "String",
+        "example": "人物"
+      },
+      "text": {
+        "type": "String",
+        "example": "描述"
+      }
+    }
+  },
+  "loreAddedWaitingChange": "新增到待确认 · {entry}：{text}",
+  "@loreAddedWaitingChange": {
+    "description": "应用界面提示。",
+    "placeholders": {
+      "entry": {
+        "type": "String",
+        "example": "阿棠 · 第3章起"
+      },
+      "text": {
+        "type": "String",
+        "example": "描述"
+      }
+    }
+  },
+  "loreToConfirm": "待确认",
+  "loreAll": "全部设定",
+  "loreDropped": "已删除",
+  "loreRestore": "恢复设定",
+  "loreDelete": "删除设定",
+  "loreAliasesOf": "别名 {names}",
+  "@loreAliasesOf": {
+    "description": "设定的别名那一行。",
+    "placeholders": {
+      "names": {
+        "type": "String",
+        "example": "小林、林老师"
+      }
+    }
+  },
+  "loreAnswer": "回答：{text}",
+  "@loreAnswer": {
+    "description": "已回答的 AI 提问，设定里写的回答。",
+    "placeholders": {
+      "text": {
+        "type": "String",
+        "example": "是"
+      }
+    }
+  },
+  "loreAiSuggest": "AI 建议",
+  "loreAiCount": "{count} 条 AI 建议",
+  "@loreAiCount": {
+    "description": "待确认页顶上写 AI 建议的条数。",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "loreAbout": "关于 {name}",
+  "@loreAbout": {
+    "description": "待确认的一条是关于哪条设定。",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "林晚"
+      }
+    }
+  },
+  "loreAboutFrom": "关于 {name} · {when}",
+  "@loreAboutFrom": {
+    "description": "待确认的一条是关于哪条设定、从哪一章起。",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "林晚"
+      },
+      "when": {
+        "type": "String",
+        "example": "第3章起"
+      }
+    }
+  },
+  "loreNew": "新设定",
+  "loreNoneDropped": "没有已删除的设定",
+  "loreLog": "修改记录",
+  "loreLogEmpty": "暂无修改记录。",
+  "loreLogEmptyAi": "暂无修改记录。讨论中 AI 记下的也列在这里。",
+  "loreNotedIn": "记在「{talk}」",
+  "@loreNotedIn": {
+    "description": "修改记录里这条是在哪段讨论里记下的。",
+    "placeholders": {
+      "talk": {
+        "type": "String",
+        "example": "这一章的节奏怎么样"
+      }
+    }
+  },
+  "loreEmpty": "暂无设定",
+  "loreEmptyAi": "讨论和正文中的设定会自动收录于此，也可点击「新增」手动添加。",
+  "loreEmptyNoAi": "可点击「新增」添加，或从正文中选中文字加入。",
+  "loreRenamedLeft": "正文中仍有 {count} 处「{was}」",
+  "@loreRenamedLeft": {
+    "description": "改了设定的名字后，正文里还有旧名的提示。",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      },
+      "was": {
+        "type": "String",
+        "example": "小祥"
+      }
+    }
+  },
+  "loreReplaceAll": "全书替换",
+  "loreKeepOld": "保留旧名",
+  "loreKeepOldTip": "不替换",
+  "loreSearch": "搜索设定",
+  "loreOriginalHere": "本章适用上面原来的样子。",
+  "loreHere": "本章适用",
+  "loreChanges": "随章节的变化",
+  "loreChangeFromChapter": "从本章起有变化",
+  "loreChangeFromVolume": "从本卷起有变化",
+  "loreLaterChanges": "之后有变化",
+  "loreGoneInactive": "所在章节已删除 · 不起作用",
+  "loreChangeNoteAi": "从这一章起，这一条就是下面这段话；起草、改写这一章及以后的章时，AI 看到的是它。",
+  "loreChangeNoteNoAi": "从这一章起，这一条就是下面这段话。",
+  "loreFromChapter": "从哪一章起",
+  "loreChangedText": "变化后的内容",
+  "loreContent": "内容",
+  "loreDropChange": "删除这处变化",
+  "loreName": "名字",
+  "loreNameOptional": "名字（选填）",
+  "loreAliases": "别名",
+  "loreAliasesOptional": "别名（选填）",
+  "loreAliasHint": "多个别名用顿号分隔",
+  "@loreAliasHint": {
+    "description": "别名输入框的提示。保存时按顿号「、」拆开，英文也用顿号。"
+  },
+  "loreNewLore": "新增设定",
+  "loreCategory": "分类",
+  "loreChangeLog": "{name} · {when}：{text}",
+  "@loreChangeLog": {
+    "description": "修改记录里的一行：哪条设定、从哪一章起、改成什么。",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "林晚"
+      },
+      "when": {
+        "type": "String",
+        "example": "第3章起"
+      },
+      "text": {
+        "type": "String",
+        "example": "二十九岁"
+      }
+    }
+  },
+  "loreChangeRemoved": "删除变化 · {name} · {when}",
+  "@loreChangeRemoved": {
+    "description": "修改记录里删除一处变化的一行。",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "林晚"
+      },
+      "when": {
+        "type": "String",
+        "example": "第3章起"
+      }
+    }
+  },
+  "loreNotedTo": "已记到「{name}」· {when}",
+  "@loreNotedTo": {
+    "description": "采纳 AI 建议的一处变化后的提示。",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "林晚"
+      },
+      "when": {
+        "type": "String",
+        "example": "第3章起"
+      }
+    }
+  },
+  "loreRewritten": "改写为：{text}",
+  "@loreRewritten": {
+    "description": "修改记录里改写了一条设定的内容。",
+    "placeholders": {
+      "text": {
+        "type": "String",
+        "example": "二十九岁"
+      }
+    }
+  },
+  "loreRecat": "改归{cat}：{text}",
+  "@loreRecat": {
+    "description": "修改记录里把一条设定改到另一个分类。",
+    "placeholders": {
+      "cat": {
+        "type": "String",
+        "example": "人物"
+      },
+      "text": {
+        "type": "String",
+        "example": "二十九岁"
+      }
+    }
+  },
+  "loreAddedActive": "新增到正文 · {cat}：{text}",
+  "@loreAddedActive": {
+    "description": "修改记录里新增一条正文设定。",
+    "placeholders": {
+      "cat": {
+        "type": "String",
+        "example": "人物"
+      },
+      "text": {
+        "type": "String",
+        "example": "主角，靠维修路灯谋生"
+      }
+    }
+  },
+  "loreMovedTo": "移到{where}：{text}",
+  "@loreMovedTo": {
+    "description": "修改记录里移动一条设定。",
+    "placeholders": {
+      "where": {
+        "type": "String",
+        "example": "已删除"
+      },
+      "text": {
+        "type": "String",
+        "example": "电力局的门卫"
+      }
+    }
+  },
+  "loreWhereBody": "正文",
+  "@loreWhereBody": {
+    "description": "设定所在的地方：列表里的正文设定。"
+  },
+  "loreWhoManual": "手动修改",
+  "chatViewTalk": "查看讨论",
+  "checkDeleted": "已删除",
+  "modLore": "设定",
+  "@modLore": {
+    "description": "「功能」里一个模块的名字。"
+  },
+  "modLoreAbout": "人物、地点、物品的资料",
+  "@modLoreAbout": {
+    "description": "「扩展」里：这个扩展是做什么的，一句话。"
+  },
+  "editorOutlineBlank": "章纲 · 空",
+  "@editorOutlineBlank": {
+    "description": "应用外壳：章纲 · 空"
+  },
+  "editorOutline": "章纲",
+  "editorOutlineHint": "写下这里要发生的事，作为提纲",
+  "@editorOutlineHint": {
+    "description": "章纲和卷纲输入框的占位字。"
+  },
+  "commonMoveUp": "上移",
+  "commonMoveDown": "下移",
+  "planNoChapter": "未放进章节",
+  "planNoLine": "不分情节线",
+  "@planNoLine": {
+    "description": "没有情节线的卡片所在的那一行或那一列。"
+  },
+  "planNoVolume": "不在卷中",
+  "planLine": "情节线",
+  "planLineNameLabel": "情节线的名字",
+  "planLineActions": "情节线「{name}」的操作",
+  "@planLineActions": {
+    "description": "情节线名字旁「…」按钮的无障碍名称。",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "主线"
+      }
+    }
+  },
+  "planLineRename": "改名",
+  "planLineRenameHint": "点击改名",
+  "planLineMoveLeft": "左移",
+  "planLineMoveRight": "右移",
+  "planLineDelete": "删除情节线",
+  "planLineAdd": "新增情节线",
+  "planLineAddHint": "多一条情节线",
+  "planLineDeleted": "已删除情节线「{name}」",
+  "@planLineDeleted": {
+    "description": "删除情节线后的提示。",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "主线"
+      }
+    }
+  },
+  "planLineDeletedCards": "它的 {count, plural, other {# 张卡片还在原来的章里，可在时间线上找到}}",
+  "@planLineDeletedCards": {
+    "description": "删除情节线后的提示第二行：它的卡片还在。",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "planAddCard": "添加",
+  "planAddCardTitle": "添加卡片",
+  "planChapterOutline": "章纲",
+  "planVolumeOutline": "卷纲",
+  "planWriteChapterOutline": "写章纲…",
+  "planWriteVolumeOutline": "写卷纲…",
+  "planClickEdit": "点击修改",
+  "planCardHint": "点击修改；拖到别的格子挪过去",
+  "planOpenBody": "打开正文",
+  "planBacktrack": "回溯",
+  "planBacktrackHint": "这一章写到了比前面各章更早的事",
+  "planWhenNote": "故事中 {when}",
+  "@planWhenNote": {
+    "description": "章节行里的故事时间。",
+    "placeholders": {
+      "when": {
+        "type": "String",
+        "example": "十月六日夜"
+      }
+    }
+  },
+  "planStray": "{count, plural, other {另有 # 张不在任何情节线}}",
+  "@planStray": {
+    "description": "章节行下面：这一章有几张卡片不在任何情节线上。",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "planChapters": "章节",
+  "planChapterCount": "{count, plural, other {# 章}}",
+  "@planChapterCount": {
+    "description": "卷名下面的章数。",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "planNoneInChapters": "章节里没有「{query}」",
+  "@planNoneInChapters": {
+    "description": "按章节搜索，章节里一处也没搜到。",
+    "placeholders": {
+      "query": {
+        "type": "String",
+        "example": "下井"
+      }
+    }
+  },
+  "planFoundCardsBelow": "找到的卡片在下面「{name}」里。",
+  "@planFoundCardsBelow": {
+    "description": "按章节搜索没搜到章节时的说明。",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "未放进章节"
+      }
+    }
+  },
+  "planTrayCount": "{count, plural, other {# 张 · 拖进上面的格子就放进那一章}}",
+  "@planTrayCount": {
+    "description": "下面托盘的说明：几张卡片还没放进章节。",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "planTrayEmpty": "想到了、还没定写在哪的事，先记在这里",
+  "planTrayAdd": "记一张",
+  "planTimeColumn": "这一列 {count, plural, other {# 张卡片在故事中的时间}}",
+  "@planTimeColumn": {
+    "description": "改一列时间的弹出框标题。",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "planTimeHint": "例如：十月六日夜",
+  "planTimeAria": "这一列的时间",
+  "planClickEditTime": "点击修改这一列的时间",
+  "planNoTime": "未写时间",
+  "planTimeEnd": "之后",
+  "planInChapter": "已放进章节",
+  "planTimelineHint": "时间可以不写，左右的先后就是故事里的先后",
+  "planOneNoCards": "「{title}」还没有卡片",
+  "@planOneNoCards": {
+    "description": "时间线上只有一章还没有卡片。",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "example": "第一章"
+      }
+    }
+  },
+  "planChaptersNoCards": "{count, plural, other {# 章还没有卡片}}",
+  "@planChaptersNoCards": {
+    "description": "时间线上有几章还没有卡片。",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "planCardNew": "新卡片",
+  "planCardEdit": "修改卡片",
+  "planCardAdded": "已添加「{title}」，接着记下一张。",
+  "@planCardAdded": {
+    "description": "卡片弹窗里「继续添加」后的说明。",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "example": "林晚下井"
+      }
+    }
+  },
+  "planCardIntro": "一张卡片记一件事。只有「发生了什么」要写，别的都可以以后再补。",
+  "planCardWhat": "发生了什么",
+  "planCardEvent": "事件",
+  "planCardWhatHint": "一句话，例如：林晚下井",
+  "planCardChapter": "写在哪一章",
+  "planCardWhen": "故事中的时间（选填）",
+  "planCardWhenLabel": "故事中的时间",
+  "planCardWhenHint": "例如：十月六日夜。不写也行，按先后排",
+  "planCardAbout": "说明（选填）",
+  "planCardNotes": "说明",
+  "planCardDelete": "删除卡片",
+  "planCardAddMore": "继续添加",
+  "planCardDeleted": "已删除卡片「{title}」",
+  "@planCardDeleted": {
+    "description": "删除卡片后的提示。",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "example": "林晚下井"
+      }
+    }
+  },
+  "planSummary": "{chapters, plural, other {# 章}} · {lines, plural, other {# 条情节线}} · {cards, plural, other {# 张卡片}}",
+  "@planSummary": {
+    "description": "大纲页顶上的概况，没有未放进章节的卡片。",
+    "placeholders": {
+      "chapters": {
+        "type": "int",
+        "example": "15"
+      },
+      "lines": {
+        "type": "int",
+        "example": "3"
+      },
+      "cards": {
+        "type": "int",
+        "example": "40"
+      }
+    }
+  },
+  "planSummaryLoose": "{chapters, plural, other {# 章}} · {lines, plural, other {# 条情节线}} · {cards, plural, other {# 张卡片}}，{loose, plural, other {# 张未放进章节}}",
+  "@planSummaryLoose": {
+    "description": "大纲页顶上的概况，有未放进章节的卡片。",
+    "placeholders": {
+      "chapters": {
+        "type": "int",
+        "example": "15"
+      },
+      "lines": {
+        "type": "int",
+        "example": "3"
+      },
+      "cards": {
+        "type": "int",
+        "example": "40"
+      },
+      "loose": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "planFoundBoth": "找到 {chs, plural, other {# 处章名或章纲}}、{cards, plural, other {# 张卡片}}",
+  "@planFoundBoth": {
+    "description": "搜索结果：章节和卡片都找到了。",
+    "placeholders": {
+      "chs": {
+        "type": "int",
+        "example": "2"
+      },
+      "cards": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "planFoundChapters": "找到 {chs, plural, other {# 处章名或章纲}}",
+  "@planFoundChapters": {
+    "description": "搜索结果：只在章节里找到。",
+    "placeholders": {
+      "chs": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "planFoundCards": "找到 {cards, plural, other {# 张卡片}}",
+  "@planFoundCards": {
+    "description": "搜索结果：只在卡片里找到。",
+    "placeholders": {
+      "cards": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "planNoResults": "没有找到",
+  "planNotFound": "没有找到「{query}」",
+  "@planNotFound": {
+    "description": "搜索一个也没找到，整页的标题。",
+    "placeholders": {
+      "query": {
+        "type": "String",
+        "example": "下井"
+      }
+    }
+  },
+  "planSearchTimeline": "时间线上搜的是卡片：发生了什么、说明、故事中的时间和所在的章。",
+  "planSearchChapters": "按章节搜的是章名、章纲、卷纲和卡片里的字。",
+  "planSearchCards": "搜索卡片",
+  "planSearchCardsAndOutlines": "搜索卡片和章纲",
+  "planSearch": "搜索大纲",
+  "planClearSearch": "清除搜索",
+  "planByChapter": "按章节",
+  "planTimelineView": "时间线",
+  "planViewAria": "大纲的看法",
+  "planReadError": "大纲读不出来",
+  "@planReadError": {
+    "description": "应用大纲读取失败的提示。"
+  },
+  "planBrokenEnd": "文件在结尾处断了",
+  "@planBrokenEnd": {
+    "description": "应用大纲读取失败的提示。"
+  },
+  "planBrokenTitle": "大纲文件读不出来",
+  "planBrokenAbout": "outline.json 可能在软件外被改过。正文和设定不受影响；改好文件后，这一页会自己重新读取。",
+  "planBrokenLine": "第 {line} 行附近有错",
+  "@planBrokenLine": {
+    "description": "大纲文件读不出来时，指出出错的行。",
+    "placeholders": {
+      "line": {
+        "type": "int",
+        "example": "12"
+      }
+    }
+  },
+  "modOutline": "大纲",
+  "@modOutline": {
+    "description": "「功能」里一个模块的名字。"
+  },
+  "modOutlineAbout": "分卷和每章的提纲",
+  "@modOutlineAbout": {
+    "description": "「扩展」里：这个扩展是做什么的，一句话。"
+  },
+  "planLineNew": "新情节线",
+  "editorVolumeOutline": "卷纲",
+  "statusGroupMarks": "伏笔",
+  "@statusGroupMarks": {
+    "description": "待处理面板里的分组名。"
+  },
+  "statusQuoteGone": "「{name}」原句已删",
+  "@statusQuoteGone": {
+    "description": "待处理里伏笔的原句已被删掉的那一条。",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "灯数"
+      }
+    }
+  },
+  "statusUnpaid": "「{name}」{count} 章未回收",
+  "@statusUnpaid": {
+    "description": "待处理里伏笔超过几章还没回收的那一条。",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "灯数"
+      },
+      "count": {
+        "type": "int",
+        "example": "6"
+      }
+    }
+  },
+  "statusPlantedIn": "{chapter} 埋下",
+  "@statusPlantedIn": {
+    "description": "待处理里伏笔是在哪一章埋下的，接在名字后面的小字。",
+    "placeholders": {
+      "chapter": {
+        "type": "String",
+        "example": "第2章：井沿"
+      }
+    }
+  },
+  "editorMarkPay": "记为回收…",
+  "editorSeeMark": "查看伏笔",
+  "editorBuryTitle": "记为伏笔，填写备注",
+  "editorBuryHint": "例如：他为什么突然改口",
+  "editorBuryLabel": "伏笔备注",
+  "editorPayTitle": "选择要回收的伏笔",
+  "editorPayHint": "搜索备注或原句",
+  "editorPayLabel": "查找伏笔",
+  "editorNoMatch": "没有匹配的伏笔",
+  "editorNoMarks": "暂无已埋下的伏笔。请先选中一句，右键选择「记为伏笔」。",
+  "editorMetaPaid": "{title} · 已回收",
+  "@editorMetaPaid": {
+    "description": "选择要回收的伏笔时，已回收那一条的小字。",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "example": "第2章：井沿"
+      }
+    }
+  },
+  "editorMetaBefore": "{title} · {count} 章前埋下",
+  "@editorMetaBefore": {
+    "description": "选择要回收的伏笔时，埋在前面几章的那一条的小字。",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "example": "第2章：井沿"
+      },
+      "count": {
+        "type": "int",
+        "example": "84"
+      }
+    }
+  },
+  "editorMetaHere": "本章埋下",
+  "editorMetaHerePaid": "本章 · 已回收",
+  "editorSelectFirst": "请先在正文中选中回收伏笔的段落",
+  "commonConfirm": "确定",
+  "paneTabHooks": "伏笔",
+  "@paneTabHooks": {
+    "description": "右栏标签：伏笔。"
+  },
+  "notesKindHook": "伏笔 · 在此埋下",
+  "notesKindHookPaid": "伏笔 · 在此埋下，已回收",
+  "notesKindPayoff": "伏笔 · 在此回收",
+  "notesPlanted": "埋在{chapter}",
+  "@notesPlanted": {
+    "description": "批注里说明设定或伏笔在哪一章。",
+    "placeholders": {
+      "chapter": {
+        "type": "String",
+        "example": "第1章：巷口"
+      }
+    }
+  },
+  "hooksSelectFirst": "请先在正文中选中要关联的句子",
+  "hooksLost": "原句已删",
+  "hooksDone": "已回收",
+  "hooksPlanted": "埋在「{chapter}」",
+  "@hooksPlanted": {
+    "description": "伏笔埋在哪一章。",
+    "placeholders": {
+      "chapter": {
+        "type": "String",
+        "example": "第86章：档案室"
+      }
+    }
+  },
+  "hooksPlantedGap": "埋在「{chapter}」，已过 {count} 章",
+  "@hooksPlantedGap": {
+    "description": "伏笔埋在哪一章，离现在过了几章。",
+    "placeholders": {
+      "chapter": {
+        "type": "String",
+        "example": "第86章：档案室"
+      },
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "hooksAlreadyPaid": "「{chapter}」里已有一处回收",
+  "@hooksAlreadyPaid": {
+    "description": "选择要回收的伏笔时，那一章里已经有一处回收。",
+    "placeholders": {
+      "chapter": {
+        "type": "String",
+        "example": "第87章：停电"
+      }
+    }
+  },
+  "hooksDrop": "放弃伏笔",
+  "hooksCancelPayoff": "取消回收",
+  "hooksRestore": "恢复伏笔",
+  "hooksDelete": "删除伏笔",
+  "hooksAll": "全部伏笔",
+  "hooksNote": "备注",
+  "hooksEditNote": "修改伏笔备注",
+  "hooksEditNoteBtn": "修改备注",
+  "hooksLostIn": "「{chapter}」里的原句已删除",
+  "@hooksLostIn": {
+    "description": "原句删了的伏笔，它原来在哪一章。",
+    "placeholders": {
+      "chapter": {
+        "type": "String",
+        "example": "第86章：档案室"
+      }
+    }
+  },
+  "hooksUnpaid": "未回收",
+  "hooksSelectPayoff": "请先在正文中选中回收的段落",
+  "hooksMarkPaid": "记为回收",
+  "hooksPaidIn": "回收在「{chapter}」，相隔 {count} 章",
+  "@hooksPaidIn": {
+    "description": "已回收的伏笔，回收在哪一章、与埋下相隔几章。",
+    "placeholders": {
+      "chapter": {
+        "type": "String",
+        "example": "第87章：停电"
+      },
+      "count": {
+        "type": "int",
+        "example": "1"
+      }
+    }
+  },
+  "hooksSelectNew": "请先在正文中选中新的句子",
+  "hooksReplaceQuote": "更换原句",
+  "hooksNoneHere": "此处暂无伏笔",
+  "hooksEmpty": "暂无伏笔",
+  "hooksEmptyHow": "在正文中选中一句，右键选择「记为伏笔」",
+  "hooksLong": "久未回收",
+  "hooksNoneOpen": "没有未回收的伏笔",
+  "hooksSearch": "搜索伏笔",
+  "settingsLateAfter": "超过多少章算久未回收",
+  "settingsLateLess": "减少 5 章",
+  "settingsLateMore": "增加 5 章",
+  "settingsLateChapters": "{count} 章",
+  "@settingsLateChapters": {
+    "description": "伏笔「久未回收」的章数。",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "20"
+      }
+    }
+  },
+  "settingsLateNow": "当前有 {count} 个伏笔久未回收。",
+  "@settingsLateNow": {
+    "description": "伏笔页的说明：现在有几个久未回收。",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "modHooks": "伏笔",
+  "@modHooks": {
+    "description": "「功能」里一个模块的名字。"
+  },
+  "modHooksAbout": "记下伏笔，久了提醒回收",
+  "@modHooksAbout": {
+    "description": "「扩展」里：这个扩展是做什么的，一句话。"
+  },
+  "settingsMarkNames": "标出设定里的名字",
+  "modNames": "名字补全",
+  "@modNames": {
+    "description": "「功能」里一个模块的名字。"
+  },
+  "modNamesAbout": "打字时补全人名、地名",
+  "@modNamesAbout": {
+    "description": "「扩展」里：这个扩展是做什么的，一句话。"
+  },
+  "paneTabNotes": "批注",
+  "@paneTabNotes": {
+    "description": "右栏标签：页边的批注。"
+  },
+  "notesNone": "本章没有批注",
+  "notesOpenChapter": "打开一章后，这里列出它的批注",
+  "@notesOpenChapter": {
+    "description": "批注页没有打开章节时的空白说明。"
+  },
+  "modNotes": "批注",
+  "@modNotes": {
+    "description": "「功能」里一个模块的名字。"
+  },
+  "modNotesAbout": "在正文旁边写备注",
+  "@modNotesAbout": {
+    "description": "「扩展」里：这个扩展是做什么的，一句话。"
+  }
+}

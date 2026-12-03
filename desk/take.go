@@ -1,19 +1,21 @@
 package desk
 
-import (
-	"writer/ext"
-	"writer/ext/lore/loreapi"
-)
-
 func (a *App) openTake() {
-	if s, ok := ext.Lookup(a.extensions, loreapi.SelectionService); ok {
-		_ = ext.Guard(a.extensions, "lore", "lore.selection", s.OpenSelection)
+	if a.modules == nil {
+		return
+	}
+	if st := a.modules.Story(); st != nil {
+		_ = a.modules.Guard("story", "story.selection", st.OpenSelectionTake)
 	}
 }
+
 func (a *App) takeOpen() bool {
-	if s, ok := ext.Lookup(a.extensions, loreapi.SelectionService); ok {
+	if a.modules == nil {
+		return false
+	}
+	if st := a.modules.Story(); st != nil {
 		var open bool
-		_ = ext.Guard(a.extensions, "lore", "lore.selection", func() { open = s.SelectionOpen() })
+		_ = a.modules.Guard("story", "story.selection", func() { open = st.SelectionTakeOpen() })
 		return open
 	}
 	return false

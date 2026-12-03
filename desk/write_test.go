@@ -12,10 +12,9 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"writer/desk/exportfmt"
 	"writer/desk/kit"
 	"writer/editor"
-	exportext "writer/ext/export"
-	"writer/ext/export/format"
 	"writer/locales"
 	"writer/workspace"
 )
@@ -204,11 +203,11 @@ func TestExportTheWork(t *testing.T) {
 	if err == nil {
 		err = json.Unmarshal(data, &saved)
 	}
-	var got exportext.Choices
+	var got exportChoices
 	if err == nil {
 		err = json.Unmarshal(saved.ModuleSettings["export.choices"], &got)
 	}
-	if err != nil || got != (exportext.Choices{Options: format.Options{Prose: true, Outline: true, Setting: true, Text: true}, Pen: "雨声"}) {
+	if err != nil || got != (exportChoices{Options: exportfmt.Options{Prose: true, Outline: true, Setting: true, Text: true}, Pen: "雨声"}) {
 		t.Fatalf("this machine keeps %+v %v", got, err)
 	}
 
@@ -237,7 +236,7 @@ func TestAWorkNewHereOpensOnItsProse(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(root, ".inkgo")); err != nil {
 		t.Fatal(err)
 	}
-	b := newApp(a.ai.ConfigFile())
+	b := newApp(a.configFile)
 	if err := b.Open(root); err != nil {
 		t.Fatal(err)
 	}
@@ -343,7 +342,7 @@ func TestWritingSwitchesKeepAsTicked(t *testing.T) {
 		t.Fatal("automatic continuation was not applied")
 	}
 	raw, err := os.ReadFile(filepath.Join(a.Store.Root(), ".inkgo", "state.json"))
-	if err != nil || !strings.Contains(string(raw), "continue.automatic") {
+	if err != nil || !strings.Contains(string(raw), "continue_auto") {
 		t.Fatal(string(raw), err)
 	}
 }

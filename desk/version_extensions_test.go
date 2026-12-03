@@ -4,42 +4,46 @@ import (
 	"slices"
 	"testing"
 	"time"
-	"writer/ext/propose"
 
 	"github.com/egoist/mygo/ui"
-	"writer/ext"
-	"writer/ext/find/findapi"
-	"writer/ext/hostapi"
 	"writer/workspace"
 )
 
 func TestDisabledFileExtensionsRemoveOnlyTheirCommandsAndOverlays(t *testing.T) {
-	for _, id := range []string{"snaps", "trash"} {
-		for _, book := range []bool{false, true} {
-			t.Run(id+map[bool]string{false: "Local", true: "Book"}[book], func(t *testing.T) {
-				a, tt, _ := writingFixture(t, "正文")
-				if id == "snaps" {
-					a.openSnapshots()
-				} else {
-					a.openTrash()
-				}
-				a.setExtension(id, false, book)
-				tt.Frame()
-				for _, c := range a.extensionCommands() {
-					if len(c.id) > len(id) && c.id[:len(id)+1] == id+"." {
-						t.Fatal("command survived", c.id)
-					}
-				}
-				for _, c := range ext.Items(a.extensions, hostapi.Overlays) {
-					if c.Owner == id {
-						t.Fatal("overlay survived", c.ID)
-					}
-				}
-				if a.extensions.Ledger(id).State == ext.On {
-					t.Fatal("still on")
-				}
-			})
+	a, tt, _ := writingFixture(t, "正文")
+	a.openSnapshots()
+	a.setExtension("snaps", false, false)
+	tt.Frame()
+	for _, c := range a.moduleCommands() {
+		if c.id == "snaps" || len(c.id) > 6 && c.id[:6] == "snaps." {
+			t.Fatal("command survived", c.id)
 		}
+	}
+	for _, c := range a.modViews.overlay {
+		if c.value.ID == "snaps" {
+			t.Fatal("overlay survived", c.value.ID)
+		}
+	}
+	for _, book := range []bool{false, true} {
+		t.Run(map[bool]string{false: "Local", true: "Book"}[book], func(t *testing.T) {
+			b, bt, _ := writingFixture(t, "正文")
+			b.openSnapshots()
+			b.setExtension("backup", false, book)
+			bt.Frame()
+			for _, c := range b.moduleCommands() {
+				if c.owner == "backup" {
+					t.Fatal("command survived", c.id)
+				}
+			}
+			for _, c := range b.modViews.overlay {
+				if c.owner == "backup" {
+					t.Fatal("overlay survived", c.value.ID)
+				}
+			}
+			if b.modules.Enabled("backup") {
+				t.Fatal("still on")
+			}
+		})
 	}
 }
 
@@ -59,16 +63,15 @@ func TestSnapshotsOffStillTakesSnapshotsOnSaveAndProposalAcceptance(t *testing.T
 	if len(proposeOf(a).Props) == 0 {
 		t.Fatal("no proposal")
 	}
-	proposeOf(a).TakeProps([]*propose.Proposal{proposeOf(a).Props[0]})
+	proposeOf(a).TakeProps(proposeOf(a).Props[:1])
 	snaps, err = a.Store.Snapshots(id)
 	if err != nil || !slices.ContainsFunc(snaps, func(s workspace.Snapshot) bool { return s.Reason == workspace.SnapAI }) {
 		t.Fatal(snaps, err)
 	}
 }
 
-func TestTrashOffStillMovesTreeNodesIntoCoreTrash(t *testing.T) {
+func TestCoreTrashMovesTreeNodesIntoCoreTrash(t *testing.T) {
 	a, tt, id := writingFixture(t, "正文")
-	a.setExtension("trash", false, false)
 	if err := tt.RightClick("章节-第一章"); err != nil {
 		t.Fatal(err)
 	}
@@ -85,44 +88,17 @@ func TestTrashOffStillMovesTreeNodesIntoCoreTrash(t *testing.T) {
 	}
 }
 
-func TestFindOffClosesBarAndRemovesKeysMenusToolsAndProsePoint(t *testing.T) {
-	for _, book := range []bool{false, true} {
-		t.Run(map[bool]string{false: "Local", true: "Book"}[book], func(t *testing.T) {
-			a, tt, _ := writingFixture(t, "林晚")
-			tt.Key(ui.Cmd, ui.KeyF)
-			tt.Frame()
-			if !findOf(a).Finding {
-				t.Fatal("not open")
-			}
-			a.setExtension("find", false, book)
-			tt.Frame()
-			if findOf(a).Finding || tt.HasText("替换为") {
-				t.Fatal("bar survived")
-			}
-			for _, c := range a.commandList() {
-				if c.name(a) == "查找替换" {
-					t.Fatal("command survived")
-				}
-			}
-			for _, r := range a.editCommands() {
-				if r.id == "find.find" {
-					t.Fatal("menu survived")
-				}
-			}
-			for _, i := range ext.Items(a.extensions, hostapi.Tools) {
-				if i.Owner == "find" {
-					t.Fatal("tool survived")
-				}
-			}
-			if hasOwner(ext.Items(a.extensions, hostapi.BeforeProse), "find") || hasOwner(ext.Items(a.extensions, hostapi.WritingKeys), "find") {
-				t.Fatal("points survived")
-			}
-			tt.Key(ui.Cmd, ui.KeyF)
-			tt.Frame()
-			if findOf(a).Finding {
-				t.Fatal("key survived")
-			}
-		})
+func TestCoreFindBarOpensAndClosesCleanly(t *testing.T) {
+	a, tt, _ := writingFixture(t, "林晚")
+	tt.Key(ui.Cmd, ui.KeyF)
+	tt.Frame()
+	if !findOf(a).Finding {
+		t.Fatal("not open")
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if findOf(a).Finding || tt.HasText("替换为") {
+		t.Fatal("bar did not close")
 	}
 }
 
@@ -140,54 +116,32 @@ func renameForFindReview(t *testing.T, a *App, tt *ui.Tester) {
 	}
 }
 
-func TestFindOffHidesLoreReplacementButKeepsOldNameAndSearchCounting(t *testing.T) {
-	for _, book := range []bool{false, true} {
-		t.Run(map[bool]string{false: "Local", true: "Book"}[book], func(t *testing.T) {
-			a, tt, id := writingFixture(t, "林晚走了，林晚回来了。")
-			a.setExtension("find", false, book)
-			renameForFindReview(t, a, tt)
-			if _, ok := tt.Find("将旧名替换为新名"); ok {
-				t.Fatal("disabled replacement link visible")
-			}
-			if _, ok := tt.Find("保留旧名"); !ok {
-				t.Fatal("keep-old action missing")
-			}
-			if n := (extensionHost{a}).CountText("林晚"); n != 2 {
-				t.Fatal("host search unavailable", n)
-			}
-			if _, ok := ext.Lookup(a.extensions, findapi.ReplacementService); ok {
-				t.Fatal("disabled find service available")
-			}
-			if a.extensions.Ledger("lore").State != ext.On {
-				t.Fatal("optional consumer stopped")
-			}
-			ch, err := a.Store.ReadChapter(id)
-			if err != nil || ch.Text != "林晚走了，林晚回来了。" || shownEditor(a).Doc.String() != ch.Text {
-				t.Fatal("prose changed without confirmation", ch, err)
-			}
-			// The optional ref updates without restarting lore or losing its rename notice.
-			a.setExtension("find", true, book)
-			tt.Frame()
-			if _, ok := tt.Find("将旧名替换为新名"); !ok {
-				t.Fatal("review link did not return")
-			}
-			a.setExtension("find", false, book)
-			tt.Frame()
-			if _, ok := tt.Find("将旧名替换为新名"); ok {
-				t.Fatal("review link survived second disable")
-			}
-			click(t, tt, "保留旧名")
-			if lorePanel(a).RenameCount() != 0 || findOf(a).Finding {
-				t.Fatal("keep-old opened find or kept notice")
-			}
-			if shownEditor(a).Doc.String() != ch.Text {
-				t.Fatal("keep-old changed prose")
-			}
-		})
+func TestLoreReplacementKeepOldKeepsProseAndSearchCounting(t *testing.T) {
+	a, tt, id := writingFixture(t, "林晚走了，林晚回来了。")
+	renameForFindReview(t, a, tt)
+	if _, ok := tt.Find("将旧名替换为新名"); !ok {
+		t.Fatal("replacement link missing")
+	}
+	if _, ok := tt.Find("保留旧名"); !ok {
+		t.Fatal("keep-old action missing")
+	}
+	if n := (deskHost{a}).CountText("林晚"); n != 2 {
+		t.Fatal("host search unavailable", n)
+	}
+	ch, err := a.Store.ReadChapter(id)
+	if err != nil || ch.Text != "林晚走了，林晚回来了。" || shownEditor(a).Doc.String() != ch.Text {
+		t.Fatal("prose changed without confirmation", ch, err)
+	}
+	click(t, tt, "保留旧名")
+	if lorePanel(a).RenameCount() != 0 || findOf(a).Finding {
+		t.Fatal("keep-old opened find or kept notice")
+	}
+	if shownEditor(a).Doc.String() != ch.Text {
+		t.Fatal("keep-old changed prose")
 	}
 }
 
-func TestLoreReplacementOpensOptionalFindReviewAndWaitsForConfirmation(t *testing.T) {
+func TestLoreReplacementOpensCoreFindReviewAndWaitsForConfirmation(t *testing.T) {
 	a, tt, id := writingFixture(t, "林晚走了，林晚回来了。")
 	renameForFindReview(t, a, tt)
 	click(t, tt, "将旧名替换为新名")
@@ -211,27 +165,6 @@ func TestLoreReplacementOpensOptionalFindReviewAndWaitsForConfirmation(t *testin
 	}
 }
 
-func TestLoreRecordsOptionalFindDependencyAndReplacementServiceUse(t *testing.T) {
-	a, tt, _ := writingFixture(t, "正文")
-	for _, on := range []bool{true, false, true} {
-		a.setExtension("find", on, false)
-		tt.Frame()
-		l := a.extensions.Ledger("lore")
-		if !slices.Contains(l.Optional, ext.Dependency{ID: "find", Active: on}) {
-			t.Fatal("optional dependency missing", l.Optional)
-		}
-		if !slices.Contains(l.Uses, ext.ServiceUse{Key: string(findapi.ReplacementService), Optional: true}) {
-			t.Fatal("optional service use missing", l.Uses)
-		}
-		if l.State != ext.On {
-			t.Fatal("lore depends on find being active")
-		}
-		if !slices.Contains(a.extensions.Ledger("find").Provides, string(findapi.ReplacementService)) {
-			t.Fatal("find service missing from ledger")
-		}
-	}
-}
-
 func TestExportUsesSnapshotAnchorWhenPresentAndOrderWhenMissing(t *testing.T) {
 	a, _, _ := writingFixture(t, "正文")
 	for _, on := range []bool{true, false, true} {
@@ -240,7 +173,7 @@ func TestExportUsesSnapshotAnchorWhenPresentAndOrderWhenMissing(t *testing.T) {
 		for _, r := range a.fileCommands() {
 			ids = append(ids, r.id)
 		}
-		at := slices.Index(ids, "export.open")
+		at := slices.Index(ids, "export")
 		if at < 0 || at >= slices.Index(ids, "file-organize-separator") {
 			t.Fatal(ids)
 		}
@@ -254,16 +187,11 @@ func TestExportUsesSnapshotAnchorWhenPresentAndOrderWhenMissing(t *testing.T) {
 	}
 }
 
-func TestVersionExtensionsDeclareContributionsAndHostServicesOnLedger(t *testing.T) {
+func TestVersionExtensionsDeclareContributionsOnLedger(t *testing.T) {
 	a, _, _ := writingFixture(t, "正文")
-	for id, n := range map[string]int{"snaps": 2, "trash": 2, "find": 6} {
-		l := a.extensions.Ledger(id)
-		if len(l.Contributions) != n {
-			t.Fatal(id, l.Contributions)
-		}
-		if len(l.Uses) == 0 {
-			t.Fatal(id, "no host services recorded")
-		}
+	v := a.modViews.moduleViews["backup"]
+	if len(v.adds) == 0 {
+		t.Fatal("backup", v.adds)
 	}
 }
 
@@ -271,7 +199,7 @@ func TestRestoreServicesRefreshEditorTreeCountsAndKeepSelectedTab(t *testing.T) 
 	a, tt, id := writingFixture(t, "第一版。")
 	before, _ := a.Store.Snapshots(id)
 	shownEditor(a).Insert("后来")
-	if err := (extensionHost{a}).RestoreSnapshot(before[0], "第一版。"); err != nil {
+	if err := (deskHost{a}).RestoreSnapshot(before[0], "第一版。"); err != nil {
 		t.Fatal(err)
 	}
 	if shownEditor(a).Doc.String() != "第一版。" || a.write.node != id {
@@ -286,7 +214,7 @@ func TestRestoreServicesRefreshEditorTreeCountsAndKeepSelectedTab(t *testing.T) 
 	}
 	n, _ := a.book.Tree().Node(two)
 	a.trashNode(n)
-	if err = (extensionHost{a}).RestoreTrash(two); err != nil {
+	if err = a.book.RestoreChapter(two); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := a.book.Tree().Node(two); !ok {
@@ -296,7 +224,7 @@ func TestRestoreServicesRefreshEditorTreeCountsAndKeepSelectedTab(t *testing.T) 
 		t.Fatal("counts or selected tab stale")
 	}
 	a.trashNode(n)
-	if err = (extensionHost{a}).PurgeTrash(two); err != nil {
+	if err = a.book.PurgeChapter(two); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

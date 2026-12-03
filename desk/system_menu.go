@@ -22,16 +22,21 @@ type systemMenuQueue struct {
 	ids []string
 }
 
-var systemCommands = []struct {
+func systemCommandRows() []struct {
 	id  string
 	cmd *command
-}{
-	{"settings", cmdSettings}, {"new-chapter", cmdNewChapter}, {"new-folder", cmdNewFolder},
-	{"save", cmdSave},
-	{"undo", cmdUndo}, {"redo", cmdRedo},
-	{"rename", cmdRename},
-	{"side", cmdSide}, {"pane", cmdPane},
-	{"zoom-in", cmdZoomIn}, {"zoom-out", cmdZoomOut}, {"zoom-reset", cmdZoomReset}, {"shortcuts", cmdHelp},
+} {
+	return []struct {
+		id  string
+		cmd *command
+	}{
+		{"settings", cmdSettings}, {"new-chapter", cmdNewChapter}, {"new-folder", cmdNewFolder},
+		{"save", cmdSave}, {"export", cmdExport}, {"categories", cmdCategories}, {"trash", cmdTrash},
+		{"undo", cmdUndo}, {"redo", cmdRedo},
+		{"find", cmdFind}, {"rename", cmdRename},
+		{"side", cmdSide}, {"pane", cmdPane}, {"focus", cmdFocus},
+		{"zoom-in", cmdZoomIn}, {"zoom-out", cmdZoomOut}, {"zoom-reset", cmdZoomReset}, {"shortcuts", cmdHelp},
+	}
 }
 
 // systemAccelerator writes the command's macOS key as mygo's menus take it
@@ -67,7 +72,7 @@ func systemMenuOwns(cmd *command) bool {
 	if cmd.systemMenu {
 		return systemAccelerator(cmd) != ""
 	}
-	for _, entry := range systemCommands {
+	for _, entry := range systemCommandRows() {
 		if entry.cmd == cmd {
 			return systemAccelerator(cmd) != ""
 		}
@@ -109,8 +114,6 @@ func (a *App) SystemMenu() []SystemMenuItem {
 	var view []SystemMenuItem
 	for _, entry := range a.viewCommands() {
 		switch entry.id {
-		case "focus":
-			continue
 		case "view-zoom-separator", "view-look-separator":
 			view = append(view, sep(entry.id))
 		case "zoom-label":
@@ -124,9 +127,6 @@ func (a *App) SystemMenu() []SystemMenuItem {
 	}
 	var file []SystemMenuItem
 	for _, entry := range a.fileCommands() {
-		if entry.id == "categories" {
-			continue
-		}
 		if entry.cmd == nil {
 			file = append(file, sep(entry.id))
 		} else {
@@ -154,13 +154,6 @@ func (a *App) SystemMenu() []SystemMenuItem {
 	}
 }
 
-// QueueSystemMenu may be called on the main thread. It retains no frame objects.
-func (a *App) QueueSystemMenu(id string) {
-	a.nativeMenu.mu.Lock()
-	a.nativeMenu.ids = append(a.nativeMenu.ids, id)
-	a.nativeMenu.mu.Unlock()
-}
-
 func (a *App) systemMenuAct() {
 	a.nativeMenu.mu.Lock()
 	ids := a.nativeMenu.ids
@@ -184,5 +177,3 @@ func (a *App) systemMenuAct() {
 		}
 	}
 }
-
-func (a *App) systemCommands() []namedCommand { a.syncExtensions(); return a.extViews.system }

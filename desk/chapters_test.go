@@ -15,7 +15,7 @@ func TestReopenWhereLeft(t *testing.T) {
 	root := a.Store.Root()
 	reopen := func() *App {
 		a.Close()
-		b := newApp(a.ai.ConfigFile())
+		b := newApp(a.configFile)
 		if err := b.Open(root); err != nil {
 			t.Fatal(err)
 		}

@@ -6,19 +6,18 @@ import (
 	"os"
 	"testing"
 	"writer/desk/kit"
-	"writer/ext/ai/aiapi"
-	"writer/ext/ai/aitext"
-	discussion "writer/ext/talk/engine"
-	"writer/ext/talk/talktext"
 	"writer/locales"
-	"writer/model"
+	"writer/modules"
+	"writer/modules/ai/aitext"
+	discussion "writer/modules/ai/engine"
+	"writer/modules/ai/model"
 )
 
 func TestErrorTranslatorsAreCalledInOrder(t *testing.T) {
 	sentinel := errors.New("injected")
 	calls := 0
-	a := &App{ErrorText: []ErrorTranslator{func(err error, _ func(error) string) (string, bool) { calls++; return "ignored", false }, func(err error, _ func(error) string) (string, bool) { calls++; return "translated", err == sentinel }, func(error, func(error) string) (string, bool) { t.Fatal("called after match"); return "", false }}}
-	if got := a.errText(&aiapi.SetupError{Err: sentinel}); got != "translated" || calls != 2 {
+	a := &App{Shell: Shell{ErrorText: []ErrorTranslator{func(err error, _ func(error) string) (string, bool) { calls++; return "ignored", false }, func(err error, _ func(error) string) (string, bool) { calls++; return "translated", err == sentinel }, func(error, func(error) string) (string, bool) { t.Fatal("called after match"); return "", false }}}}
+	if got := a.errText(&modules.SetupError{Err: sentinel}); got != "translated" || calls != 2 {
 		t.Fatalf("%q, calls %d", got, calls)
 	}
 }
@@ -34,7 +33,7 @@ func TestErrorWrappersUseTheSameTranslatorChain(t *testing.T) {
 		want string
 	}{
 		{openBookError{book: "Book", err: model.ErrKeyNewline}, locales.AppOpenBookFailed("Book", aitext.SettingsKeyNewline())},
-		{extensionFailedError{name: func() string { return "AI" }, err: wrapped}, locales.ExtFailed("AI", talktext.ChatReplyError(aitext.SettingsModelNumbers("x")))},
+		{moduleFailedError{name: func() string { return "AI" }, err: wrapped}, locales.ExtFailed("AI", aitext.ChatReplyError(aitext.SettingsModelNumbers("x")))},
 		{&model.ConfigError{Op: "read", Err: os.ErrPermission}, aitext.SettingsConfigRead(os.ErrPermission.Error())},
 	} {
 		if got := a.errText(tc.err); got != tc.want {
@@ -44,7 +43,7 @@ func TestErrorWrappersUseTheSameTranslatorChain(t *testing.T) {
 }
 
 func TestUnknownErrorsKeepOriginalText(t *testing.T) {
-	a := &App{ErrorText: []ErrorTranslator{aitext.Translate}}
+	a := &App{Shell: Shell{ErrorText: []ErrorTranslator{aitext.Translate}}}
 	for _, err := range []error{errors.New("unknown failure"), os.ErrPermission} {
 		if a.errText(err) != err.Error() {
 			t.Fatal(err)
@@ -56,7 +55,7 @@ func TestUnknownErrorsKeepOriginalText(t *testing.T) {
 }
 
 func TestStatusTranslationSurvivesClearAndDeduplicatesShownText(t *testing.T) {
-	a := &App{ErrorText: []ErrorTranslator{aitext.Translate}}
+	a := &App{Shell: Shell{ErrorText: []ErrorTranslator{aitext.Translate}}}
 	s := kit.Status{Translate: a.errText}
 	s.Clear()
 	s.Fail(model.ErrKeyNewline)

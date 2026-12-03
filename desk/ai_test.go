@@ -13,14 +13,13 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	aimod "writer/ext/ai"
-	"writer/ext/draft/drafttext"
 
 	"github.com/egoist/mygo/ui"
-	"writer/ai"
-	"writer/ext/ai/aiapi"
-	"writer/inference"
-	"writer/model"
+	aimod "writer/modules/ai"
+	"writer/modules/ai/aitext"
+	"writer/modules/ai/backend"
+	"writer/modules/ai/inference"
+	"writer/modules/ai/model"
 	"writer/workspace"
 )
 
@@ -205,14 +204,14 @@ func penWith(a *App, f model.Completer) { penWithin(a, f, model.Builtin("deepsee
 
 // penWithin is penWith with a model of the limits m.
 func penWithin(a *App, f model.Completer, m model.Model) {
-	_, writ := (extensionHost{a}).ModelSelections()
-	if err := (extensionHost{a}).SaveModelSelections(workspace.Selection{Provider: "deepseek", Model: "deepseek-flash", Effort: string(model.EffortHigh)}, writ); err != nil {
+	_, writ := (deskHost{a}).ModelSelections()
+	if err := (deskHost{a}).SaveModelSelections(workspace.Selection{Provider: "deepseek", Model: "deepseek-flash", Effort: string(model.EffortHigh)}, writ); err != nil {
 		panic(err)
 	}
 	aiOf(a).Open = func(workspace.Selection, *workspace.Store) (inference.Model, error) {
 		return inference.Model{Model: m, Completer: f, Name: "deepseek/deepseek-flash", Effort: model.EffortHigh}, nil
 	}
-	continueViews[a].Invalidate() // build the editors' writer again
+	predictOf(a).Invalidate() // build the editors' writer again
 }
 
 func until(t *testing.T, tt *ui.Tester, what string, ok func() bool) {
@@ -383,7 +382,7 @@ func TestDraftOverWhatIsThere(t *testing.T) {
 		}
 		tt.Frame()
 		if want == "replace" {
-			if err := tt.Click(drafttext.DraftOverwrite()); err != nil {
+			if err := tt.Click(aitext.DraftOverwrite()); err != nil {
 				t.Fatal(err, tt.Texts())
 			}
 			tt.Frame()
@@ -762,13 +761,13 @@ func TestSavingAServiceRemakesThePredictingWriter(t *testing.T) {
 		made++
 		return inference.Model{}, errors.New("没有模型")
 	}
-	continueViews[a].Invalidate()
+	predictOf(a).Invalidate()
 	tt.Frame()
 	tt.Frame()
 	if made != 1 {
 		t.Fatalf("made %d times before anything changed", made)
 	}
-	aiViewOf(a).ServiceForm.Provider = aiapi.Provider{ID: "local", Name: "本机", Protocol: "chat", BaseURL: "http://127.0.0.1:1234/v1"}
+	aiViewOf(a).ServiceForm.Provider = backend.Provider{ID: "local", Name: "本机", Protocol: "chat", BaseURL: "http://127.0.0.1:1234/v1"}
 	aiViewOf(a).ServiceForm.Limits = []aimod.LimitRow{{ID: "m1", Window: "32K", Output: "4096", At: "80"}}
 	if err := aiViewOf(a).SaveProvider(); err != nil {
 		t.Fatal(err)
@@ -825,9 +824,9 @@ func TestKeepPenBuildsOnlyInChangedFrames(t *testing.T) {
 	a, tt, _ := writingFixture(t, "")
 	penWith(a, &stream{})
 	tt.Frame()
-	s := &spy{Backend: a.ai}
-	a.ai = s
-	continueViews[a].SetBackend(s)
+	s := &spy{Backend: aiModOf(a).Backend()}
+	aiModOf(a).SetBackend(s)
+	predictOf(a).SetBackend(s)
 	frames := func(want int) {
 		t.Helper()
 		tt.Frame()
@@ -837,12 +836,12 @@ func TestKeepPenBuildsOnlyInChangedFrames(t *testing.T) {
 		}
 	}
 	frames(0)
-	continueViews[a].Invalidate()
+	predictOf(a).Invalidate()
 	if len(s.heard()) != 0 {
 		t.Fatal("invalidation built the pen")
 	}
 	frames(1)
-	disc, writ := (extensionHost{a}).ModelSelections()
+	disc, writ := (deskHost{a}).ModelSelections()
 	for i, change := range []func(){
 		func() { writ = workspace.Selection{Provider: "deepseek", Model: "deepseek-flash"} },
 		func() { writ.Model = "other" },
@@ -853,36 +852,38 @@ func TestKeepPenBuildsOnlyInChangedFrames(t *testing.T) {
 		func() { disc.Effort = "low" },
 	} {
 		change()
-		if err := (extensionHost{a}).SaveModelSelections(disc, writ); err != nil {
+		if err := (deskHost{a}).SaveModelSelections(disc, writ); err != nil {
 			t.Fatal(err)
 		}
 		frames(i + 2)
 	}
-	if err := s.Backend.SaveProvider(aiapi.Provider{ID: "local", Name: "Local", BaseURL: "http://127.0.0.1:1/v1", Protocol: "chat"}); err != nil {
+	if err := s.Backend.SaveProvider(backend.Provider{ID: "local", Name: "Local", BaseURL: "http://127.0.0.1:1/v1", Protocol: "chat"}); err != nil {
 		t.Fatal(err)
 	}
 	frames(9)
 	a.turnAI(!(true))
 	frames(9)
-	if continueViews[a].Writer.Load() != nil || continueViews[a].Err != nil {
+	if predictOf(a).Writer.Load() != nil || predictOf(a).Err != nil {
 		t.Fatal("the disabled pen survived")
 	}
 	a.turnAI(!(false))
+	aiModOf(a).SetBackend(s)
+	predictOf(a).SetBackend(s)
 	frames(10)
 }
 
 func TestKeepPenBuildsAnEmptyConfigurationOnce(t *testing.T) {
 	a, tt, _ := writingFixture(t, "")
-	s := &spy{Backend: ai.New("")}
-	a.ai = s
-	continueViews[a].SetBackend(s)
-	continueViews[a].Invalidate()
+	s := &spy{Backend: backend.New("")}
+	aiModOf(a).SetBackend(s)
+	predictOf(a).SetBackend(s)
+	predictOf(a).Invalidate()
 	tt.Frame()
 	tt.Frame()
-	if len(s.heard()) != 1 || continueViews[a].Writer.Load() != nil || continueViews[a].Err == nil {
-		t.Fatal(s.heard(), continueViews[a].Err)
+	if len(s.heard()) != 1 || predictOf(a).Writer.Load() != nil || predictOf(a).Err == nil {
+		t.Fatal(s.heard(), predictOf(a).Err)
 	}
-	continueViews[a].Invalidate()
+	predictOf(a).Invalidate()
 	if len(s.heard()) != 1 {
 		t.Fatal("invalidation rebuilt the failed pen")
 	}
@@ -893,10 +894,12 @@ func TestKeepPenBuildsAnEmptyConfigurationOnce(t *testing.T) {
 	}
 	a.turnAI(!(true))
 	tt.Frame()
-	if continueViews[a].Err != nil || continueViews[a].Writer.Load() != nil {
-		t.Fatal("the disabled pen survived", continueViews[a].Err)
+	if predictOf(a).Err != nil || predictOf(a).Writer.Load() != nil {
+		t.Fatal("the disabled pen survived", predictOf(a).Err)
 	}
 	a.turnAI(!(false))
+	aiModOf(a).SetBackend(s)
+	predictOf(a).SetBackend(s)
 	tt.Frame()
 	tt.Frame()
 	if len(s.heard()) != 3 {

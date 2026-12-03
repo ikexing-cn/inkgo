@@ -1,35 +1,33 @@
 package desk
 
 import (
-	"writer/ext"
-	"writer/ext/lore/loreapi"
+	"writer/modules"
 	"writer/workspace"
 )
 
-func (a *App) entryNavigation(run func(loreapi.EntryNavigation)) bool {
-	if a.extensions == nil {
+func (a *App) entryNavigation(run func(modules.StoryAPI)) bool {
+	if a.modules == nil {
 		return false
 	}
-	service, ok := ext.Lookup(a.extensions, loreapi.EntryNavigationService)
-	if !ok || service.Navigation == nil {
+	st := a.modules.Story()
+	if st == nil || !st.LoreEnabled() {
 		return false
 	}
-	return ext.Guard(a.extensions, service.Owner, "entry-navigation", func() { run(service.Navigation) }) == nil
+	return a.modules.Guard("story", "entry-navigation", func() { run(st) }) == nil
 }
 
 func (a *App) showEntry(e workspace.Entry) {
-	a.entryNavigation(func(n loreapi.EntryNavigation) { n.Open(e) })
+	a.entryNavigation(func(st modules.StoryAPI) { st.OpenEntry(e) })
 }
 
-func (a *App) seeName(id string) { a.entryNavigation(func(n loreapi.EntryNavigation) { n.Jump(id) }) }
+func (a *App) seeName(id string) {
+	a.entryNavigation(func(st modules.StoryAPI) { st.JumpEntry(id) })
+}
 
 func (a *App) entryNavigationAvailable() bool {
-	if a.extensions == nil {
+	if a.modules == nil {
 		return false
 	}
-	service, ok := ext.Lookup(a.extensions, loreapi.EntryNavigationService)
-	if !ok || service.Navigation == nil {
-		return false
-	}
-	return ext.Guard(a.extensions, service.Owner, "entry-navigation.available", func() {}) == nil
+	st := a.modules.Story()
+	return st != nil && st.LoreEnabled()
 }

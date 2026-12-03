@@ -5,16 +5,20 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"writer/ext"
+	"writer/modules"
+	"writer/modules/backup"
+	"writer/modules/extras"
+	"writer/modules/story"
 	"writer/workspace"
 )
 
 func TestApplicationBackupAssemblyAsksButTestAssemblyDoesNot(t *testing.T) {
+	prod := []modules.Module{story.New(), backup.New(true), extras.New()}
 	for _, tc := range []struct {
 		name string
-		mods []ext.Module
+		mods []modules.Module
 		ask  bool
-	}{{"production", modules, true}, {"tests", testModules(), false}} {
+	}{{"production", prod, true}, {"tests", testModules(), false}} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
 			dir := filepath.Join(root, "work")
@@ -35,7 +39,7 @@ func TestApplicationBackupAssemblyAsksButTestAssemblyDoesNot(t *testing.T) {
 			}
 			found := false
 			for _, m := range tc.mods {
-				if m.ID == "backup" {
+				if m.Meta().ID == "backup" {
 					found = true
 				}
 			}

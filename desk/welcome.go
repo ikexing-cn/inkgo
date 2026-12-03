@@ -7,14 +7,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"time"
 
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 	"writer/config"
 	"writer/desk/kit"
-	"writer/ext/ai/aiapi"
 	"writer/locales"
 	"writer/prefs"
 	"writer/shelf"
@@ -183,8 +181,9 @@ func (a *App) create() error {
 // else those of the work last opened, so the author does not choose the
 // same model again for each work. A service since removed is not carried.
 func (a *App) lastModels() (talk, pen workspace.Selection) {
+	ai := a.modules.AI()
 	known := func(sel workspace.Selection) bool {
-		return sel.Model != "" && slices.ContainsFunc(a.ai.Providers(), func(p aiapi.Provider) bool { return p.ID == sel.Provider })
+		return sel.Model != "" && ai != nil && ai.HasProvider(sel.Provider)
 	}
 	var paths []string
 	if a.Store != nil {

@@ -212,7 +212,7 @@ func load(root string) ([]catalog, error) {
 	if !slices.Contains(tags, source) {
 		return nil, fmt.Errorf("%s: <file>: missing source language", hostDir)
 	}
-	owners := map[string]string{}
+	hostOwners := map[string]string{}
 	for _, tag := range tags {
 		path := filepath.Join(hostDir, tag+".json")
 		entries, err := read(path)
@@ -221,102 +221,119 @@ func load(root string) ([]catalog, error) {
 		}
 		for _, e := range entries {
 			if !strings.HasPrefix(e.key, "@") {
-				owners[e.key] = path
+				hostOwners[e.key] = path
 			}
 		}
 	}
-	dirs, err := filepath.Glob(filepath.Join(root, "ext", "*", "*text"))
+	owners := cloneOwners(hostOwners)
+	dirs, err := filepath.Glob(filepath.Join(root, "modules", "*", "*text"))
 	if err != nil {
 		return nil, err
 	}
 	var catalogs []catalog
 	for _, dir := range dirs {
-		id := filepath.Base(filepath.Dir(dir))
-		if filepath.Base(dir) != id+"text" || !token.IsIdentifier(id+"text") || !keyPattern.MatchString(id) {
-			return nil, fmt.Errorf("%s: <directory>: expected ext/%s/%stext", dir, id, id)
-		}
-		langs, err := languageFiles(dir)
+		cat, err := loadCatalog(dir, "modules", tags, owners)
 		if err != nil {
 			return nil, err
-		}
-		if !slices.Equal(tags, langs) {
-			return nil, fmt.Errorf("%s: <languages>: got %v, want %v", dir, langs, tags)
-		}
-		path := filepath.Join(dir, source+".json")
-		entries, err := read(path)
-		if err != nil {
-			return nil, err
-		}
-		metas := map[string]json.RawMessage{}
-		for _, e := range entries {
-			metas[e.key] = e.raw
-		}
-		cat := catalog{dir: dir, id: id}
-		names := map[string]bool{"Catalog": true, "Messages": true, "In": true}
-		for _, e := range entries {
-			if strings.HasPrefix(e.key, "@") {
-				continue
-			}
-			if !keyPattern.MatchString(e.key) {
-				return nil, fmt.Errorf("%s: %s: invalid key", path, e.key)
-			}
-			name := functionName(e.key)
-			if names[name] {
-				return nil, fmt.Errorf("%s: %s: generated name collision", path, e.key)
-			}
-			names[name] = true
-			if owner := owners[e.key]; owner != "" {
-				return nil, fmt.Errorf("%s: %s: duplicate key also in %s", path, e.key, owner)
-			}
-			owners[e.key] = path
-			desc, params, err := metadata(metas["@"+e.key])
-			if err != nil {
-				return nil, fmt.Errorf("%s: %s: %w", path, e.key, err)
-			}
-			m := message{key: e.key, description: desc, params: params}
-			if err := validateMessage(path, m, e.raw); err != nil {
-				return nil, err
-			}
-			_ = json.Unmarshal(e.raw, &m.text)
-			cat.messages = append(cat.messages, m)
-		}
-		for _, tag := range langs {
-			path := filepath.Join(dir, tag+".json")
-			entries, err := read(path)
-			if err != nil {
-				return nil, err
-			}
-			present := map[string]bool{}
-			for _, e := range entries {
-				if e.key == "@@locale" {
-					var locale string
-					_ = json.Unmarshal(e.raw, &locale)
-					if locale != tag {
-						return nil, fmt.Errorf("%s: @@locale: want %s", path, tag)
-					}
-					continue
-				}
-				if strings.HasPrefix(e.key, "@") {
-					continue
-				}
-				idx := slices.IndexFunc(cat.messages, func(m message) bool { return m.key == e.key })
-				if idx < 0 {
-					return nil, fmt.Errorf("%s: %s: key not in source", path, e.key)
-				}
-				if err := validateMessage(path, cat.messages[idx], e.raw); err != nil {
-					return nil, err
-				}
-				present[e.key] = true
-			}
-			for _, m := range cat.messages {
-				if !present[m.key] {
-					return nil, fmt.Errorf("%s: %s: missing key", path, m.key)
-				}
-			}
 		}
 		catalogs = append(catalogs, cat)
 	}
 	return catalogs, nil
+}
+
+func cloneOwners(src map[string]string) map[string]string {
+	out := make(map[string]string, len(src))
+	for k, v := range src {
+		out[k] = v
+	}
+	return out
+}
+
+func loadCatalog(dir, parent string, tags []string, owners map[string]string) (catalog, error) {
+	id := filepath.Base(filepath.Dir(dir))
+	if filepath.Base(dir) != id+"text" || !token.IsIdentifier(id+"text") || !keyPattern.MatchString(id) {
+		return catalog{}, fmt.Errorf("%s: <directory>: expected %s/%s/%stext", dir, parent, id, id)
+	}
+	langs, err := languageFiles(dir)
+	if err != nil {
+		return catalog{}, err
+	}
+	if !slices.Equal(tags, langs) {
+		return catalog{}, fmt.Errorf("%s: <languages>: got %v, want %v", dir, langs, tags)
+	}
+	path := filepath.Join(dir, source+".json")
+	entries, err := read(path)
+	if err != nil {
+		return catalog{}, err
+	}
+	metas := map[string]json.RawMessage{}
+	for _, e := range entries {
+		metas[e.key] = e.raw
+	}
+	cat := catalog{dir: dir, id: id}
+	names := map[string]bool{"Catalog": true, "Messages": true, "In": true}
+	for _, e := range entries {
+		if strings.HasPrefix(e.key, "@") {
+			continue
+		}
+		if !keyPattern.MatchString(e.key) {
+			return catalog{}, fmt.Errorf("%s: %s: invalid key", path, e.key)
+		}
+		name := functionName(e.key)
+		if names[name] {
+			return catalog{}, fmt.Errorf("%s: %s: generated name collision", path, e.key)
+		}
+		names[name] = true
+		if owner := owners[e.key]; owner != "" {
+			return catalog{}, fmt.Errorf("%s: %s: duplicate key also in %s", path, e.key, owner)
+		}
+		owners[e.key] = path
+		desc, params, err := metadata(metas["@"+e.key])
+		if err != nil {
+			return catalog{}, fmt.Errorf("%s: %s: %w", path, e.key, err)
+		}
+		m := message{key: e.key, description: desc, params: params}
+		if err := validateMessage(path, m, e.raw); err != nil {
+			return catalog{}, err
+		}
+		_ = json.Unmarshal(e.raw, &m.text)
+		cat.messages = append(cat.messages, m)
+	}
+	for _, tag := range langs {
+		path := filepath.Join(dir, tag+".json")
+		entries, err := read(path)
+		if err != nil {
+			return catalog{}, err
+		}
+		present := map[string]bool{}
+		for _, e := range entries {
+			if e.key == "@@locale" {
+				var locale string
+				_ = json.Unmarshal(e.raw, &locale)
+				if locale != tag {
+					return catalog{}, fmt.Errorf("%s: @@locale: want %s", path, tag)
+				}
+				continue
+			}
+			if strings.HasPrefix(e.key, "@") {
+				continue
+			}
+			idx := slices.IndexFunc(cat.messages, func(m message) bool { return m.key == e.key })
+			if idx < 0 {
+				return catalog{}, fmt.Errorf("%s: %s: key not in source", path, e.key)
+			}
+			if err := validateMessage(path, cat.messages[idx], e.raw); err != nil {
+				return catalog{}, err
+			}
+			present[e.key] = true
+		}
+		for _, m := range cat.messages {
+			if !present[m.key] {
+				return catalog{}, fmt.Errorf("%s: %s: missing key", path, m.key)
+			}
+		}
+	}
+	return cat, nil
 }
 
 func generate(cat catalog) ([]byte, error) {

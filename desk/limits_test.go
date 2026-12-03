@@ -2,10 +2,10 @@ package desk
 
 import (
 	"testing"
-	aimod "writer/ext/ai"
 
 	"github.com/egoist/mygo/ui"
-	"writer/ext/ai/aiapi"
+	aimod "writer/modules/ai"
+	"writer/modules/ai/backend"
 )
 
 // Each model of a service has a row of its own: the numbers start from the
@@ -69,13 +69,13 @@ func TestModelLimitsInTheServiceForm(t *testing.T) {
 	save("deepseek-flash 的压缩阈值须为整数")
 	retype("上下文上限-1", "一百万")
 	save("deepseek-flash 的上下文上限和最大输出须为正整数，可写成 128K、1M")
-	if got := a.ai.Providers()[0].Models[0]; got.Window != 1_048_576 {
+	if got := aiViewOf(a).Backend().Providers()[0].Models[0]; got.Window != 1_048_576 {
 		t.Fatalf("a form that broke a rule was saved: %+v", got)
 	}
 	retype("上下文上限-1", "131072")
 	retype("压缩阈值-1", "70")
 	save("")
-	if got := a.ai.Providers()[0].Models[0]; got != (aiapi.Model{ID: "deepseek-flash", Window: 131072, Output: 8000, CompactAt: 70}) {
+	if got := aiViewOf(a).Backend().Providers()[0].Models[0]; got != (backend.Model{ID: "deepseek-flash", Window: 131072, Output: 8000, CompactAt: 70}) {
 		t.Fatalf("saved %+v", got)
 	}
 	if r := aiViewOf(a).ServiceForm.Limits[0]; r.Window != "131072" || r.Output != "8K" {
@@ -105,7 +105,7 @@ func TestModelLimitsInTheServiceForm(t *testing.T) {
 		t.Fatalf("kimi-k3 brought %+v", r)
 	}
 	save("")
-	if got := a.ai.Providers()[0].Models; len(got) != 1 || got[0].ID != "kimi-k3" {
+	if got := aiViewOf(a).Backend().Providers()[0].Models; len(got) != 1 || got[0].ID != "kimi-k3" {
 		t.Fatalf("saved %+v", got)
 	}
 }
@@ -119,20 +119,20 @@ func TestANewServiceSaysWhatIsWrongWhereItIs(t *testing.T) {
 	a, tt, _ := fixture(t)
 	a.openPrefs("AI")
 	aiViewOf(a).ServiceForm.Edit, aiViewOf(a).ServiceForm.ProviderID, aiViewOf(a).ServiceForm.Limits = "+", "", nil
-	taken, was := a.ai.Providers()[0], len(a.ai.Providers())
-	aiViewOf(a).ServiceForm.Provider = aiapi.Provider{Name: taken.Name, BaseURL: "https://api.example.com/v1", Protocol: "chat"}
+	taken, was := aiViewOf(a).Backend().Providers()[0], len(aiViewOf(a).Backend().Providers())
+	aiViewOf(a).ServiceForm.Provider = backend.Provider{Name: taken.Name, BaseURL: "https://api.example.com/v1", Protocol: "chat"}
 	tt.Frame()
 	tt.Scroll(633, 400, 0, 1600) // down to the form
 	tt.Frame()
 	for _, c := range []struct {
 		say  string
-		form func(p *aiapi.Provider)
+		form func(p *backend.Provider)
 	}{
-		{"和「" + taken.Name + "」重名了，换一个", func(p *aiapi.Provider) {}},
-		{"地址要以 http:// 或 https:// 开头", func(p *aiapi.Provider) { p.Name, p.BaseURL = "Open Router", "api.example.com" }},
-		{"地址不完整", func(p *aiapi.Provider) { p.BaseURL = "https://" }},
-		{"地址里不要带账号，也不要带 ? 或 # 后面的部分", func(p *aiapi.Provider) { p.BaseURL = "https://openrouter.ai/api/v1?key=1" }},
-		{"环境变量名只能用字母、数字和 _，不能以数字开头", func(p *aiapi.Provider) { p.BaseURL, p.Env = "https://openrouter.ai/api/v1", "1 KEY" }},
+		{"和「" + taken.Name + "」重名了，换一个", func(p *backend.Provider) {}},
+		{"地址要以 http:// 或 https:// 开头", func(p *backend.Provider) { p.Name, p.BaseURL = "Open Router", "api.example.com" }},
+		{"地址不完整", func(p *backend.Provider) { p.BaseURL = "https://" }},
+		{"地址里不要带账号，也不要带 ? 或 # 后面的部分", func(p *backend.Provider) { p.BaseURL = "https://openrouter.ai/api/v1?key=1" }},
+		{"环境变量名只能用字母、数字和 _，不能以数字开头", func(p *backend.Provider) { p.BaseURL, p.Env = "https://openrouter.ai/api/v1", "1 KEY" }},
 	} {
 		c.form(&aiViewOf(a).ServiceForm.Provider)
 		tt.Frame()
@@ -143,7 +143,7 @@ func TestANewServiceSaysWhatIsWrongWhereItIs(t *testing.T) {
 			t.Fatal(err)
 		}
 		tt.Frame()
-		if a.errorText() != "" || noticeOf(a) != "" || len(a.ai.Providers()) != was {
+		if a.errorText() != "" || noticeOf(a) != "" || len(aiViewOf(a).Backend().Providers()) != was {
 			t.Fatalf("pressed with %q: %q %q", c.say, a.errorText(), noticeOf(a))
 		}
 	}
@@ -153,7 +153,7 @@ func TestANewServiceSaysWhatIsWrongWhereItIs(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if ps := a.ai.Providers(); len(ps) != was+1 || ps[was].ID != "open-router" || ps[0].Name != taken.Name || len(ps[0].Models) != len(taken.Models) {
+	if ps := aiViewOf(a).Backend().Providers(); len(ps) != was+1 || ps[was].ID != "open-router" || ps[0].Name != taken.Name || len(ps[0].Models) != len(taken.Models) {
 		t.Fatalf("saved %+v, said %q", ps, a.errorText())
 	}
 	// Another is added from the foot of the list, out of sight: its form
@@ -176,7 +176,7 @@ func TestANewServiceSaysWhatIsWrongWhereItIs(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if aiViewOf(a).ServiceForm.Edit != "" || tt.HasText("名称") || len(a.ai.Providers()) != was+1 {
+	if aiViewOf(a).ServiceForm.Edit != "" || tt.HasText("名称") || len(aiViewOf(a).Backend().Providers()) != was+1 {
 		t.Fatal("取消 left the new service's form", aiViewOf(a).ServiceForm.Edit)
 	}
 	if aiViewOf(a).ServiceForm.Key != "" || aiViewOf(a).ServiceForm.Provider.ID != "" || len(aiViewOf(a).ServiceForm.Limits) != 0 {

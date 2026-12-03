@@ -6,20 +6,21 @@ import (
 	"slices"
 	"testing"
 	"time"
-	"writer/ext"
-	exportext "writer/ext/export"
-	"writer/ext/export/exporttext"
-	"writer/ext/hostapi"
-	"writer/ext/names/namestext"
 	"writer/internal/testshot"
+	"writer/locales"
+	"writer/modules/story/storytext"
 )
 
 func TestLoreGlobalAndBookSwitchRemoveAndRestoreDependentInterfaces(t *testing.T) {
 	for _, bookScope := range []bool{false, true} {
+		id := "lore"
+		if bookScope {
+			id = "story"
+		}
 		t.Run(map[bool]string{false: "global", true: "book"}[bookScope], func(t *testing.T) {
 			a, tt, _ := marginFixture(t, true)
 			for _, on := range []bool{false, true} {
-				a.setExtension("lore", on, bookScope)
+				a.setExtension(id, on, bookScope)
 				tt.Frame()
 				tt.Frame()
 				if (len(a.nameValues().Links) > 0) != on || (len(checkRanges(a)) > 0) != on {
@@ -34,10 +35,13 @@ func TestLoreGlobalAndBookSwitchRemoveAndRestoreDependentInterfaces(t *testing.T
 				if slices.Contains(a.commandList(), cmdTake) != on {
 					t.Fatal("selection command", on)
 				}
-				if (len(a.extensions.Ledger("lore").Contributions) > 0 && a.extensions.Ledger("lore").State == ext.On) != on || (len(ext.Items(a.extensions, hostapi.NameHighlights)) > 0) != on || hasLoreSelectionMenu(a) != on {
-					t.Fatal("lore contributions", on)
+				if hasLoreSelectionMenu(a) != on {
+					t.Fatal("lore selection menu", on)
 				}
-				if _, ok := a.extensionTab(paneSetting); ok != on {
+				if bookScope && (len(a.modViews.decorations) > 0) != on {
+					t.Fatal("story decorations", on)
+				}
+				if _, ok := a.moduleTab(paneSetting); ok != on {
 					t.Fatal("setting tab", on)
 				}
 				for _, note := range a.marginNotes() {
@@ -46,11 +50,14 @@ func TestLoreGlobalAndBookSwitchRemoveAndRestoreDependentInterfaces(t *testing.T
 					}
 				}
 				for _, g := range a.pendingGroups() {
-					if !on && g.id == "check" {
-						t.Fatal("disabled pending checks")
+					if !on && (g.id == "check" || (bookScope && g.id == "marks")) {
+						t.Fatal("disabled pending checks", g.id)
 					}
 				}
 				for _, page := range []page{pageTalk, pagePlan} {
+					if !a.pages[page].available(a) {
+						continue
+					}
 					a.page = page
 					tt.Frame()
 					if a.hasPane() != on {
@@ -63,15 +70,15 @@ func TestLoreGlobalAndBookSwitchRemoveAndRestoreDependentInterfaces(t *testing.T
 				}
 				a.page = pageWrite
 				a.openPrefs("extensions")
-				a.settings.ext = "names"
+				a.settings.ext = "story"
 				tt.Frame()
-				if tt.HasText(namestext.SettingsMarkNames()) != on {
+				if tt.HasText(storytext.SettingsMarkNames()) != on {
 					t.Fatal("appearance", on)
 				}
 				a.closePrefs()
 			}
 			a.page = pageCheck
-			a.setExtension("lore", false, bookScope)
+			a.setExtension(id, false, bookScope)
 			tt.Frame()
 			if a.page != pageWrite {
 				t.Fatal("check page did not return to prose")
@@ -80,31 +87,34 @@ func TestLoreGlobalAndBookSwitchRemoveAndRestoreDependentInterfaces(t *testing.T
 	}
 }
 
-func TestContextSwitchStopsLoreChecksAndNamesAndLoreEnableStartsContext(t *testing.T) {
+func TestStorySwitchStopsLoreChecksAndNamesAndRestoreRestoresThem(t *testing.T) {
 	a, tt, _ := marginFixture(t, true)
-	a.setExtension("context", false, false)
+	a.setExtension("story", false, false)
 	tt.Frame()
-	if a.extensions.Ledger("lore").State == ext.On || a.hasEntries() || a.checksOn() || len(a.entities()) != 0 {
+	if a.modules.Enabled("story") || a.hasEntries() || a.checksOn() || len(a.entities()) != 0 {
 		t.Fatal("dependent interfaces survived")
 	}
-	a.setExtension("lore", true, false)
+	a.setExtension("story", true, false)
 	tt.Frame()
-	if a.extensions.Ledger("context").State != ext.On || !a.hasEntries() || !a.checksOn() || len(a.entities()) == 0 {
+	if !a.modules.Enabled("story") || !a.hasEntries() || !a.checksOn() || len(a.entities()) == 0 {
 		t.Fatal("requirements not restored")
 	}
 }
 
 func TestLoreStopSavesEntryAndChangeFormsAndRestartDoesNotLeakBookState(t *testing.T) {
-	a, _, e := fixture(t)
+	a, tt, e := fixture(t)
 	p := lorePanel(a)
 	p.Edit(e)
 	p.Doc.Text = "关闭前写的设定"
-	a.setExtension("lore", false, false)
+	a.openPrefs("extensions")
+	tt.Frame()
+	click(t, tt, "扩展-story", "story-toggle-lore")
 	entry, _ := a.book.Setting().Entry(e.ID)
 	if entry.Text != "关闭前写的设定" {
 		t.Fatal(entry)
 	}
-	a.setExtension("lore", true, false)
+	click(t, tt, "story-toggle-lore")
+	a.closePrefs()
 	p = lorePanel(a)
 	p.Jump(e.ID)
 	p.Doc.Route.EditChange("new")
@@ -114,16 +124,18 @@ func TestLoreStopSavesEntryAndChangeFormsAndRestartDoesNotLeakBookState(t *testi
 	}
 	p.Doc.From = chapter
 	p.Doc.Text = "关闭前写的变化"
-	a.setExtension("lore", false, false)
-	a.setExtension("lore", true, false)
+	a.openPrefs("extensions")
+	tt.Frame()
+	click(t, tt, "扩展-story", "story-toggle-lore", "story-toggle-lore")
+	a.closePrefs()
 	entry, _ = a.book.Setting().Entry(e.ID)
 	if len(entry.Changes) != 1 || entry.Changes[0].Text != "关闭前写的变化" {
 		t.Fatal(entry)
 	}
 	start := time.Now()
 	for range 50 {
-		a.extensions.Close()
-		requireExtension(t, a.extensions.Open(ext.Book{Dir: a.Store.Root()}))
+		a.modules.Close()
+		requireExtension(t, a.modules.Open(a.Store.Root()))
 	}
 	elapsed := time.Since(start)
 	t.Logf("50 book Stop/Start cycles: %s", elapsed)
@@ -143,26 +155,22 @@ func TestLoreExportOptionFollowsGlobalAndBookSwitchWithoutLosingTick(t *testing.
 	for _, perBook := range []bool{false, true} {
 		t.Run(map[bool]string{false: "global", true: "book"}[perBook], func(t *testing.T) {
 			a, tt, _ := writingFixture(t, "Text")
-			v := exportext.Choices{}
+			v := exportChoices{}
 			v.Setting, v.Text = true, true
 			saveChoices(t, a, v)
 			runExport(t, a)
 			tt.Frame()
 			flip := func(on bool) {
 				t.Helper()
-				var err error
 				if perBook {
-					err = a.extensions.SetBook("lore", on)
+					a.setExtension("story", on, true)
 				} else {
-					err = a.extensions.Set("lore", on)
-				}
-				if err != nil {
-					t.Fatal(err)
+					a.setExtension("lore", on, false)
 				}
 				tt.Frame()
 			}
 			flip(false)
-			if tt.HasText("设定") || !tt.HasText(exporttext.ExportAboutText()) || tt.HasText("范围") {
+			if tt.HasText("设定") || !tt.HasText(locales.ExportAboutText()) || tt.HasText("范围") {
 				t.Fatal(tt.Texts())
 			}
 			// Clicking the disabled export button must create no output.
@@ -197,7 +205,7 @@ func TestShotLoreExtension(t *testing.T) {
 	a, tt, _ := writingFixture(t, "林晚沿着路灯走进旧城。")
 	a.openPrefs("extensions")
 	shot(t, tt, "ext-lore-overview.png")
-	click(t, tt, "扩展-lore")
+	click(t, tt, "扩展-story")
 	shot(t, tt, "ext-lore-details.png")
 	a.closePrefs()
 	a.setExtension("lore", false, false)
@@ -209,9 +217,14 @@ func TestShotLoreExtension(t *testing.T) {
 }
 
 func hasLoreSelectionMenu(a *App) bool {
-	for _, item := range ext.Items(a.extensions, hostapi.SelectionMenus) {
-		if item.Owner == "lore" {
-			return true
+	for _, ed := range a.modViews.editors {
+		if ed.owner != "story" {
+			continue
+		}
+		for _, sm := range ed.value.SelectionMenus("林") {
+			if sm.Group == "" && len(sm.Actions) > 0 {
+				return true
+			}
 		}
 	}
 	return false

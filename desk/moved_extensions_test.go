@@ -5,29 +5,19 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"writer/ext/cats"
-	"writer/ext/goal"
+
+	"writer/modules/extras"
 )
 
-var goalControllers = map[*App]*goal.Page{}
-var catsControllers = map[*App]*cats.Page{}
-
-func goalOf(a *App) *goal.Page { return goalControllers[a] }
-func catsOf(a *App) *cats.Page { return catsControllers[a] }
+func goalOf(a *App) *extras.GoalPage { return &extrasModOf(a).Goal }
+func catsOf(a *App) *catsPage        { return &a.cats }
 
 func focusCommand(t *testing.T) *command {
 	t.Helper()
-	a, _, _ := writingFixture(t, "正文")
-	for _, row := range a.extensionCommands() {
-		if row.id == "focus.focus" {
-			return row.cmd
-		}
-	}
-	t.Fatal("focus command missing")
-	return nil
+	return cmdFocus
 }
 
-func savedGoal(t *testing.T, a *App) goal.Counter {
+func savedGoal(t *testing.T, a *App) extras.Counter {
 	t.Helper()
 	dir, err := a.Store.LocalExtDir("goal")
 	if err != nil {
@@ -37,7 +27,7 @@ func savedGoal(t *testing.T, a *App) goal.Counter {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var c goal.Counter
+	var c extras.Counter
 	if err = json.Unmarshal(b, &c); err != nil {
 		t.Fatal(err)
 	}

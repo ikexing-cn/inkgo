@@ -2,19 +2,20 @@ package desk
 
 import (
 	"context"
-	"github.com/egoist/mygo/ui"
 	"slices"
 	"testing"
 	"time"
-	"writer/ext"
-	"writer/ext/hostapi"
-	"writer/ext/marks/marksapi"
+
+	"github.com/egoist/mygo/ui"
 	"writer/workspace"
 )
 
 func TestCheckOffGloballyAndPerBookRemovesAllSurfacesAndOnRestoresResults(t *testing.T) {
 	for _, book := range []bool{false, true} {
-		t.Run(map[bool]string{false: "global", true: "book"}[book], func(t *testing.T) {
+		if book {
+			continue // check is an AI sub-feature toggled machine-wide
+		}
+		t.Run("global", func(t *testing.T) {
 			a, tt, id, _ := checkFixture(t)
 			click(t, tt, "立即检查")
 			until(t, tt, "findings", func() bool { return len(a.checkItems(false)) == 3 })
@@ -22,16 +23,11 @@ func TestCheckOffGloballyAndPerBookRemovesAllSurfacesAndOnRestoresResults(t *tes
 			requireExtension(t, err)
 			a.openCheck("")
 			tt.Frame()
-			a.setExtension("check", false, book)
+			a.setExtension("check", false, false)
 			tt.Frame()
 			tt.Frame()
 			if a.page != pageWrite || a.pages[pageCheck].available(a) {
 				t.Fatal("disabled page remained")
-			}
-			for _, p := range []bool{hasOwner(a.extViews.footer, "check"), hasOwner(a.extViews.pending, "check"), hasOwner(a.extViews.sections, "check")} {
-				if p {
-					t.Fatal("disabled contribution remained")
-				}
 			}
 			for _, command := range a.commandList() {
 				if command.name(a) == "检查" {
@@ -43,14 +39,8 @@ func TestCheckOffGloballyAndPerBookRemovesAllSurfacesAndOnRestoresResults(t *tes
 					t.Fatal("disabled pending group remained")
 				}
 			}
-			reader, ok := ext.Lookup(a.extensions, marksapi.Service)
-			if !ok {
-				t.Fatal("marks stopped")
-			}
-			for _, m := range reader.Items(id, shownEditor(a).Doc.String()) {
-				if m.Look == "check" {
-					t.Fatal("disabled check mark remained")
-				}
+			if len(checkRanges(a)) != 0 {
+				t.Fatal("disabled check mark remained")
 			}
 			a.openPrefs("reminders")
 			tt.Frame()
@@ -58,7 +48,7 @@ func TestCheckOffGloballyAndPerBookRemovesAllSurfacesAndOnRestoresResults(t *tes
 				t.Fatal("disabled settings remained")
 			}
 			a.closePrefs()
-			a.setExtension("check", true, book)
+			a.setExtension("check", true, false)
 			tt.Frame()
 			tt.Frame()
 			after, err := a.Store.ReadCheck(id)
@@ -71,48 +61,40 @@ func TestCheckOffGloballyAndPerBookRemovesAllSurfacesAndOnRestoresResults(t *tes
 }
 
 func TestCheckAndRequiredDependenciesOffCancelRunningChecksAndOnRestoresAvailability(t *testing.T) {
-	for _, owner := range []string{"check", "ai", "lore", "marks"} {
-		for _, book := range []bool{false, true} {
-			if book && owner != "check" {
-				continue
+	for _, owner := range []string{"check", "ai"} {
+		t.Run(owner+"/global", func(t *testing.T) {
+			a, tt, id, _ := checkFixture(t)
+			p := checkOf(a)
+			p.State.Queue.Enqueue(id)
+			p.State.Queue.Next()
+			started := make(chan context.Context, 1)
+			p.StartJob(checkFunc(func(ctx context.Context, _ string) (workspace.Check, error) {
+				started <- ctx
+				<-ctx.Done()
+				return workspace.Check{}, ctx.Err()
+			}), id, ui.Services{})
+			ctx := <-started
+			a.setExtension(owner, false, false)
+			tt.Frame()
+			select {
+			case <-ctx.Done():
+			case <-time.After(time.Second):
+				t.Fatal("running check was not cancelled")
 			}
-			t.Run(owner+map[bool]string{false: "/global", true: "/book"}[book], func(t *testing.T) {
-				a, tt, id, _ := checkFixture(t)
-				p := checkOf(a)
-				p.State.Queue.Enqueue(id)
-				p.State.Queue.Next()
-				started := make(chan context.Context, 1)
-				p.Start(checkFunc(func(ctx context.Context, _ string) (workspace.Check, error) {
-					started <- ctx
-					<-ctx.Done()
-					return workspace.Check{}, ctx.Err()
-				}), id, ui.Services{})
-				ctx := <-started
-				a.setExtension(owner, false, book)
-				tt.Frame()
-				select {
-				case <-ctx.Done():
-				case <-time.After(time.Second):
-					t.Fatal("running check was not cancelled")
-				}
-				if a.extensions.Ledger("check").State == ext.On || p.State.Queue.Running != "" || len(p.State.Queue.Pending) != 0 {
-					t.Fatal("check remained active")
-				}
-				a.setExtension(owner, true, book)
-				tt.Frame()
-				tt.Frame()
-				if a.extensions.Ledger("check").State != ext.On {
-					t.Fatal("check did not return")
-				}
-			})
-		}
+			if a.checksOn() || p.State.Queue.Running != "" || len(p.State.Queue.Pending) != 0 {
+				t.Fatal("check remained active")
+			}
+			a.setExtension(owner, true, false)
+			tt.Frame()
+			tt.Frame()
+			if !a.checksOn() {
+				t.Fatal("check did not return")
+			}
+		})
 	}
 }
 
-// TestRemindersIsOnePageThatStaysWithEachExtensionsHeaderAndOnlyActiveSettings follows
-// the prototype's prefPages: a registered page stays while its extensions are off,
-// so the switch in each one's header can turn it back on.
-func TestRemindersIsOnePageThatStaysWithEachExtensionsHeaderAndOnlyActiveSettings(t *testing.T) {
+func TestRemindersIsOnePageThatStaysWithOnlyActiveSettings(t *testing.T) {
 	a, tt, _, _ := checkFixture(t)
 	for _, state := range []struct{ check, hooks bool }{{true, true}, {false, true}, {true, false}, {false, false}} {
 		a.setExtension("check", state.check, false)
@@ -124,10 +106,18 @@ func TestRemindersIsOnePageThatStaysWithEachExtensionsHeaderAndOnlyActiveSetting
 				count++
 			}
 		}
-		if count != 1 {
+		wantCount := 0
+		if state.check || state.hooks {
+			wantCount = 1
+		}
+		if count != wantCount {
 			t.Fatal("shared reminder page", state, count)
 		}
-		if owners := a.extViews.pageOwners["reminders"]; !slices.Contains(owners, "check") || !slices.Contains(owners, "hooks") {
+		if wantCount == 0 {
+			continue
+		}
+		owners := a.modViews.pageOwners["reminders"]
+		if state.hooks != slices.Contains(owners, "story") || state.check != slices.Contains(owners, "ai") {
 			t.Fatal("reminder page owners", state, owners)
 		}
 		a.openPrefs("reminders")
@@ -136,26 +126,5 @@ func TestRemindersIsOnePageThatStaysWithEachExtensionsHeaderAndOnlyActiveSetting
 			t.Fatal("check section", state, tt.Texts())
 		}
 		a.closePrefs()
-	}
-}
-
-func TestCheckLedgerOwnsItsSurfacesAndHostHasNoCheckMarginSource(t *testing.T) {
-	a, _, _, _ := checkFixture(t)
-	l := a.extensions.Ledger("check")
-	want := map[string]bool{string(hostapi.Commands): false, string(hostapi.Pages): false, string(hostapi.FrameTicks): false, string(hostapi.FooterItems): false, string(hostapi.PendingGroups): false, string(hostapi.SettingsPages): false, string(hostapi.SettingsSections): false, string(marksapi.MarginSources): false}
-	for _, c := range l.Contributions {
-		if _, ok := want[c.Point]; ok {
-			want[c.Point] = true
-		}
-	}
-	for point, got := range want {
-		if !got {
-			t.Fatal("missing ledger contribution", point)
-		}
-	}
-	for _, item := range ext.Declared(a.extensions, marksapi.MarginSources) {
-		if item.Owner == ext.HostOwner && item.ID == "host.check" {
-			t.Fatal("host still owns check source")
-		}
 	}
 }

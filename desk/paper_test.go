@@ -11,8 +11,8 @@ import (
 	"github.com/egoist/mygo/ui"
 	"writer/desk/kit"
 	"writer/editor"
-	"writer/ext/backup/archive"
 	"writer/internal/testshot"
+	"writer/modules/backup/archive"
 	"writer/workspace"
 )
 

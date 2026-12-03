@@ -203,7 +203,8 @@ func (a *App) openNode(id string) {
 		w.node = ""
 		return
 	}
-	a.chapterOpened(id)
+	a.moduleChapterOpened(id)
+	a.find.Current = 0
 	switch {
 	case n.Folder:
 		w.gists = a.gistsIn(n)

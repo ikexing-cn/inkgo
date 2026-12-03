@@ -44,7 +44,7 @@ func (h appHost) Reveal(path string) error {
 	return nil
 }
 func (h appHost) SaveInto(c *ui.Context, title, name string, picked func(string, error)) bool {
-	return sessionDialogs{extensionHost: extensionHost{h.a}}.SaveInto(c, title, name, picked)
+	return (deskHost{h.a}).SaveInto(c, title, name, picked)
 }
 
 func (h appHost) OpenWriting(id string) {
@@ -54,10 +54,6 @@ func (h appHost) OpenWriting(id string) {
 
 func (h appHost) DropMenu(c *ui.Context, b ui.Element, key string, place func(ui.Element), build func(*kit.Menu)) {
 	h.a.dropMenu(c, b, key, place, build)
-}
-
-func (a *App) dropMenu(c *ui.Context, b ui.Element, key string, place func(ui.Element), build func(*kit.Menu)) {
-	a.menu.DropMenu(c, a.pal, b, key, place, build)
 }
 
 func (h appHost) SettingColumn(c *ui.Context) { h.a.settingColumn(c) }

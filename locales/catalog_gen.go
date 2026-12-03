@@ -5927,3 +5927,961 @@ func DraftListSep() string { return In(i18n.Locale()).DraftListSep() }
 func (msgs Messages) DraftListSep() string {
 	return Catalog.Format(msgs.locale, "draftListSep", nil)
 }
+
+// CmdFocus says "专注写作"
+// in the language the app shows.
+func CmdFocus() string { return In(i18n.Locale()).CmdFocus() }
+
+// CmdFocus says "专注写作"
+// in the language of msgs.
+func (msgs Messages) CmdFocus() string {
+	return Catalog.Format(msgs.locale, "cmdFocus", nil)
+}
+
+// TabExitFocus says "退出专注"
+// in the language the app shows.
+func TabExitFocus() string { return In(i18n.Locale()).TabExitFocus() }
+
+// TabExitFocus says "退出专注"
+// in the language of msgs.
+func (msgs Messages) TabExitFocus() string {
+	return Catalog.Format(msgs.locale, "tabExitFocus", nil)
+}
+
+// TabExitFocusTip says "退出专注，恢复章节树和右栏（{key}）"
+// in the language the app shows.
+//
+// 专注写作开关的提示，带它的快捷键。
+func TabExitFocusTip(key string) string { return In(i18n.Locale()).TabExitFocusTip(key) }
+
+// TabExitFocusTip says "退出专注，恢复章节树和右栏（{key}）"
+// in the language of msgs.
+//
+// 专注写作开关的提示，带它的快捷键。
+func (msgs Messages) TabExitFocusTip(key string) string {
+	return Catalog.Format(msgs.locale, "tabExitFocusTip", map[string]any{"key": key})
+}
+
+// TabFocusTip says "仅显示正文，收起章节树和右栏（{key}）"
+// in the language the app shows.
+//
+// 专注写作开关的提示，带它的快捷键。
+func TabFocusTip(key string) string { return In(i18n.Locale()).TabFocusTip(key) }
+
+// TabFocusTip says "仅显示正文，收起章节树和右栏（{key}）"
+// in the language of msgs.
+//
+// 专注写作开关的提示，带它的快捷键。
+func (msgs Messages) TabFocusTip(key string) string {
+	return Catalog.Format(msgs.locale, "tabFocusTip", map[string]any{"key": key})
+}
+
+// HelpFocus says "专注写作：仅显示正文"
+// in the language the app shows.
+func HelpFocus() string { return In(i18n.Locale()).HelpFocus() }
+
+// HelpFocus says "专注写作：仅显示正文"
+// in the language of msgs.
+func (msgs Messages) HelpFocus() string {
+	return Catalog.Format(msgs.locale, "helpFocus", nil)
+}
+
+// CmdFind says "查找替换"
+// in the language the app shows.
+func CmdFind() string { return In(i18n.Locale()).CmdFind() }
+
+// CmdFind says "查找替换"
+// in the language of msgs.
+func (msgs Messages) CmdFind() string {
+	return Catalog.Format(msgs.locale, "cmdFind", nil)
+}
+
+// TabFindTip says "查找替换（{key}）"
+// in the language the app shows.
+//
+// 标题栏查找替换按钮的提示，后面是快捷键。
+func TabFindTip(key string) string { return In(i18n.Locale()).TabFindTip(key) }
+
+// TabFindTip says "查找替换（{key}）"
+// in the language of msgs.
+//
+// 标题栏查找替换按钮的提示，后面是快捷键。
+func (msgs Messages) TabFindTip(key string) string {
+	return Catalog.Format(msgs.locale, "tabFindTip", map[string]any{"key": key})
+}
+
+// FindReplacedBookUndo says "{chapters, plural, other {已在 # 章中替换 {total, plural, other {# 处}}…"
+// in the language the app shows.
+//
+// 应用外壳：{chapters, plural, other {已在 # 章中替换 {total,
+// plural, other {#
+// 处}}，各章替换前的版本已存入历史版本；本章也可直接撤销}}
+func FindReplacedBookUndo(chapters int, total int) string {
+	return In(i18n.Locale()).FindReplacedBookUndo(chapters, total)
+}
+
+// FindReplacedBookUndo says "{chapters, plural, other {已在 # 章中替换 {total, plural, other {# 处}}…"
+// in the language of msgs.
+//
+// 应用外壳：{chapters, plural, other {已在 # 章中替换 {total,
+// plural, other {#
+// 处}}，各章替换前的版本已存入历史版本；本章也可直接撤销}}
+func (msgs Messages) FindReplacedBookUndo(chapters int, total int) string {
+	return Catalog.Format(msgs.locale, "findReplacedBookUndo", map[string]any{"chapters": chapters, "total": total})
+}
+
+// FindMatchCount says "{count, plural, other {# 处}}"
+// in the language the app shows.
+//
+// 应用外壳：{count, plural, other {# 处}}
+func FindMatchCount(count int) string { return In(i18n.Locale()).FindMatchCount(count) }
+
+// FindMatchCount says "{count, plural, other {# 处}}"
+// in the language of msgs.
+//
+// 应用外壳：{count, plural, other {# 处}}
+func (msgs Messages) FindMatchCount(count int) string {
+	return Catalog.Format(msgs.locale, "findMatchCount", map[string]any{"count": count})
+}
+
+// FindBox says "查找"
+// in the language the app shows.
+//
+// 查找框的占位字和无障碍名称。
+func FindBox() string { return In(i18n.Locale()).FindBox() }
+
+// FindBox says "查找"
+// in the language of msgs.
+//
+// 查找框的占位字和无障碍名称。
+func (msgs Messages) FindBox() string {
+	return Catalog.Format(msgs.locale, "findBox", nil)
+}
+
+// FindReplaceWith says "替换为"
+// in the language the app shows.
+func FindReplaceWith() string { return In(i18n.Locale()).FindReplaceWith() }
+
+// FindReplaceWith says "替换为"
+// in the language of msgs.
+func (msgs Messages) FindReplaceWith() string {
+	return Catalog.Format(msgs.locale, "findReplaceWith", nil)
+}
+
+// FindPrev says "上一个"
+// in the language the app shows.
+func FindPrev() string { return In(i18n.Locale()).FindPrev() }
+
+// FindPrev says "上一个"
+// in the language of msgs.
+func (msgs Messages) FindPrev() string {
+	return Catalog.Format(msgs.locale, "findPrev", nil)
+}
+
+// FindNext says "下一个"
+// in the language the app shows.
+func FindNext() string { return In(i18n.Locale()).FindNext() }
+
+// FindNext says "下一个"
+// in the language of msgs.
+func (msgs Messages) FindNext() string {
+	return Catalog.Format(msgs.locale, "findNext", nil)
+}
+
+// FindClose says "关闭查找"
+// in the language the app shows.
+func FindClose() string { return In(i18n.Locale()).FindClose() }
+
+// FindClose says "关闭查找"
+// in the language of msgs.
+func (msgs Messages) FindClose() string {
+	return Catalog.Format(msgs.locale, "findClose", nil)
+}
+
+// FindAllTip says "在全部章节中查找"
+// in the language the app shows.
+func FindAllTip() string { return In(i18n.Locale()).FindAllTip() }
+
+// FindAllTip says "在全部章节中查找"
+// in the language of msgs.
+func (msgs Messages) FindAllTip() string {
+	return Catalog.Format(msgs.locale, "findAllTip", nil)
+}
+
+// FindBook says "全书"
+// in the language the app shows.
+//
+// 查找栏里「全书」开关上的字。
+func FindBook() string { return In(i18n.Locale()).FindBook() }
+
+// FindBook says "全书"
+// in the language of msgs.
+//
+// 查找栏里「全书」开关上的字。
+func (msgs Messages) FindBook() string {
+	return Catalog.Format(msgs.locale, "findBook", nil)
+}
+
+// FindBookCount says "全书 {chapters} 章、共 {total} 处"
+// in the language the app shows.
+//
+// 全书查找的结果数。
+func FindBookCount(chapters int, total int) string {
+	return In(i18n.Locale()).FindBookCount(chapters, total)
+}
+
+// FindBookCount says "全书 {chapters} 章、共 {total} 处"
+// in the language of msgs.
+//
+// 全书查找的结果数。
+func (msgs Messages) FindBookCount(chapters int, total int) string {
+	return Catalog.Format(msgs.locale, "findBookCount", map[string]any{"chapters": chapters, "total": total})
+}
+
+// FindNoneBook says "全书未找到"
+// in the language the app shows.
+func FindNoneBook() string { return In(i18n.Locale()).FindNoneBook() }
+
+// FindNoneBook says "全书未找到"
+// in the language of msgs.
+func (msgs Messages) FindNoneBook() string {
+	return Catalog.Format(msgs.locale, "findNoneBook", nil)
+}
+
+// FindReplaceBook says "全书替换"
+// in the language the app shows.
+func FindReplaceBook() string { return In(i18n.Locale()).FindReplaceBook() }
+
+// FindReplaceBook says "全书替换"
+// in the language of msgs.
+func (msgs Messages) FindReplaceBook() string {
+	return Catalog.Format(msgs.locale, "findReplaceBook", nil)
+}
+
+// FindReplace says "替换"
+// in the language the app shows.
+func FindReplace() string { return In(i18n.Locale()).FindReplace() }
+
+// FindReplace says "替换"
+// in the language of msgs.
+func (msgs Messages) FindReplace() string {
+	return Catalog.Format(msgs.locale, "findReplace", nil)
+}
+
+// FindReplaceAll says "全部替换"
+// in the language the app shows.
+func FindReplaceAll() string { return In(i18n.Locale()).FindReplaceAll() }
+
+// FindReplaceAll says "全部替换"
+// in the language of msgs.
+func (msgs Messages) FindReplaceAll() string {
+	return Catalog.Format(msgs.locale, "findReplaceAll", nil)
+}
+
+// FindReplaced says "已替换 {count} 处，可撤销"
+// in the language the app shows.
+//
+// 替换完成的提示。
+func FindReplaced(count int) string { return In(i18n.Locale()).FindReplaced(count) }
+
+// FindReplaced says "已替换 {count} 处，可撤销"
+// in the language of msgs.
+//
+// 替换完成的提示。
+func (msgs Messages) FindReplaced(count int) string {
+	return Catalog.Format(msgs.locale, "findReplaced", map[string]any{"count": count})
+}
+
+// FindReplacedBook says "已在 {chapters} 章中替换 {total} 处，各章替换前的版本已存入历史版本"
+// in the language the app shows.
+//
+// 全书替换完成的提示。
+func FindReplacedBook(chapters int, total int) string {
+	return In(i18n.Locale()).FindReplacedBook(chapters, total)
+}
+
+// FindReplacedBook says "已在 {chapters} 章中替换 {total} 处，各章替换前的版本已存入历史版本"
+// in the language of msgs.
+//
+// 全书替换完成的提示。
+func (msgs Messages) FindReplacedBook(chapters int, total int) string {
+	return Catalog.Format(msgs.locale, "findReplacedBook", map[string]any{"chapters": chapters, "total": total})
+}
+
+// DialogSwapAbout says "将全书 {chapters} 章中的 {total} 处“{q}”替换为{target}…"
+// in the language the app shows.
+//
+// 全书替换前的确认：章数、处数、要换的字、换成什么。
+func DialogSwapAbout(chapters int, total int, q string, target string) string {
+	return In(i18n.Locale()).DialogSwapAbout(chapters, total, q, target)
+}
+
+// DialogSwapAbout says "将全书 {chapters} 章中的 {total} 处“{q}”替换为{target}…"
+// in the language of msgs.
+//
+// 全书替换前的确认：章数、处数、要换的字、换成什么。
+func (msgs Messages) DialogSwapAbout(chapters int, total int, q string, target string) string {
+	return Catalog.Format(msgs.locale, "dialogSwapAbout", map[string]any{"chapters": chapters, "total": total, "q": q, "target": target})
+}
+
+// DialogSwapTo says "“{to}”"
+// in the language the app shows.
+//
+// 全书替换里换成的字，带引号。
+func DialogSwapTo(to string) string { return In(i18n.Locale()).DialogSwapTo(to) }
+
+// DialogSwapTo says "“{to}”"
+// in the language of msgs.
+//
+// 全书替换里换成的字，带引号。
+func (msgs Messages) DialogSwapTo(to string) string {
+	return Catalog.Format(msgs.locale, "dialogSwapTo", map[string]any{"to": to})
+}
+
+// DialogSwapNone says "空（删除）"
+// in the language the app shows.
+func DialogSwapNone() string { return In(i18n.Locale()).DialogSwapNone() }
+
+// DialogSwapNone says "空（删除）"
+// in the language of msgs.
+func (msgs Messages) DialogSwapNone() string {
+	return Catalog.Format(msgs.locale, "dialogSwapNone", nil)
+}
+
+// DialogSwapConfirm says "确定替换"
+// in the language the app shows.
+func DialogSwapConfirm() string { return In(i18n.Locale()).DialogSwapConfirm() }
+
+// DialogSwapConfirm says "确定替换"
+// in the language of msgs.
+func (msgs Messages) DialogSwapConfirm() string {
+	return Catalog.Format(msgs.locale, "dialogSwapConfirm", nil)
+}
+
+// HelpFind says "查找替换，可切换到全书"
+// in the language the app shows.
+func HelpFind() string { return In(i18n.Locale()).HelpFind() }
+
+// HelpFind says "查找替换，可切换到全书"
+// in the language of msgs.
+func (msgs Messages) HelpFind() string {
+	return Catalog.Format(msgs.locale, "helpFind", nil)
+}
+
+// CmdTrash says "回收站…"
+// in the language the app shows.
+func CmdTrash() string { return In(i18n.Locale()).CmdTrash() }
+
+// CmdTrash says "回收站…"
+// in the language of msgs.
+func (msgs Messages) CmdTrash() string {
+	return Catalog.Format(msgs.locale, "cmdTrash", nil)
+}
+
+// TrashTitle says "回收站"
+// in the language the app shows.
+func TrashTitle() string { return In(i18n.Locale()).TrashTitle() }
+
+// TrashTitle says "回收站"
+// in the language of msgs.
+func (msgs Messages) TrashTitle() string {
+	return Catalog.Format(msgs.locale, "trashTitle", nil)
+}
+
+// TrashAbout says "恢复后回到原文件夹末尾。"
+// in the language the app shows.
+func TrashAbout() string { return In(i18n.Locale()).TrashAbout() }
+
+// TrashAbout says "恢复后回到原文件夹末尾。"
+// in the language of msgs.
+func (msgs Messages) TrashAbout() string {
+	return Catalog.Format(msgs.locale, "trashAbout", nil)
+}
+
+// TrashRestored says "已恢复「{title}」"
+// in the language the app shows.
+//
+// 从回收站恢复后的提示。
+func TrashRestored(title string) string { return In(i18n.Locale()).TrashRestored(title) }
+
+// TrashRestored says "已恢复「{title}」"
+// in the language of msgs.
+//
+// 从回收站恢复后的提示。
+func (msgs Messages) TrashRestored(title string) string {
+	return Catalog.Format(msgs.locale, "trashRestored", map[string]any{"title": title})
+}
+
+// TrashDeletedAt says "{at} 删除"
+// in the language the app shows.
+//
+// 回收站里一行：删除的时间。
+func TrashDeletedAt(at string) string { return In(i18n.Locale()).TrashDeletedAt(at) }
+
+// TrashDeletedAt says "{at} 删除"
+// in the language of msgs.
+//
+// 回收站里一行：删除的时间。
+func (msgs Messages) TrashDeletedAt(at string) string {
+	return Catalog.Format(msgs.locale, "trashDeletedAt", map[string]any{"at": at})
+}
+
+// TrashConfirm says "确认彻底删除"
+// in the language the app shows.
+func TrashConfirm() string { return In(i18n.Locale()).TrashConfirm() }
+
+// TrashConfirm says "确认彻底删除"
+// in the language of msgs.
+func (msgs Messages) TrashConfirm() string {
+	return Catalog.Format(msgs.locale, "trashConfirm", nil)
+}
+
+// TrashDelete says "彻底删除"
+// in the language the app shows.
+func TrashDelete() string { return In(i18n.Locale()).TrashDelete() }
+
+// TrashDelete says "彻底删除"
+// in the language of msgs.
+func (msgs Messages) TrashDelete() string {
+	return Catalog.Format(msgs.locale, "trashDelete", nil)
+}
+
+// TrashRestore says "恢复"
+// in the language the app shows.
+func TrashRestore() string { return In(i18n.Locale()).TrashRestore() }
+
+// TrashRestore says "恢复"
+// in the language of msgs.
+func (msgs Messages) TrashRestore() string {
+	return Catalog.Format(msgs.locale, "trashRestore", nil)
+}
+
+// TrashEmpty says "回收站为空"
+// in the language the app shows.
+func TrashEmpty() string { return In(i18n.Locale()).TrashEmpty() }
+
+// TrashEmpty says "回收站为空"
+// in the language of msgs.
+func (msgs Messages) TrashEmpty() string {
+	return Catalog.Format(msgs.locale, "trashEmpty", nil)
+}
+
+// CatsNameEmpty says "分类名称不能为空"
+// in the language the app shows.
+func CatsNameEmpty() string { return In(i18n.Locale()).CatsNameEmpty() }
+
+// CatsNameEmpty says "分类名称不能为空"
+// in the language of msgs.
+func (msgs Messages) CatsNameEmpty() string {
+	return Catalog.Format(msgs.locale, "catsNameEmpty", nil)
+}
+
+// CatsLandEmpty says "请填写落点，例如“设定库”或“大纲”"
+// in the language the app shows.
+func CatsLandEmpty() string { return In(i18n.Locale()).CatsLandEmpty() }
+
+// CatsLandEmpty says "请填写落点，例如“设定库”或“大纲”"
+// in the language of msgs.
+func (msgs Messages) CatsLandEmpty() string {
+	return Catalog.Format(msgs.locale, "catsLandEmpty", nil)
+}
+
+// CatsSaved says "分类“{name}”已保存"
+// in the language the app shows.
+//
+// 保存分类后的提示。
+func CatsSaved(name string) string { return In(i18n.Locale()).CatsSaved(name) }
+
+// CatsSaved says "分类“{name}”已保存"
+// in the language of msgs.
+//
+// 保存分类后的提示。
+func (msgs Messages) CatsSaved(name string) string {
+	return Catalog.Format(msgs.locale, "catsSaved", map[string]any{"name": name})
+}
+
+// CatsDeleted says "已删除分类“{name}”"
+// in the language the app shows.
+//
+// 删除分类后的提示。
+func CatsDeleted(name string) string { return In(i18n.Locale()).CatsDeleted(name) }
+
+// CatsDeleted says "已删除分类“{name}”"
+// in the language of msgs.
+//
+// 删除分类后的提示。
+func (msgs Messages) CatsDeleted(name string) string {
+	return Catalog.Format(msgs.locale, "catsDeleted", map[string]any{"name": name})
+}
+
+// CatsWillEdit says "将修改已有的分类“{name}”，现在的落点是“{land}”。"
+// in the language the app shows.
+//
+// 表单下面：同名的是改那一条。
+func CatsWillEdit(name string, land string) string { return In(i18n.Locale()).CatsWillEdit(name, land) }
+
+// CatsWillEdit says "将修改已有的分类“{name}”，现在的落点是“{land}”。"
+// in the language of msgs.
+//
+// 表单下面：同名的是改那一条。
+func (msgs Messages) CatsWillEdit(name string, land string) string {
+	return Catalog.Format(msgs.locale, "catsWillEdit", map[string]any{"name": name, "land": land})
+}
+
+// CatsWillAdd says "将添加新分类。"
+// in the language the app shows.
+func CatsWillAdd() string { return In(i18n.Locale()).CatsWillAdd() }
+
+// CatsWillAdd says "将添加新分类。"
+// in the language of msgs.
+func (msgs Messages) CatsWillAdd() string {
+	return Catalog.Format(msgs.locale, "catsWillAdd", nil)
+}
+
+// CatsMoveTo says "{count, plural, other {# 条设定将移到“{other}”}}"
+// in the language the app shows.
+//
+// 删除有设定的分类之前的提问：设定会移到哪。
+func CatsMoveTo(count int, other string) string { return In(i18n.Locale()).CatsMoveTo(count, other) }
+
+// CatsMoveTo says "{count, plural, other {# 条设定将移到“{other}”}}"
+// in the language of msgs.
+//
+// 删除有设定的分类之前的提问：设定会移到哪。
+func (msgs Messages) CatsMoveTo(count int, other string) string {
+	return Catalog.Format(msgs.locale, "catsMoveTo", map[string]any{"count": count, "other": other})
+}
+
+// CatsConfirmDelete says "确认删除"
+// in the language the app shows.
+func CatsConfirmDelete() string { return In(i18n.Locale()).CatsConfirmDelete() }
+
+// CatsConfirmDelete says "确认删除"
+// in the language of msgs.
+func (msgs Messages) CatsConfirmDelete() string {
+	return Catalog.Format(msgs.locale, "catsConfirmDelete", nil)
+}
+
+// CatsCount says "{count, plural, other {# 条}}"
+// in the language the app shows.
+//
+// 分类行右边的设定条数。
+func CatsCount(count int) string { return In(i18n.Locale()).CatsCount(count) }
+
+// CatsCount says "{count, plural, other {# 条}}"
+// in the language of msgs.
+//
+// 分类行右边的设定条数。
+func (msgs Messages) CatsCount(count int) string {
+	return Catalog.Format(msgs.locale, "catsCount", map[string]any{"count": count})
+}
+
+// CatsName says "名称"
+// in the language the app shows.
+func CatsName() string { return In(i18n.Locale()).CatsName() }
+
+// CatsName says "名称"
+// in the language of msgs.
+func (msgs Messages) CatsName() string {
+	return Catalog.Format(msgs.locale, "catsName", nil)
+}
+
+// CatsDest says "落点"
+// in the language the app shows.
+//
+// 落点：设定成熟后的去处，例如设定库或大纲。
+func CatsDest() string { return In(i18n.Locale()).CatsDest() }
+
+// CatsDest says "落点"
+// in the language of msgs.
+//
+// 落点：设定成熟后的去处，例如设定库或大纲。
+func (msgs Messages) CatsDest() string {
+	return Catalog.Format(msgs.locale, "catsDest", nil)
+}
+
+// CatsEdit says "编辑"
+// in the language the app shows.
+func CatsEdit() string { return In(i18n.Locale()).CatsEdit() }
+
+// CatsEdit says "编辑"
+// in the language of msgs.
+func (msgs Messages) CatsEdit() string {
+	return Catalog.Format(msgs.locale, "catsEdit", nil)
+}
+
+// CatsNote says "“落点”指设定成熟后的去处，例如设定库或大纲。"
+// in the language the app shows.
+func CatsNote() string { return In(i18n.Locale()).CatsNote() }
+
+// CatsNote says "“落点”指设定成熟后的去处，例如设定库或大纲。"
+// in the language of msgs.
+func (msgs Messages) CatsNote() string {
+	return Catalog.Format(msgs.locale, "catsNote", nil)
+}
+
+// CatsFormTitle says "添加或修改分类"
+// in the language the app shows.
+func CatsFormTitle() string { return In(i18n.Locale()).CatsFormTitle() }
+
+// CatsFormTitle says "添加或修改分类"
+// in the language of msgs.
+func (msgs Messages) CatsFormTitle() string {
+	return Catalog.Format(msgs.locale, "catsFormTitle", nil)
+}
+
+// CatsNameLabel says "分类名称"
+// in the language the app shows.
+func CatsNameLabel() string { return In(i18n.Locale()).CatsNameLabel() }
+
+// CatsNameLabel says "分类名称"
+// in the language of msgs.
+func (msgs Messages) CatsNameLabel() string {
+	return Catalog.Format(msgs.locale, "catsNameLabel", nil)
+}
+
+// CatsLandHint says "例如 {example}"
+// in the language the app shows.
+//
+// 落点输入框的提示，给一个例子。
+func CatsLandHint(example string) string { return In(i18n.Locale()).CatsLandHint(example) }
+
+// CatsLandHint says "例如 {example}"
+// in the language of msgs.
+//
+// 落点输入框的提示，给一个例子。
+func (msgs Messages) CatsLandHint(example string) string {
+	return Catalog.Format(msgs.locale, "catsLandHint", map[string]any{"example": example})
+}
+
+// CatsLandDefault says "设定库"
+// in the language the app shows.
+//
+// 没有写落点的分类，默认的去处。
+func CatsLandDefault() string { return In(i18n.Locale()).CatsLandDefault() }
+
+// CatsLandDefault says "设定库"
+// in the language of msgs.
+//
+// 没有写落点的分类，默认的去处。
+func (msgs Messages) CatsLandDefault() string {
+	return Catalog.Format(msgs.locale, "catsLandDefault", nil)
+}
+
+// CatsSave says "保存分类"
+// in the language the app shows.
+func CatsSave() string { return In(i18n.Locale()).CatsSave() }
+
+// CatsSave says "保存分类"
+// in the language of msgs.
+func (msgs Messages) CatsSave() string {
+	return Catalog.Format(msgs.locale, "catsSave", nil)
+}
+
+// ExportSpan says "{from}至{to}"
+// in the language the app shows.
+//
+// 导出文件名里一段范围，从哪章到哪章。
+func ExportSpan(from string, to string) string { return In(i18n.Locale()).ExportSpan(from, to) }
+
+// ExportSpan says "{from}至{to}"
+// in the language of msgs.
+//
+// 导出文件名里一段范围，从哪章到哪章。
+func (msgs Messages) ExportSpan(from string, to string) string {
+	return Catalog.Format(msgs.locale, "exportSpan", map[string]any{"from": from, "to": to})
+}
+
+// CmdExport says "导出…"
+// in the language the app shows.
+func CmdExport() string { return In(i18n.Locale()).CmdExport() }
+
+// CmdExport says "导出…"
+// in the language of msgs.
+func (msgs Messages) CmdExport() string {
+	return Catalog.Format(msgs.locale, "cmdExport", nil)
+}
+
+// ExportInto says "导出到"
+// in the language the app shows.
+//
+// 应用选择导出目标文件夹的系统对话框标题。
+func ExportInto() string { return In(i18n.Locale()).ExportInto() }
+
+// ExportInto says "导出到"
+// in the language of msgs.
+//
+// 应用选择导出目标文件夹的系统对话框标题。
+func (msgs Messages) ExportInto() string {
+	return Catalog.Format(msgs.locale, "exportInto", nil)
+}
+
+// ExportTitle says "导出"
+// in the language the app shows.
+func ExportTitle() string { return In(i18n.Locale()).ExportTitle() }
+
+// ExportTitle says "导出"
+// in the language of msgs.
+func (msgs Messages) ExportTitle() string {
+	return Catalog.Format(msgs.locale, "exportTitle", nil)
+}
+
+// ExportAboutMany says "勾选的几项各存为一个文件，放在同一文件夹。"
+// in the language the app shows.
+func ExportAboutMany() string { return In(i18n.Locale()).ExportAboutMany() }
+
+// ExportAboutMany says "勾选的几项各存为一个文件，放在同一文件夹。"
+// in the language of msgs.
+func (msgs Messages) ExportAboutMany() string {
+	return Catalog.Format(msgs.locale, "exportAboutMany", nil)
+}
+
+// ExportAboutSettings says "按分类列出已定的设定，不含待确认的。"
+// in the language the app shows.
+func ExportAboutSettings() string { return In(i18n.Locale()).ExportAboutSettings() }
+
+// ExportAboutSettings says "按分类列出已定的设定，不含待确认的。"
+// in the language of msgs.
+func (msgs Messages) ExportAboutSettings() string {
+	return Catalog.Format(msgs.locale, "exportAboutSettings", nil)
+}
+
+// ExportAboutOutline says "按章节顺序列出各卷、各章的纲。"
+// in the language the app shows.
+func ExportAboutOutline() string { return In(i18n.Locale()).ExportAboutOutline() }
+
+// ExportAboutOutline says "按章节顺序列出各卷、各章的纲。"
+// in the language of msgs.
+func (msgs Messages) ExportAboutOutline() string {
+	return Catalog.Format(msgs.locale, "exportAboutOutline", nil)
+}
+
+// ExportAboutWord says "首页写书名、笔名和字数，每章另起一页。"
+// in the language the app shows.
+func ExportAboutWord() string { return In(i18n.Locale()).ExportAboutWord() }
+
+// ExportAboutWord says "首页写书名、笔名和字数，每章另起一页。"
+// in the language of msgs.
+func (msgs Messages) ExportAboutWord() string {
+	return Catalog.Format(msgs.locale, "exportAboutWord", nil)
+}
+
+// ExportAboutText says "合并为一个文件，各卷和各章前加上标题。"
+// in the language the app shows.
+func ExportAboutText() string { return In(i18n.Locale()).ExportAboutText() }
+
+// ExportAboutText says "合并为一个文件，各卷和各章前加上标题。"
+// in the language of msgs.
+func (msgs Messages) ExportAboutText() string {
+	return Catalog.Format(msgs.locale, "exportAboutText", nil)
+}
+
+// ExportBody says "正文"
+// in the language the app shows.
+func ExportBody() string { return In(i18n.Locale()).ExportBody() }
+
+// ExportBody says "正文"
+// in the language of msgs.
+func (msgs Messages) ExportBody() string {
+	return Catalog.Format(msgs.locale, "exportBody", nil)
+}
+
+// ExportSettings says "设定"
+// in the language the app shows.
+func ExportSettings() string { return In(i18n.Locale()).ExportSettings() }
+
+// ExportSettings says "设定"
+// in the language of msgs.
+func (msgs Messages) ExportSettings() string {
+	return Catalog.Format(msgs.locale, "exportSettings", nil)
+}
+
+// ExportFormat says "格式"
+// in the language the app shows.
+func ExportFormat() string { return In(i18n.Locale()).ExportFormat() }
+
+// ExportFormat says "格式"
+// in the language of msgs.
+func (msgs Messages) ExportFormat() string {
+	return Catalog.Format(msgs.locale, "exportFormat", nil)
+}
+
+// ExportFormatAria says "导出格式"
+// in the language the app shows.
+func ExportFormatAria() string { return In(i18n.Locale()).ExportFormatAria() }
+
+// ExportFormatAria says "导出格式"
+// in the language of msgs.
+func (msgs Messages) ExportFormatAria() string {
+	return Catalog.Format(msgs.locale, "exportFormatAria", nil)
+}
+
+// ExportRange says "范围"
+// in the language the app shows.
+func ExportRange() string { return In(i18n.Locale()).ExportRange() }
+
+// ExportRange says "范围"
+// in the language of msgs.
+func (msgs Messages) ExportRange() string {
+	return Catalog.Format(msgs.locale, "exportRange", nil)
+}
+
+// ExportRangeAria says "导出范围"
+// in the language the app shows.
+func ExportRangeAria() string { return In(i18n.Locale()).ExportRangeAria() }
+
+// ExportRangeAria says "导出范围"
+// in the language of msgs.
+func (msgs Messages) ExportRangeAria() string {
+	return Catalog.Format(msgs.locale, "exportRangeAria", nil)
+}
+
+// ExportRangeBook says "全书"
+// in the language the app shows.
+func ExportRangeBook() string { return In(i18n.Locale()).ExportRangeBook() }
+
+// ExportRangeBook says "全书"
+// in the language of msgs.
+func (msgs Messages) ExportRangeBook() string {
+	return Catalog.Format(msgs.locale, "exportRangeBook", nil)
+}
+
+// ExportRangeVolume says "本卷"
+// in the language the app shows.
+func ExportRangeVolume() string { return In(i18n.Locale()).ExportRangeVolume() }
+
+// ExportRangeVolume says "本卷"
+// in the language of msgs.
+func (msgs Messages) ExportRangeVolume() string {
+	return Catalog.Format(msgs.locale, "exportRangeVolume", nil)
+}
+
+// ExportRangeCustom says "指定范围"
+// in the language the app shows.
+func ExportRangeCustom() string { return In(i18n.Locale()).ExportRangeCustom() }
+
+// ExportRangeCustom says "指定范围"
+// in the language of msgs.
+func (msgs Messages) ExportRangeCustom() string {
+	return Catalog.Format(msgs.locale, "exportRangeCustom", nil)
+}
+
+// ExportFrom says "从"
+// in the language the app shows.
+func ExportFrom() string { return In(i18n.Locale()).ExportFrom() }
+
+// ExportFrom says "从"
+// in the language of msgs.
+func (msgs Messages) ExportFrom() string {
+	return Catalog.Format(msgs.locale, "exportFrom", nil)
+}
+
+// ExportTo says "到"
+// in the language the app shows.
+func ExportTo() string { return In(i18n.Locale()).ExportTo() }
+
+// ExportTo says "到"
+// in the language of msgs.
+func (msgs Messages) ExportTo() string {
+	return Catalog.Format(msgs.locale, "exportTo", nil)
+}
+
+// ExportSkipBody says "还没有章节，不导出正文。"
+// in the language the app shows.
+func ExportSkipBody() string { return In(i18n.Locale()).ExportSkipBody() }
+
+// ExportSkipBody says "还没有章节，不导出正文。"
+// in the language of msgs.
+func (msgs Messages) ExportSkipBody() string {
+	return Catalog.Format(msgs.locale, "exportSkipBody", nil)
+}
+
+// ExportSkipOutlineNone says "还没有章节，不导出大纲。"
+// in the language the app shows.
+func ExportSkipOutlineNone() string { return In(i18n.Locale()).ExportSkipOutlineNone() }
+
+// ExportSkipOutlineNone says "还没有章节，不导出大纲。"
+// in the language of msgs.
+func (msgs Messages) ExportSkipOutlineNone() string {
+	return Catalog.Format(msgs.locale, "exportSkipOutlineNone", nil)
+}
+
+// ExportSkipOutlineEmpty says "所选范围内还没有写章纲，不导出大纲。"
+// in the language the app shows.
+func ExportSkipOutlineEmpty() string { return In(i18n.Locale()).ExportSkipOutlineEmpty() }
+
+// ExportSkipOutlineEmpty says "所选范围内还没有写章纲，不导出大纲。"
+// in the language of msgs.
+func (msgs Messages) ExportSkipOutlineEmpty() string {
+	return Catalog.Format(msgs.locale, "exportSkipOutlineEmpty", nil)
+}
+
+// ExportSkipSettings says "还没有已定的设定，不导出设定。"
+// in the language the app shows.
+func ExportSkipSettings() string { return In(i18n.Locale()).ExportSkipSettings() }
+
+// ExportSkipSettings says "还没有已定的设定，不导出设定。"
+// in the language of msgs.
+func (msgs Messages) ExportSkipSettings() string {
+	return Catalog.Format(msgs.locale, "exportSkipSettings", nil)
+}
+
+// ExportPen says "笔名"
+// in the language the app shows.
+func ExportPen() string { return In(i18n.Locale()).ExportPen() }
+
+// ExportPen says "笔名"
+// in the language of msgs.
+func (msgs Messages) ExportPen() string {
+	return Catalog.Format(msgs.locale, "exportPen", nil)
+}
+
+// ExportPenHint says "选填，写在首页"
+// in the language the app shows.
+func ExportPenHint() string { return In(i18n.Locale()).ExportPenHint() }
+
+// ExportPenHint says "选填，写在首页"
+// in the language of msgs.
+func (msgs Messages) ExportPenHint() string {
+	return Catalog.Format(msgs.locale, "exportPenHint", nil)
+}
+
+// ExportIndent says "段首加两个全角空格"
+// in the language the app shows.
+func ExportIndent() string { return In(i18n.Locale()).ExportIndent() }
+
+// ExportIndent says "段首加两个全角空格"
+// in the language of msgs.
+func (msgs Messages) ExportIndent() string {
+	return Catalog.Format(msgs.locale, "exportIndent", nil)
+}
+
+// ExportedMany says "已导出 {count} 个文件到 {folder}"
+// in the language the app shows.
+//
+// 导出了好几个文件后的提示。
+func ExportedMany(count int, folder string) string {
+	return In(i18n.Locale()).ExportedMany(count, folder)
+}
+
+// ExportedMany says "已导出 {count} 个文件到 {folder}"
+// in the language of msgs.
+//
+// 导出了好几个文件后的提示。
+func (msgs Messages) ExportedMany(count int, folder string) string {
+	return Catalog.Format(msgs.locale, "exportedMany", map[string]any{"count": count, "folder": folder})
+}
+
+// ExportedOne says "已导出到 {path}"
+// in the language the app shows.
+//
+// 导出了一个文件后的提示，后面是完整路径。
+func ExportedOne(path string) string { return In(i18n.Locale()).ExportedOne(path) }
+
+// ExportedOne says "已导出到 {path}"
+// in the language of msgs.
+//
+// 导出了一个文件后的提示，后面是完整路径。
+func (msgs Messages) ExportedOne(path string) string {
+	return Catalog.Format(msgs.locale, "exportedOne", map[string]any{"path": path})
+}

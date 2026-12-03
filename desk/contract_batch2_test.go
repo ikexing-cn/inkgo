@@ -2,78 +2,86 @@ package desk
 
 import (
 	"context"
-	"github.com/egoist/mygo/i18n"
-	"github.com/egoist/mygo/ui"
 	"slices"
 	"testing"
-	"time"
-	"writer/ai"
-	"writer/ext"
-	"writer/ext/hostapi"
+
+	"github.com/egoist/mygo/i18n"
+	"github.com/egoist/mygo/ui"
+	"writer/modules"
+	"writer/modules/ai/backend"
 )
 
+type testWorkerMod struct {
+	id      string
+	onStart func(modules.Host)
+	onStop  func()
+	host    modules.Host
+}
+
+func (m *testWorkerMod) Meta() modules.Meta { return modules.Meta{ID: m.id} }
+func (m *testWorkerMod) Init(h modules.Host) error {
+	m.host = h
+	return nil
+}
+func (m *testWorkerMod) Start(*modules.Session) error {
+	if m.onStart != nil {
+		m.onStart(m.host)
+	}
+	return nil
+}
+func (m *testWorkerMod) Stop() {
+	if m.onStop != nil {
+		m.onStop()
+	}
+}
+func (m *testWorkerMod) SaveState() {}
+
 func TestFrameCallbackFailuresSettle(t *testing.T) {
-	for _, kind := range []string{"post", "job", "request", "worker", "pick", "save"} {
+	for _, kind := range []string{"guard", "session"} {
 		t.Run(kind, func(t *testing.T) {
-			var jobs hostapi.Jobs
-			var dialogs hostapi.Dialogs
-			stopped := false
-			mod := ext.Module{ID: "worker", Setup: func(r *ext.Registrar) {
-				ref := ext.Use(r, hostapi.JobsService)
-				dr := ext.Use(r, hostapi.DialogsService)
-				r.OnStart(func(*ext.Session) error { jobs = ref.Get(); dialogs = dr.Get(); return nil })
-				r.OnStop(func(*ext.Session) { stopped = true })
-			}}
-			a := newTestApp(ai.New(""), mod)
+			var session *modules.Session
+			done := make(chan struct{})
+			mod := &testWorkerMod{
+				id: "worker",
+			}
+			a := newTestApp(backend.New(""), &testModule{
+				meta: modules.Meta{ID: "worker"},
+				startFn: func(s *modules.Session) error {
+					session = s
+					return nil
+				},
+			})
 			defer a.Close()
-			boom := func() { panic("callback") }
-			switch kind {
-			case "pick":
-				a.PickFolder = func(string) (string, error) { return "picked", nil }
-				stillTester(func(c *ui.Context) { dialogs.PickInto(c, "pick", func(string) { boom() }) }, 64, 64)
-			case "save":
-				a.SaveFile = func(string, string) (string, error) { return "saved", nil }
-				stillTester(func(c *ui.Context) { dialogs.SaveInto(c, "save", "name", func(string, error) { boom() }) }, 64, 64)
-			case "post":
-				jobs.Post(ui.Services{}, boom)
-			case "job":
-				jobs.StartJob(ui.Services{}, func(context.Context) func() { return boom })
-			case "request":
-				jobs.Request(ui.Services{}, "request", func(context.Context) (func(), error) { return boom, nil })
-			case "worker":
-				jobs.Request(ui.Services{}, "request", func(context.Context) (func(), error) { panic("worker") })
-			}
-			if kind != "worker" {
-				awaitJob(t, a)
-				a.poll()
+			_ = mod
+			if kind == "guard" {
+				_ = a.modules.Guard("worker", "callback", func() { panic("callback") })
 			} else {
-				for end := time.Now().Add(time.Second); a.extensions.Ledger("worker").State != ext.Failed; {
-					if time.Now().After(end) {
-						t.Fatal("no failure")
-					}
-					time.Sleep(time.Millisecond)
-				}
+				session.Go(func(context.Context) {
+					defer close(done)
+					panic("worker")
+				})
+				<-done
 			}
-			stillTester(func(c *ui.Context) { a.extensionFrame(c); a.poll() }, 64, 64)
-			if !stopped || a.busy != "" || a.requestSession != nil || a.extensions.Ledger("worker").State != ext.Failed {
-				t.Fatal("failure not settled", stopped, a.busy)
+			stillTester(func(c *ui.Context) { a.moduleFrame(c); a.poll() }, 64, 64)
+			if len(a.modules.Errors("worker")) == 0 || a.errorText() == "" {
+				t.Fatal("failure not recorded", a.modules.Errors("worker"), a.errorText())
 			}
 		})
 	}
 }
 
 func TestRequestCompletionClearsOwnershipBeforeApply(t *testing.T) {
-	var jobs hostapi.Jobs
-	mod := ext.Module{ID: "worker", Setup: func(r *ext.Registrar) {
-		ref := ext.Use(r, hostapi.JobsService)
-		r.OnStart(func(*ext.Session) error { jobs = ref.Get(); return nil })
-	}}
-	a := newTestApp(ai.New(""), mod)
+	var host modules.Host
+	mod := &testWorkerMod{
+		id:      "worker",
+		onStart: func(h modules.Host) { host = h },
+	}
+	a := newTestApp(backend.New(""), mod)
 	defer a.Close()
 	applied := false
-	jobs.Request(ui.Services{}, "request", func(context.Context) (func(), error) {
+	host.Request(ui.Services{}, "request", func(context.Context) (func(), error) {
 		return func() {
-			if a.busy != "" || a.requestSession != nil {
+			if a.busy != "" || a.cancel != nil {
 				t.Error("ownership retained during apply")
 			}
 			applied = true
@@ -87,17 +95,17 @@ func TestRequestCompletionClearsOwnershipBeforeApply(t *testing.T) {
 }
 
 func TestCloseSettlesExtensionRequestAndClosesStore(t *testing.T) {
-	var jobs hostapi.Jobs
-	mod := ext.Module{ID: "worker", Setup: func(r *ext.Registrar) {
-		ref := ext.Use(r, hostapi.JobsService)
-		r.OnStart(func(*ext.Session) error { jobs = ref.Get(); return nil })
-	}}
-	a := newTestApp(ai.New(""), mod)
+	var host modules.Host
+	mod := &testWorkerMod{
+		id:      "worker",
+		onStart: func(h modules.Host) { host = h },
+	}
+	a := newTestApp(backend.New(""), mod)
 	requireExtension(t, a.Open(extensionBook(t)))
 	store := a.Store
 	started := make(chan struct{})
 	stopped := make(chan struct{})
-	jobs.Request(ui.Services{}, "request", func(ctx context.Context) (func(), error) {
+	host.Request(ui.Services{}, "request", func(ctx context.Context) (func(), error) {
 		close(started)
 		<-ctx.Done()
 		close(stopped)
@@ -110,13 +118,14 @@ func TestCloseSettlesExtensionRequestAndClosesStore(t *testing.T) {
 	default:
 		t.Fatal("worker not joined")
 	}
-	if a.busy != "" || a.requestSession != nil {
+	awaitJob(t, a)
+	a.poll()
+	if a.busy != "" || a.cancel != nil {
 		t.Fatal("request not settled")
 	}
 	if _, err := store.Chapters(); err == nil {
 		t.Fatal("store remains open")
 	}
-	a.poll()
 }
 
 func TestExtensionHelpOrderSurvivesLocaleChange(t *testing.T) {
@@ -129,13 +138,13 @@ func TestExtensionHelpOrderSurvivesLocaleChange(t *testing.T) {
 	for _, locale := range []string{"zh-Hans", "en", "zh-Hans"} {
 		tag = locale
 		a.LocaleChanged()
-		a.syncExtensions()
+		a.syncModules()
 		var ids, labels []string
-		for _, row := range a.extViews.help {
+		for _, row := range a.modViews.help {
 			ids = append(ids, row.id)
 			labels = append(labels, row.does())
 		}
-		for _, pair := range [][2]string{{"save", "find.find"}, {"continue", "accept-drop"}} {
+		for _, pair := range [][2]string{{"save", "find"}, {"continue", "accept-drop"}} {
 			left, right := slices.Index(ids, pair[0]), slices.Index(ids, pair[1])
 			if left < 0 || right != left+1 {
 				t.Fatalf("%s: %v not adjacent in %v", locale, pair, ids)

@@ -6,8 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"writer/ext"
-	"writer/ext/phone"
+	"writer/modules/extras"
 	"writer/workspace"
 )
 
@@ -43,10 +42,10 @@ func TestPhonePreviewOpensAndKeepsItsTabs(t *testing.T) {
 
 func TestPhonePreferencesAreLocal(t *testing.T) {
 	a, tt, _ := writingFixture(t, "灯灭了。")
-	if _, ok := a.extStore.Load(ext.Book{}, "phone.typesetting"); ok {
+	if _, ok := a.modStore.LoadSetting(false, "extras"); ok {
 		t.Fatal("untouched phone preferences should be absent")
 	}
-	extensionHost{a}.Show("phone.preview")
+	(deskHost{a}).ShowPane("phone.preview")
 	tt.Frame()
 	click(t, tt, "滚动")
 	click(t, tt, "Aa")
@@ -57,7 +56,7 @@ func TestPhonePreferencesAreLocal(t *testing.T) {
 	if want.Mode != "scroll" || want.Screen != "wide" || want.Size != 21 || want.Spacing != "loose" || want.Theme != "eye" || !want.NoFrame || !want.NoLong {
 		t.Fatal(want)
 	}
-	configPath := a.ai.ConfigFile()
+	configPath := a.configFile
 	data, err := os.ReadFile(filepath.Join(filepath.Dir(configPath), "settings.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -68,8 +67,8 @@ func TestPhonePreferencesAreLocal(t *testing.T) {
 	if err = json.Unmarshal(data, &saved); err != nil {
 		t.Fatal(err)
 	}
-	var value phone.Typesetting
-	if err = json.Unmarshal(saved.ModuleSettings["phone.typesetting"], &value); err != nil || value != want {
+	var value extras.Config
+	if err = json.Unmarshal(saved.ModuleSettings["extras"], &value); err != nil || value.Typesetting != want {
 		t.Fatalf("settings.json typesetting: %s %v", data, err)
 	}
 	for _, dir := range []string{filepath.Dir(configPath), filepath.Join(a.Store.Root(), ".inkgo")} {
@@ -101,19 +100,19 @@ func TestPhonePreferencesAreLocal(t *testing.T) {
 
 func TestPhonePreferencesReadUnknownChoices(t *testing.T) {
 	a, _, _ := writingFixture(t, "灯灭了。")
-	config := a.ai.ConfigFile()
+	config := a.configFile
 	for _, tc := range []struct {
 		name  string
-		phone *phone.Typesetting
+		phone *extras.Typesetting
 	}{
 		{"untouched", nil},
-		{"missing choices", &phone.Typesetting{}},
-		{"unknown choices", &phone.Typesetting{Mode: "future", Screen: "future", Size: 25, Spacing: "future", Theme: "future"}},
+		{"missing choices", &extras.Typesetting{}},
+		{"unknown choices", &extras.Typesetting{Mode: "future", Screen: "future", Size: 25, Spacing: "future", Theme: "future"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if tc.phone != nil {
-				data, _ := json.Marshal(tc.phone)
-				a.extStore.Save(ext.Book{}, "phone.typesetting", data)
+				data, _ := json.Marshal(extras.Config{Typesetting: *tc.phone})
+				a.modStore.SaveSetting(false, "extras", data)
 			}
 			b := newApp(config)
 			defer b.Close()
@@ -128,18 +127,18 @@ func TestPhonePreferencesReadUnknownChoices(t *testing.T) {
 }
 
 func hasTypesetting(a *App) bool {
-	_, ok := a.extStore.Load(ext.Book{}, "phone.typesetting")
+	_, ok := a.modStore.LoadSetting(false, "extras")
 	return ok
 }
-func savedTypesetting(t *testing.T, a *App) phone.Typesetting {
+func savedTypesetting(t *testing.T, a *App) extras.Typesetting {
 	t.Helper()
-	var value phone.Typesetting
-	data, ok := a.extStore.Load(ext.Book{}, "phone.typesetting")
+	var cfg extras.Config
+	data, ok := a.modStore.LoadSetting(false, "extras")
 	if !ok {
-		return value
+		return cfg.Typesetting
 	}
-	if err := json.Unmarshal(data, &value); err != nil {
+	if err := json.Unmarshal(data, &cfg); err != nil {
 		t.Fatal(err)
 	}
-	return value
+	return cfg.Typesetting
 }

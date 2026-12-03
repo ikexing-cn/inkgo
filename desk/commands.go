@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
-	"writer/ext/hostapi"
 	"writer/locales"
+	"writer/modules"
 )
 
 // commandBy says who takes a command's key. The desk's are dispatched from
@@ -176,17 +176,18 @@ var (
 	cmdDropPrediction    = &command{label: locales.CmdDropPrediction, key: ui.KeyEscape, page: pageWrite, by: byEditor, ai: true}
 )
 
-// commandList is every command, in the order the desk tries its keys.
-var commandList = []*command{
-	cmdHelp,
-	cmdNewChapter, cmdRename,
-	cmdZoomIn, cmdZoomOut, cmdZoomReset, cmdSave, cmdPrevChapter, cmdNextChapter,
-	cmdCloseTab, cmdNextTab, cmdPrevTab,
-	cmdUndo, cmdRedo, cmdCut, cmdCopy, cmdPaste, cmdSelectAll,
-	cmdDeleteWordBack, cmdDeleteWordForward, cmdTakePrediction, cmdDropPrediction,
-	cmdNewFolder, cmdSettings,
-	cmdSide, cmdPane, cmdTake, cmdUnmark,
-	cmdCloseOthers, cmdCloseRight,
+func baseCommands() []*command {
+	return []*command{
+		cmdHelp,
+		cmdNewChapter, cmdRename,
+		cmdZoomIn, cmdZoomOut, cmdZoomReset, cmdSave, cmdFind, cmdPrevChapter, cmdNextChapter,
+		cmdCloseTab, cmdNextTab, cmdPrevTab,
+		cmdUndo, cmdRedo, cmdCut, cmdCopy, cmdPaste, cmdSelectAll,
+		cmdDeleteWordBack, cmdDeleteWordForward, cmdTakePrediction, cmdDropPrediction,
+		cmdNewFolder, cmdExport, cmdCategories, cmdTrash, cmdSettings,
+		cmdSide, cmdPane, cmdFocus, cmdTake, cmdUnmark,
+		cmdCloseOthers, cmdCloseRight,
+	}
 }
 
 // helpRow is one row of the help: the keys as the help writes them, what
@@ -220,19 +221,23 @@ func (r *helpRow) keysOn(mac bool) string {
 // keys is the row's keys on the system the app runs on.
 func (r *helpRow) keys() string { return r.keysOn(onMacOS) }
 
-var commandHelp = []*helpRow{
-	{id: "save", group: locales.HelpGroupWrite, does: locales.HelpSave, cmds: []*command{cmdSave}},
-	{id: "new-chapter", group: locales.HelpGroupWrite, does: locales.HelpNewChapter, cmds: []*command{cmdNewChapter}},
-	{id: "rename", group: locales.HelpGroupWrite, does: locales.HelpRename, cmds: []*command{cmdRename}},
-	{id: "chapter-nav", group: locales.HelpGroupWrite, does: locales.HelpChapterNav, cmds: []*command{cmdNextChapter, cmdPrevChapter}},
-	{id: "tab-nav", group: locales.HelpGroupWrite, does: locales.HelpTabNav, cmds: []*command{cmdNextTab, cmdPrevTab}},
-	{id: "close-tab", group: locales.HelpGroupWrite, does: locales.HelpCloseTab, cmds: []*command{cmdCloseTab}},
-	{id: "accept-drop", group: locales.HelpGroupWrite, does: locales.HelpAcceptDrop, ai: true, cmds: []*command{cmdTakePrediction, cmdDropPrediction}},
-	{id: "undo-redo", group: locales.HelpGroupWrite, does: locales.HelpUndoRedo, cmds: []*command{cmdUndo, cmdRedo}},
-	{id: "delete-word", group: locales.HelpGroupWrite, does: locales.HelpDeleteWord, cmds: []*command{cmdDeleteWordBack, cmdDeleteWordForward}},
-	{id: "zoom-text", group: locales.HelpGroupWrite, does: locales.HelpZoomText},
-	{id: "zoom-ui", group: locales.HelpGroupGlobal, does: locales.HelpZoomUI, cmds: []*command{cmdZoomIn, cmdZoomOut, cmdZoomReset}},
-	{id: "open-keys", group: locales.HelpGroupGlobal, does: locales.HelpOpenKeys, cmds: []*command{cmdHelp}},
+func baseCommandHelp() []*helpRow {
+	return []*helpRow{
+		{id: "save", group: locales.HelpGroupWrite, does: locales.HelpSave, cmds: []*command{cmdSave}},
+		{id: "find", group: locales.HelpGroupWrite, does: locales.HelpFind, cmds: []*command{cmdFind}},
+		{id: "new-chapter", group: locales.HelpGroupWrite, does: locales.HelpNewChapter, cmds: []*command{cmdNewChapter}},
+		{id: "rename", group: locales.HelpGroupWrite, does: locales.HelpRename, cmds: []*command{cmdRename}},
+		{id: "chapter-nav", group: locales.HelpGroupWrite, does: locales.HelpChapterNav, cmds: []*command{cmdNextChapter, cmdPrevChapter}},
+		{id: "tab-nav", group: locales.HelpGroupWrite, does: locales.HelpTabNav, cmds: []*command{cmdNextTab, cmdPrevTab}},
+		{id: "close-tab", group: locales.HelpGroupWrite, does: locales.HelpCloseTab, cmds: []*command{cmdCloseTab}},
+		{id: "focus", group: locales.HelpGroupWrite, does: locales.HelpFocus, cmds: []*command{cmdFocus}},
+		{id: "accept-drop", group: locales.HelpGroupWrite, does: locales.HelpAcceptDrop, ai: true, cmds: []*command{cmdTakePrediction, cmdDropPrediction}},
+		{id: "undo-redo", group: locales.HelpGroupWrite, does: locales.HelpUndoRedo, cmds: []*command{cmdUndo, cmdRedo}},
+		{id: "delete-word", group: locales.HelpGroupWrite, does: locales.HelpDeleteWord, cmds: []*command{cmdDeleteWordBack, cmdDeleteWordForward}},
+		{id: "zoom-text", group: locales.HelpGroupWrite, does: locales.HelpZoomText},
+		{id: "zoom-ui", group: locales.HelpGroupGlobal, does: locales.HelpZoomUI, cmds: []*command{cmdZoomIn, cmdZoomOut, cmdZoomReset}},
+		{id: "open-keys", group: locales.HelpGroupGlobal, does: locales.HelpOpenKeys, cmds: []*command{cmdHelp}},
+	}
 }
 
 // name is what a menu calls the command, or the help where it has no menu.
@@ -273,7 +278,7 @@ var onMacOS = runtime.GOOS == "darwin"
 // is Ctrl itself elsewhere; the table keeps a bit of its own, outside the
 // toolkit's four, so that either system's keys can be written and tested
 // from one, and Ctrl+Tab stays ⌃Tab on macOS.
-const modCmd ui.Modifiers = hostapi.CommandModifier
+const modCmd ui.Modifiers = modules.CommandModifier
 
 // cmdKeyOn is the command key on macOS or another system.
 func cmdKeyOn(mac bool) ui.Modifiers {

@@ -8,8 +8,6 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"writer/ext"
-	"writer/ext/hostapi"
 	"writer/workspace"
 )
 
@@ -19,9 +17,13 @@ func TestGoalOffRemovesSuffixPopoverAndCountClickGloballyAndPerBook(t *testing.T
 			a, tt, _ := writingFixture(t, "正文")
 			goalOf(a).SetGoal("2000")
 			click(t, tt, "字数")
-			a.setExtension("goal", false, book)
+			target := "goal"
+			if book {
+				target = "extras"
+			}
+			a.setExtension(target, false, book)
 			tt.Frame()
-			if tt.HasText("每日目标") || tt.HasText("/ 2,000") || len(ext.Items(a.extensions, hostapi.WordPopovers)) != 0 {
+			if tt.HasText("每日目标") || tt.HasText("/ 2,000") {
 				t.Fatal(tt.Texts())
 			}
 			click(t, tt, "字数")
@@ -29,7 +31,7 @@ func TestGoalOffRemovesSuffixPopoverAndCountClickGloballyAndPerBook(t *testing.T
 			if tt.HasText("每日目标") {
 				t.Fatal("disabled count opened goal")
 			}
-			a.setExtension("goal", true, book)
+			a.setExtension(target, true, book)
 			tt.Frame()
 			if goalOf(a).Counter.Goal != 2000 {
 				t.Fatal("goal was not restored")
@@ -38,65 +40,40 @@ func TestGoalOffRemovesSuffixPopoverAndCountClickGloballyAndPerBook(t *testing.T
 	}
 }
 
-func TestFocusOffRemovesControlsAndKeysAndLeavesFocusGloballyAndPerBook(t *testing.T) {
-	for _, book := range []bool{false, true} {
-		t.Run(map[bool]string{false: "global", true: "book"}[book], func(t *testing.T) {
-			a, tt, _ := writingFixture(t, "正文")
-			tt.Key(0, ui.KeyF11)
-			tt.Frame()
-			if !a.write.focus {
-				t.Fatal("focus did not start")
-			}
-			a.setExtension("focus", false, book)
-			tt.Frame()
-			if a.write.focus || len(ext.Items(a.extensions, hostapi.Tools)) != 1 {
-				t.Fatal("focus survived disable")
-			}
-			for _, row := range a.commandList() {
-				if row.name(a) == "专注写作" {
-					t.Fatal("focus command survived")
-				}
-			}
-			for _, row := range a.viewCommands() {
-				if row.cmd != nil && row.cmd.name(a) == "专注写作" {
-					t.Fatal("focus menu survived")
-				}
-			}
-			if _, ok := tt.Find("专注写作"); ok {
-				t.Fatal("focus button survived")
-			}
-			tt.Key(0, ui.KeyF11)
-			tt.Key(ui.Ctrl|ui.Super, ui.KeyF)
-			tt.Frame()
-			if a.write.focus {
-				t.Fatal("disabled key enabled focus")
-			}
-		})
+func TestFocusRemainsAlwaysOnInCore(t *testing.T) {
+	a, tt, _ := writingFixture(t, "正文")
+	tt.Key(0, ui.KeyF11)
+	tt.Frame()
+	if !a.write.focus {
+		t.Fatal("focus did not start")
+	}
+	if _, ok := tt.Find("退出专注"); !ok {
+		t.Fatal("exit focus button missing")
+	}
+	tt.Key(0, ui.KeyF11)
+	tt.Frame()
+	if a.write.focus {
+		t.Fatal("focus did not stop")
+	}
+	if _, ok := tt.Find("专注写作"); !ok {
+		t.Fatal("focus button missing")
 	}
 }
 
-func TestCatsOffRemovesPageAndFileRowGloballyAndPerBook(t *testing.T) {
-	for _, book := range []bool{false, true} {
-		t.Run(map[bool]string{false: "global", true: "book"}[book], func(t *testing.T) {
-			a, tt, _ := writingFixture(t, "正文")
-			clickMenu(tt, "文件", "菜单-作品分类")
-			tt.Frame()
-			a.setExtension("cats", false, book)
-			tt.Frame()
-			if a.page != pageWrite || (extensionHost{a}).HasPage("cats.categories") {
-				t.Fatal("category page survived")
-			}
-			for _, row := range a.fileCommands() {
-				if row.cmd != nil && row.cmd.name(a) == "作品分类" {
-					t.Fatal("category menu survived")
-				}
-			}
-			a.setExtension("cats", true, book)
-			tt.Frame()
-			if !(extensionHost{a}).HasPage("cats.categories") {
-				t.Fatal("category page did not return")
-			}
-		})
+func TestCategoriesPageRemainsAlwaysAvailableInCore(t *testing.T) {
+	a, tt, _ := writingFixture(t, "正文")
+	if _, ok := a.pageIDs["cats.categories"]; !ok || !a.pages[pageCategories].available(a) {
+		t.Fatal("category page missing")
+	}
+	clickMenu(tt, "文件", "菜单-作品分类")
+	tt.Frame()
+	if a.page != pageCategories {
+		t.Fatal("category page did not open")
+	}
+	a.closeWork()
+	tt.Frame()
+	if a.pages[pageCategories].available(a) {
+		t.Fatal("category page available on shelf")
 	}
 }
 
@@ -136,7 +113,7 @@ func TestSavingAndDroppingCategoriesRefreshesLoreAndCompletionInOpenBook(t *test
 	requireExtension(t, a.refresh())
 	page := catsOf(a)
 	page.Name, page.Target = "线索", "大纲"
-	requireExtension(t, page.Save())
+	requireExtension(t, a.saveCategory())
 	tt.Frame()
 	if !slices.ContainsFunc(a.Store.Work().Categories, func(c workspace.Category) bool { return c.Name == "线索" }) {
 		t.Fatal("new category missing")
@@ -144,7 +121,7 @@ func TestSavingAndDroppingCategoriesRefreshesLoreAndCompletionInOpenBook(t *test
 	if len(a.entities()) == 0 {
 		t.Fatal("fixture has no completion names")
 	}
-	page.Drop("人物")
+	a.dropCategory("人物")
 	tt.Frame()
 	for _, entry := range a.book.Setting().Entries {
 		if entry.Category == "人物" {
@@ -161,20 +138,5 @@ func TestSavingAndDroppingCategoriesRefreshesLoreAndCompletionInOpenBook(t *test
 	tt.Frame()
 	if tt.HasText("删除-人物") {
 		t.Fatal("stale lore category")
-	}
-}
-
-func TestWritingExtensionsLedgerRetainsEveryContributionWhileOff(t *testing.T) {
-	a, tt, _ := writingFixture(t, "正文")
-	for id, want := range map[string]int{"goal": 4, "focus": 2, "cats": 2} {
-		ledger := a.extensions.Ledger(id)
-		if len(ledger.Contributions) != want {
-			t.Fatal(id, ledger.Contributions)
-		}
-		a.setExtension(id, false, false)
-		tt.Frame()
-		if got := a.extensions.Ledger(id); got.State != ext.Off || len(got.Contributions) != want {
-			t.Fatal(id, got)
-		}
 	}
 }

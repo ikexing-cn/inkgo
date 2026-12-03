@@ -34,8 +34,8 @@ func fixture(t *testing.T) string {
 	root := t.TempDir()
 	put(t, root, "locales/zh-Hans.json", `{"host":"宿主"}`)
 	put(t, root, "locales/en.json", `{"host":"Host"}`)
-	put(t, root, "ext/demo/demotext/zh-Hans.json", validSource)
-	put(t, root, "ext/demo/demotext/en.json", validEnglish)
+	put(t, root, "modules/demo/demotext/zh-Hans.json", validSource)
+	put(t, root, "modules/demo/demotext/en.json", validEnglish)
 	return root
 }
 
@@ -47,19 +47,21 @@ func reject(t *testing.T, path, text, want string) {
 	if err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), filepath.Base(path)) {
 		t.Fatalf("got %v; want %s and filename", err, want)
 	}
-	if _, err := os.Stat(filepath.Join(root, "ext/demo/demotext/catalog_gen.go")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(root, "modules/demo/demotext/catalog_gen.go")); !os.IsNotExist(err) {
 		t.Fatal("invalid catalog wrote generated code")
 	}
 }
 
-func TestRejectInvalidJSON(t *testing.T) { reject(t, "ext/demo/demotext/en.json", `{`, "invalid JSON") }
+func TestRejectInvalidJSON(t *testing.T) {
+	reject(t, "modules/demo/demotext/en.json", `{`, "invalid JSON")
+}
 
 func TestRejectInvalidKey(t *testing.T) {
-	reject(t, "ext/demo/demotext/zh-Hans.json", `{"bad.key":"x","@bad.key":{"description":"x"}}`, "invalid key")
+	reject(t, "modules/demo/demotext/zh-Hans.json", `{"bad.key":"x","@bad.key":{"description":"x"}}`, "invalid key")
 }
 
 func TestRejectGeneratedFunctionNameCollision(t *testing.T) {
-	reject(t, "ext/demo/demotext/zh-Hans.json", `{"a_b":"x","@a_b":{"description":"x"},"aB":"y","@aB":{"description":"y"}}`, "generated name collision")
+	reject(t, "modules/demo/demotext/zh-Hans.json", `{"a_b":"x","@a_b":{"description":"x"},"aB":"y","@aB":{"description":"y"}}`, "generated name collision")
 }
 
 func TestGeneratedNamesFollowMygo(t *testing.T) {
@@ -74,11 +76,11 @@ func TestGeneratedNamesFollowMygo(t *testing.T) {
 }
 
 func TestRejectMissingMetadata(t *testing.T) {
-	reject(t, "ext/demo/demotext/zh-Hans.json", `{"hello":"你好 {name}"}`, "undeclared argument name")
+	reject(t, "modules/demo/demotext/zh-Hans.json", `{"hello":"你好 {name}"}`, "undeclared argument name")
 }
 
 func TestRejectBlankDescription(t *testing.T) {
-	reject(t, "ext/demo/demotext/zh-Hans.json", `{"hello":"你好","@hello":{"description":" \t\n"}}`, "description must not be blank")
+	reject(t, "modules/demo/demotext/zh-Hans.json", `{"hello":"你好","@hello":{"description":" \t\n"}}`, "description must not be blank")
 }
 
 func TestOptionalMetadataAndDescription(t *testing.T) {
@@ -89,16 +91,16 @@ func TestOptionalMetadataAndDescription(t *testing.T) {
 	} {
 		t.Run(sourceText, func(t *testing.T) {
 			root := fixture(t)
-			put(t, root, "ext/demo/demotext/zh-Hans.json", sourceText)
+			put(t, root, "modules/demo/demotext/zh-Hans.json", sourceText)
 			english := `{"hello":"Hello"}`
 			if strings.Contains(sourceText, "placeholders") {
 				english = validEnglish
 			}
-			put(t, root, "ext/demo/demotext/en.json", english)
+			put(t, root, "modules/demo/demotext/en.json", english)
 			if err := run(root, false); err != nil {
 				t.Fatal(err)
 			}
-			data, err := os.ReadFile(filepath.Join(root, "ext/demo/demotext/catalog_gen.go"))
+			data, err := os.ReadFile(filepath.Join(root, "modules/demo/demotext/catalog_gen.go"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -113,41 +115,41 @@ func TestOptionalMetadataAndDescription(t *testing.T) {
 }
 
 func TestRejectExtraTranslationKey(t *testing.T) {
-	reject(t, "ext/demo/demotext/en.json", `{"hello":"Hello {name}","extra":"x"}`, "extra: key not in source")
+	reject(t, "modules/demo/demotext/en.json", `{"hello":"Hello {name}","extra":"x"}`, "extra: key not in source")
 }
 
 func TestRejectMissingTranslationKey(t *testing.T) {
-	reject(t, "ext/demo/demotext/en.json", `{}`, "hello: missing key")
+	reject(t, "modules/demo/demotext/en.json", `{}`, "hello: missing key")
 }
 
 func TestRejectExtraArgument(t *testing.T) {
-	reject(t, "ext/demo/demotext/en.json", `{"hello":"{name} {other}"}`, "undeclared argument other")
+	reject(t, "modules/demo/demotext/en.json", `{"hello":"{name} {other}"}`, "undeclared argument other")
 }
 
 func TestRejectMissingArgument(t *testing.T) {
-	reject(t, "ext/demo/demotext/en.json", `{"hello":"Hello"}`, "missing argument name")
+	reject(t, "modules/demo/demotext/en.json", `{"hello":"Hello"}`, "missing argument name")
 }
 
 func TestRejectIncompatibleArgumentType(t *testing.T) {
-	reject(t, "ext/demo/demotext/en.json", `{"hello":"{name, number}"}`, "type String cannot be number")
+	reject(t, "modules/demo/demotext/en.json", `{"hello":"{name, number}"}`, "type String cannot be number")
 }
 
 func TestRejectUnsupportedPlaceholderType(t *testing.T) {
-	reject(t, "ext/demo/demotext/zh-Hans.json", strings.Replace(validSource, "String", "float", 1), "unsupported type")
+	reject(t, "modules/demo/demotext/zh-Hans.json", strings.Replace(validSource, "String", "float", 1), "unsupported type")
 }
 
 func TestRejectUnparseableMessage(t *testing.T) {
-	reject(t, "ext/demo/demotext/en.json", `{"hello":"{name"}`, "hello:")
+	reject(t, "modules/demo/demotext/en.json", `{"hello":"{name"}`, "hello:")
 }
 
 func TestRejectHostKeyCollision(t *testing.T) {
 	reject(t, "locales/en.json", `{"hello":"Host"}`, "duplicate key")
 }
 
-func TestRejectExtensionKeyCollision(t *testing.T) {
+func TestRejectModuleKeyCollision(t *testing.T) {
 	root := fixture(t)
-	put(t, root, "ext/other/othertext/zh-Hans.json", validSource)
-	put(t, root, "ext/other/othertext/en.json", validEnglish)
+	put(t, root, "modules/other/othertext/zh-Hans.json", validSource)
+	put(t, root, "modules/other/othertext/en.json", validEnglish)
 	if _, err := load(root); err == nil || !strings.Contains(err.Error(), "hello: duplicate key") {
 		t.Fatal(err)
 	}
@@ -155,15 +157,15 @@ func TestRejectExtensionKeyCollision(t *testing.T) {
 
 func TestRejectWrongDirectoryName(t *testing.T) {
 	root := fixture(t)
-	put(t, root, "ext/other/wrongtext/zh-Hans.json", validSource)
-	if _, err := load(root); err == nil || !strings.Contains(err.Error(), "expected ext/other/othertext") {
+	put(t, root, "modules/other/wrongtext/zh-Hans.json", validSource)
+	if _, err := load(root); err == nil || !strings.Contains(err.Error(), "expected modules/other/othertext") {
 		t.Fatal(err)
 	}
 }
 
 func TestRejectDifferentLanguageSet(t *testing.T) {
 	root := fixture(t)
-	put(t, root, "ext/demo/demotext/fr.json", validEnglish)
+	put(t, root, "modules/demo/demotext/fr.json", validEnglish)
 	if _, err := load(root); err == nil || !strings.Contains(err.Error(), "<languages>") {
 		t.Fatal(err)
 	}
@@ -171,8 +173,8 @@ func TestRejectDifferentLanguageSet(t *testing.T) {
 
 func TestRejectStaleGeneratedCodeWithoutWriting(t *testing.T) {
 	root := fixture(t)
-	path := filepath.Join(root, "ext/demo/demotext/catalog_gen.go")
-	put(t, root, "ext/demo/demotext/catalog_gen.go", "stale\n")
+	path := filepath.Join(root, "modules/demo/demotext/catalog_gen.go")
+	put(t, root, "modules/demo/demotext/catalog_gen.go", "stale\n")
 	if err := run(root, true); err == nil || !strings.Contains(err.Error(), "stale") {
 		t.Fatal(err)
 	}
@@ -185,12 +187,12 @@ func TestRejectStaleGeneratedCodeWithoutWriting(t *testing.T) {
 func TestGeneratedAccessorsParseAndKeepParameterOrder(t *testing.T) {
 	root := fixture(t)
 	text := `{"all":"{count, number} {folder} {price, number} {ratio, number} {day, date} {object}","@all":{"description":"All types.","placeholders":{"count":{"type":"int"},"folder":{"type":"String"},"price":{"type":"double"},"ratio":{"type":"num"},"day":{"type":"DateTime"},"object":{"type":"Object"}}}}`
-	put(t, root, "ext/demo/demotext/zh-Hans.json", text)
-	put(t, root, "ext/demo/demotext/en.json", text)
+	put(t, root, "modules/demo/demotext/zh-Hans.json", text)
+	put(t, root, "modules/demo/demotext/en.json", text)
 	if err := run(root, false); err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile(filepath.Join(root, "ext/demo/demotext/catalog_gen.go"))
+	data, err := os.ReadFile(filepath.Join(root, "modules/demo/demotext/catalog_gen.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,8 +212,8 @@ func TestGeneratedAccessorsParseAndKeepParameterOrder(t *testing.T) {
 
 func TestLibraryMissingTranslationFallsBackToChinese(t *testing.T) {
 	root := fixture(t)
-	put(t, root, "ext/demo/demotext/en.json", `{}`)
-	dir := filepath.Join(root, "ext/demo/demotext")
+	put(t, root, "modules/demo/demotext/en.json", `{}`)
+	dir := filepath.Join(root, "modules/demo/demotext")
 	lib, err := i18n.NewLibraryCatalog(os.DirFS(dir), source, "demo")
 	if err != nil {
 		t.Fatal(err)

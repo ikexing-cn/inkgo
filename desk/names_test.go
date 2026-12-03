@@ -1,6 +1,7 @@
 package desk
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -44,7 +45,7 @@ func TestNamesInTheProse(t *testing.T) {
 	tt.Key(ui.Cmd, ui.KeyZ)
 	tt.Frame()
 	click(t, tt, "菜单栏-文件", "菜单-设置")
-	extensionDetails(t, a, tt, "names")
+	extensionDetails(t, a, tt, "story")
 	hasText(t, tt, "标出设定里的名字")
 	if tt.HasText("名字下面一道虚线") {
 		t.Fatal("unnecessary names note", tt.Texts())
@@ -57,7 +58,7 @@ func TestNamesInTheProse(t *testing.T) {
 	if shownEntry(a) != "" || namesShown(a) {
 		t.Fatal("names still open")
 	}
-	b := newApp(a.ai.ConfigFile())
+	b := newApp(a.configFile)
 	defer b.Close()
 	if namesShown(b) {
 		t.Fatal("appearance not persisted")
@@ -75,7 +76,7 @@ func TestNamesInTheProse(t *testing.T) {
 		t.Fatal("preference did not follow work switch")
 	}
 	click(t, tt, "菜单栏-文件", "菜单-设置")
-	extensionDetails(t, a, tt, "names")
+	extensionDetails(t, a, tt, "story")
 	click(t, tt, "标出设定里的名字")
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
@@ -173,4 +174,17 @@ func TestRenameOffersToReplace(t *testing.T) {
 	}
 }
 
-func namesShown(a *App) bool { return a.extensions.Ledger("names").Settings[0].Read().(bool) }
+func namesShown(a *App) bool {
+	if s := storyOf(a); s != nil {
+		var cfg struct {
+			DisableLore      bool `json:"disable_lore"`
+			DisableNames     bool `json:"disable_names"`
+			DisableNameMarks bool `json:"disable_name_marks"`
+		}
+		if raw, ok := a.modStore.LoadSetting(false, "story"); ok && len(raw) > 0 {
+			_ = json.Unmarshal(raw, &cfg)
+		}
+		return a.modules.Enabled("story") && !cfg.DisableLore && !cfg.DisableNames && !cfg.DisableNameMarks
+	}
+	return false
+}

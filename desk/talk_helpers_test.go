@@ -1,11 +1,12 @@
 package desk
 
 import (
-	"github.com/egoist/mygo/ui"
 	"time"
+
+	"github.com/egoist/mygo/ui"
 	"writer/desk/kit"
-	talkmod "writer/ext/talk"
-	"writer/ext/talk/talktext"
+	"writer/modules/ai/aitext"
+	talkmod "writer/modules/ai/talk"
 	"writer/workspace"
 )
 
@@ -18,4 +19,4 @@ func talkDay(id string, now time.Time) string {
 }
 func talkTitleText(title workspace.ConversationTitle) string { return talkmod.TitleText(title) }
 
-var cmdSend = &command{label: talktext.HelpSend, key: ui.KeyEnter, mods: modCmd, page: pageTalk, ai: true, by: byBox}
+var cmdSend = &command{label: aitext.HelpSend, key: ui.KeyEnter, mods: modCmd, page: pageTalk, ai: true, by: byBox}

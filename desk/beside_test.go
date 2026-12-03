@@ -15,7 +15,7 @@ import (
 
 func TestPaneTabPreferences(t *testing.T) {
 	a, _, id := writingFixture(t, "灯灭了。")
-	config, root := a.ai.ConfigFile(), a.Store.Root()
+	config, root := a.configFile, a.Store.Root()
 	path := a.Store.StatePath()
 	if err := a.Close(); err != nil {
 		t.Fatal(err)
@@ -127,7 +127,7 @@ func savedPrefs(t *testing.T, a *App) inspectedPrefs {
 		t.Fatal(err)
 	}
 	out := inspectedPrefs{Prefs: p}
-	_ = json.Unmarshal(p.Extensions["talk"], &out)
+	_ = json.Unmarshal(p.Extensions["ai"], &out)
 	return out
 }
 

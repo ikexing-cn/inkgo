@@ -3,20 +3,20 @@ package desk
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
-	"writer/ext/backup/backuptext"
 
 	"github.com/egoist/mygo/ui"
-	"writer/ai"
-	"writer/ext"
-	"writer/ext/backup/archive"
-	"writer/ext/hostapi"
+	"writer/modules"
+	"writer/modules/ai/backend"
+	"writer/modules/backup/archive"
+	"writer/modules/backup/backuptext"
 )
 
 func TestDeskAssemblyIncludesBackupWithoutFirstOpenQuestion(t *testing.T) {
 	a, tt, _ := fixture(t)
-	if a.extensions.Ledger("backup").State != ext.On || backupOf(a).State.Ask || tt.HasText("作品目前仅保存在本机") {
+	if !a.modules.Enabled("backup") || backupOf(a).State.Ask || tt.HasText("作品目前仅保存在本机") {
 		t.Fatal("desk test assembly must install quiet backups")
 	}
 }
@@ -32,43 +32,47 @@ func TestBackupConstructorKeepsHostViewsIndependentWithoutAProbeService(t *testi
 	if !first.State.Ask || second.State.Ask {
 		t.Fatal("view state escaped its assembly")
 	}
-	if len(a.extensions.Ledger("backup").Provides) != 0 || len(b.extensions.Ledger("backup").Provides) != 0 {
-		t.Fatal("backup exposes a test-only service")
-	}
 }
 
 func TestExtensionSettingsFollowHostPagesThenStableOrderAndCache(t *testing.T) {
-	mod := ext.Module{ID: "pages", Setup: func(r *ext.Registrar) {
-		for _, p := range []struct {
-			id    string
-			order int
-		}{{"late", 30}, {"first", 10}, {"second", 10}} {
-			ext.Contribute(r, hostapi.SettingsPages, p.id, hostapi.SettingsPage{Title: func() string { return p.id }, Label: p.id, Order: p.order})
-			ext.Contribute(r, hostapi.SettingsSections, p.id+"-content", hostapi.SettingsSection{Draw: func(c *ui.Context) { ui.Text(c, p.id) }})
-		}
-	}}
-	a := newTestApp(ai.New(""), mod)
+	var pgs []modules.SettingsPage
+	var secs []modules.SettingsSection
+	for _, p := range []struct {
+		id    string
+		order int
+	}{{"late", 30}, {"first", 10}, {"second", 10}} {
+		id := p.id
+		pgs = append(pgs, modules.SettingsPage{ID: id, Title: func() string { return id }, Label: id, Order: p.order})
+		secs = append(secs, modules.SettingsSection{ID: id + "-content", Draw: func(c *ui.Context) { ui.Text(c, id) }})
+	}
+	mod := &testModule{
+		meta:        modules.Meta{ID: "pages"},
+		settingsPg:  pgs,
+		settingsSec: secs,
+	}
+	a := newTestApp(backend.New(""), mod)
 	defer a.Close()
-	want := []string{"appearance", "extensions", "pages.first", "pages.second", "AI", "pages.late"}
+	want := []string{"appearance", "extensions", "pages.first", "pages.second", "AI", "reminders", "pages.late", "backup.settings"}
 	for i, id := range want {
 		if a.prefTabs[i].id != id {
 			t.Fatal(a.prefTabs)
 		}
 	}
 	first := &a.prefTabs[0]
-	pages, sections := &a.extViews.settings[0], &a.extViews.sections[0]
-	a.syncExtensions()
-	a.syncExtensions()
-	if first != &a.prefTabs[0] || pages != &a.extViews.settings[0] || sections != &a.extViews.sections[0] {
+	pages, sections := &a.modViews.settingsPages[0], &a.modViews.sections[0]
+	a.syncModules()
+	a.syncModules()
+	if first != &a.prefTabs[0] || pages != &a.modViews.settingsPages[0] || sections != &a.modViews.sections[0] {
 		t.Fatal("unchanged host rebuilt derived settings")
 	}
-	requireExtension(t, a.extensions.Set("pages", false))
-	a.syncExtensions()
-	if len(a.prefTabs) != len(want) || len(a.extViews.settings) != 4 || len(a.extViews.sections) != 1 {
-		t.Fatal("disabled pages disappeared")
+	pagesCount := len(a.modViews.settingsPages)
+	requireExtension(t, a.modules.Set("pages", false))
+	a.syncModules()
+	if len(a.prefTabs) != len(want) || len(a.modViews.settingsPages) != pagesCount || slices.ContainsFunc(a.modViews.sections, func(s ownedSection) bool { return s.owner == "pages" }) {
+		t.Fatal("disabled pages disappeared or kept sections", len(a.prefTabs), len(a.modViews.settingsPages), len(a.modViews.sections))
 	}
-	requireExtension(t, a.extensions.Set("pages", true))
-	a.syncExtensions()
+	requireExtension(t, a.modules.Set("pages", true))
+	a.syncModules()
 	if len(a.prefTabs) != len(want) {
 		t.Fatal("pages not restored")
 	}
@@ -81,61 +85,60 @@ func TestNewHostPointsIsolatePanicsAndHidePartialDraws(t *testing.T) {
 			draw := func(c *ui.Context) {
 				ui.Column(c).Children(func() { ui.Text(c, "partial failed contribution"); boom() })
 			}
-			broken := ext.Module{ID: "broken", Setup: func(r *ext.Registrar) {
-				switch kind {
-				case "footer":
-					ext.Contribute(r, hostapi.FooterItems, "item", hostapi.DrawItem{Draw: draw})
-				case "title":
-					ext.Contribute(r, hostapi.TitleItems, "item", hostapi.DrawItem{Draw: draw})
-				case "tick":
-					ext.Contribute(r, hostapi.FrameTicks, "item", hostapi.FrameTick{Tick: func(*ui.Context) { boom() }})
-				case "leave":
-					ext.Contribute(r, hostapi.BeforeLeave, "item", boom)
-				case "settings":
-					ext.Contribute(r, hostapi.SettingsPages, "item", hostapi.SettingsPage{Title: func() string { return "Broken" }, Label: "broken"})
-					ext.Contribute(r, hostapi.SettingsSections, "preferences", hostapi.SettingsSection{Draw: draw})
-				case "pending-key":
-					ext.Contribute(r, hostapi.PendingGroups, "item", hostapi.PendingSource{Key: func() string { boom(); return "" }})
-				case "pending-group":
-					ext.Contribute(r, hostapi.PendingGroups, "item", hostapi.PendingSource{Group: func() (hostapi.PendingGroup, bool) { boom(); return hostapi.PendingGroup{}, false }})
-				case "pending-action":
-					ext.Contribute(r, hostapi.PendingGroups, "item", hostapi.PendingSource{Group: func() (hostapi.PendingGroup, bool) {
-						return hostapi.PendingGroup{Items: []hostapi.PendingItem{{Key: "broken.item", Open: func(ui.Services) { boom() }}}}, true
-					}})
-				case "overlay-open":
-					ext.Contribute(r, hostapi.Overlays, "item", hostapi.Overlay{Open: func() bool { boom(); return false }})
+			broken := &testModule{meta: modules.Meta{ID: "broken"}}
+			switch kind {
+			case "footer":
+				broken.footerItems = []modules.DrawItem{{ID: "item", Draw: draw}}
+			case "title":
+				broken.titleItems = []modules.DrawItem{{ID: "item", Draw: draw}}
+			case "tick":
+				broken.frameTickFn = func(*ui.Context) { boom() }
+			case "leave":
+				broken.beforeLeave = boom
+			case "settings":
+				broken.settingsPg = []modules.SettingsPage{{ID: "item", Title: func() string { return "Broken" }, Label: "broken"}}
+				broken.settingsSec = []modules.SettingsSection{{ID: "preferences", PageKey: "broken.item", Draw: draw}}
+			case "pending-key":
+				broken.pendingKeyFn = func() string { boom(); return "" }
+			case "pending-group":
+				broken.pendingFn = func() []modules.PendingGroup { boom(); return nil }
+			case "pending-action":
+				broken.pendingFn = func() []modules.PendingGroup {
+					return []modules.PendingGroup{{Items: []modules.PendingItem{{Key: "broken.item", Open: func(ui.Services) { boom() }}}}}
 				}
-			}}
-			a := newTestApp(ai.New(""), broken, ext.Module{ID: "healthy"})
+			case "overlay-open":
+				broken.overlays = []modules.Overlay{{ID: "item", Open: func() bool { boom(); return false }}}
+			}
+			a := newTestApp(backend.New(""), broken, &testModule{meta: modules.Meta{ID: "healthy"}})
 			defer a.Close()
 			tt := stillTester(func(c *ui.Context) {
 				switch kind {
 				case "footer":
-					a.extensionFooter(c)
+					a.moduleFooter(c)
 				case "title":
-					a.extensionTitle(c)
+					a.moduleTitle(c)
 				case "tick":
-					a.extensionTicks(c)
+					a.moduleTicks(c)
 				case "leave":
-					a.extensionLeave()
+					a.moduleLeave()
 				case "settings":
-					a.extensionSettings(c, "broken.item")
+					a.moduleSettings(c, "broken.item")
 				case "pending-key":
-					a.extensionPendingKey()
+					a.modulePendingKey()
 				case "pending-group":
-					a.extensionPendingGroups()
+					a.modulePendingGroups()
 				case "pending-action":
-					for _, g := range a.extensionPendingGroups() {
+					for _, g := range a.modulePendingGroups() {
 						for _, it := range g.items {
 							it.open(c.Services())
 						}
 					}
 				case "overlay-open":
-					a.extensionModalOpen()
+					a.moduleModalOpen()
 				}
 			}, 500, 400)
 			tt.Frame()
-			if a.extensions.Ledger("broken").State != ext.Failed || a.extensions.Ledger("healthy").State != ext.On {
+			if len(a.modules.Errors("broken")) == 0 || !a.modules.Enabled("healthy") {
 				t.Fatal("failure escaped owner")
 			}
 			if tt.HasText("partial failed contribution") {
@@ -150,14 +153,19 @@ func TestBackupSwitchRemovesAndRestoresEverySurfaceAndLifecycle(t *testing.T) {
 	dir := t.TempDir()
 	backupOf(a).Configure(archive.Settings{Dir: dir, OnClose: true, Daily: true})
 	for _, on := range []bool{false, true, false, true} {
-		requireExtension(t, a.extensions.Set("backup", on))
+		requireExtension(t, a.modules.Set("backup", on))
 		tt.Frame()
-		a.syncExtensions()
+		a.syncModules()
 		_, line := tt.Find("备份状态")
 		if line != on {
 			t.Fatalf("footer on=%v visible=%v", on, line)
 		}
-		if hasOwner(a.extViews.footer, "backup") != on || (len(a.extViews.title) > 0) != on || hasOwner(a.extViews.pending, "backup") != on || hasOwner(a.extViews.sections, "backup") != on || hasOwner(a.extViews.ticks, "backup") != on || hasOwner(a.extViews.leave, "backup") != on {
+		hasFooter := slices.ContainsFunc(a.modViews.footer, func(d ownedDraw) bool { return d.owner == "backup" })
+		hasTitle := slices.ContainsFunc(a.modViews.titleItems, func(d ownedDraw) bool { return d.owner == "backup" })
+		hasPending := slices.ContainsFunc(a.modViews.pending, func(p ownedPending) bool { return p.owner == "backup" })
+		hasSec := slices.ContainsFunc(a.modViews.sections, func(s ownedSection) bool { return s.owner == "backup" })
+		hasHooks := slices.ContainsFunc(a.modViews.hooks, func(h ownedHooks) bool { return h.owner == "backup" })
+		if hasFooter != on || hasTitle != on || hasPending != on || hasSec != on || hasHooks != on {
 			t.Fatalf("stale contribution cache: on=%v", on)
 		}
 		if on {
@@ -178,7 +186,7 @@ func TestBackupSwitchRemovesAndRestoresEverySurfaceAndLifecycle(t *testing.T) {
 				t.Fatal("disabled warning visible")
 			}
 			before := zips(t, dir)
-			a.extensionLeave()
+			a.moduleLeave()
 			if zips(t, dir) != before {
 				t.Fatal("disabled leave hook ran")
 			}
@@ -196,7 +204,7 @@ func TestBackupSwitchRemovesAndRestoresEverySurfaceAndLifecycle(t *testing.T) {
 		tt.Frame()
 	}
 	backupOf(a).State.Policy.ForgetFailure()
-	a.extensionLeave()
+	a.moduleLeave()
 	if zips(t, dir) != 1 {
 		t.Fatal("restored leave hook did not run")
 	}
@@ -238,13 +246,4 @@ func TestBackupFailureIgnoreIsClearedOnlyAfterSuccess(t *testing.T) {
 	if err != nil || strings.Contains(string(prefs), key) {
 		t.Fatal("ignore not cleared on disk", err)
 	}
-}
-
-func hasOwner[T any](items []ext.Item[T], owner string) bool {
-	for _, item := range items {
-		if item.Owner == owner {
-			return true
-		}
-	}
-	return false
 }

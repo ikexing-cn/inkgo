@@ -1884,5 +1884,333 @@
   "@sideNewTalk": {
     "description": "讨论页侧栏顶上的加号的提示和无障碍名称。"
   },
-  "draftListSep": "、"
+  "draftListSep": "、",
+  "cmdFocus": "专注写作",
+  "tabExitFocus": "退出专注",
+  "tabExitFocusTip": "退出专注，恢复章节树和右栏（{key}）",
+  "tabFocusTip": "仅显示正文，收起章节树和右栏（{key}）",
+  "@tabFocusTip": {
+    "description": "专注写作开关的提示，带它的快捷键。",
+    "placeholders": {
+      "key": {
+        "type": "String",
+        "example": "F11"
+      }
+    }
+  },
+  "@tabExitFocusTip": {
+    "description": "专注写作开关的提示，带它的快捷键。",
+    "placeholders": {
+      "key": {
+        "type": "String",
+        "example": "F11"
+      }
+    }
+  },
+  "helpFocus": "专注写作：仅显示正文",
+  "cmdFind": "查找替换",
+  "tabFindTip": "查找替换（{key}）",
+  "@tabFindTip": {
+    "description": "标题栏查找替换按钮的提示，后面是快捷键。",
+    "placeholders": {
+      "key": {
+        "type": "String",
+        "example": "Ctrl+F"
+      }
+    }
+  },
+  "findReplacedBookUndo": "{chapters, plural, other {已在 # 章中替换 {total, plural, other {# 处}}，各章替换前的版本已存入历史版本；本章也可直接撤销}}",
+  "@findReplacedBookUndo": {
+    "description": "应用外壳：{chapters, plural, other {已在 # 章中替换 {total, plural, other {# 处}}，各章替换前的版本已存入历史版本；本章也可直接撤销}}",
+    "placeholders": {
+      "chapters": {
+        "type": "int",
+        "example": "5"
+      },
+      "total": {
+        "type": "int",
+        "example": "9"
+      }
+    }
+  },
+  "findMatchCount": "{count, plural, other {# 处}}",
+  "@findMatchCount": {
+    "description": "应用外壳：{count, plural, other {# 处}}",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "findBox": "查找",
+  "@findBox": {
+    "description": "查找框的占位字和无障碍名称。"
+  },
+  "findReplaceWith": "替换为",
+  "findPrev": "上一个",
+  "findNext": "下一个",
+  "findClose": "关闭查找",
+  "findAllTip": "在全部章节中查找",
+  "findBook": "全书",
+  "@findBook": {
+    "description": "查找栏里「全书」开关上的字。"
+  },
+  "findBookCount": "全书 {chapters} 章、共 {total} 处",
+  "@findBookCount": {
+    "description": "全书查找的结果数。",
+    "placeholders": {
+      "chapters": {
+        "type": "int",
+        "example": "5"
+      },
+      "total": {
+        "type": "int",
+        "example": "9"
+      }
+    }
+  },
+  "findNoneBook": "全书未找到",
+  "findReplaceBook": "全书替换",
+  "findReplace": "替换",
+  "findReplaceAll": "全部替换",
+  "findReplaced": "已替换 {count} 处，可撤销",
+  "@findReplaced": {
+    "description": "替换完成的提示。",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "findReplacedBook": "已在 {chapters} 章中替换 {total} 处，各章替换前的版本已存入历史版本",
+  "@findReplacedBook": {
+    "description": "全书替换完成的提示。",
+    "placeholders": {
+      "chapters": {
+        "type": "int",
+        "example": "5"
+      },
+      "total": {
+        "type": "int",
+        "example": "9"
+      }
+    }
+  },
+  "dialogSwapAbout": "将全书 {chapters} 章中的 {total} 处“{q}”替换为{target}？仅修改正文，设定和章纲不变；各章替换前均保存历史版本。",
+  "@dialogSwapAbout": {
+    "description": "全书替换前的确认：章数、处数、要换的字、换成什么。",
+    "placeholders": {
+      "chapters": {
+        "type": "int",
+        "example": "15"
+      },
+      "total": {
+        "type": "int",
+        "example": "3"
+      },
+      "q": {
+        "type": "String",
+        "example": "小祥"
+      },
+      "target": {
+        "type": "String",
+        "example": "“小翔”"
+      }
+    }
+  },
+  "dialogSwapTo": "“{to}”",
+  "@dialogSwapTo": {
+    "description": "全书替换里换成的字，带引号。",
+    "placeholders": {
+      "to": {
+        "type": "String",
+        "example": "小翔"
+      }
+    }
+  },
+  "dialogSwapNone": "空（删除）",
+  "dialogSwapConfirm": "确定替换",
+  "helpFind": "查找替换，可切换到全书",
+  "cmdTrash": "回收站…",
+  "trashTitle": "回收站",
+  "trashAbout": "恢复后回到原文件夹末尾。",
+  "trashRestored": "已恢复「{title}」",
+  "@trashRestored": {
+    "description": "从回收站恢复后的提示。",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "example": "第八章"
+      }
+    }
+  },
+  "trashDeletedAt": "{at} 删除",
+  "@trashDeletedAt": {
+    "description": "回收站里一行：删除的时间。",
+    "placeholders": {
+      "at": {
+        "type": "String",
+        "example": "今天 09:12"
+      }
+    }
+  },
+  "trashConfirm": "确认彻底删除",
+  "trashDelete": "彻底删除",
+  "trashRestore": "恢复",
+  "trashEmpty": "回收站为空",
+  "catsNameEmpty": "分类名称不能为空",
+  "catsLandEmpty": "请填写落点，例如“设定库”或“大纲”",
+  "catsSaved": "分类“{name}”已保存",
+  "@catsSaved": {
+    "description": "保存分类后的提示。",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "人物"
+      }
+    }
+  },
+  "catsDeleted": "已删除分类“{name}”",
+  "@catsDeleted": {
+    "description": "删除分类后的提示。",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "人物"
+      }
+    }
+  },
+  "catsWillEdit": "将修改已有的分类“{name}”，现在的落点是“{land}”。",
+  "@catsWillEdit": {
+    "description": "表单下面：同名的是改那一条。",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "人物"
+      },
+      "land": {
+        "type": "String",
+        "example": "设定库"
+      }
+    }
+  },
+  "catsWillAdd": "将添加新分类。",
+  "catsMoveTo": "{count, plural, other {# 条设定将移到“{other}”}}",
+  "@catsMoveTo": {
+    "description": "删除有设定的分类之前的提问：设定会移到哪。",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      },
+      "other": {
+        "type": "String",
+        "example": "其他"
+      }
+    }
+  },
+  "catsConfirmDelete": "确认删除",
+  "catsCount": "{count, plural, other {# 条}}",
+  "@catsCount": {
+    "description": "分类行右边的设定条数。",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "catsName": "名称",
+  "catsDest": "落点",
+  "@catsDest": {
+    "description": "落点：设定成熟后的去处，例如设定库或大纲。"
+  },
+  "catsEdit": "编辑",
+  "catsNote": "“落点”指设定成熟后的去处，例如设定库或大纲。",
+  "catsFormTitle": "添加或修改分类",
+  "catsNameLabel": "分类名称",
+  "catsLandHint": "例如 {example}",
+  "@catsLandHint": {
+    "description": "落点输入框的提示，给一个例子。",
+    "placeholders": {
+      "example": {
+        "type": "String",
+        "example": "设定库"
+      }
+    }
+  },
+  "catsLandDefault": "设定库",
+  "@catsLandDefault": {
+    "description": "没有写落点的分类，默认的去处。"
+  },
+  "catsSave": "保存分类",
+  "exportSpan": "{from}至{to}",
+  "@exportSpan": {
+    "description": "导出文件名里一段范围，从哪章到哪章。",
+    "placeholders": {
+      "from": {
+        "type": "String",
+        "example": "第一章"
+      },
+      "to": {
+        "type": "String",
+        "example": "第三章"
+      }
+    }
+  },
+  "cmdExport": "导出…",
+  "exportInto": "导出到",
+  "@exportInto": {
+    "description": "应用选择导出目标文件夹的系统对话框标题。"
+  },
+  "exportTitle": "导出",
+  "exportAboutMany": "勾选的几项各存为一个文件，放在同一文件夹。",
+  "exportAboutSettings": "按分类列出已定的设定，不含待确认的。",
+  "exportAboutOutline": "按章节顺序列出各卷、各章的纲。",
+  "exportAboutWord": "首页写书名、笔名和字数，每章另起一页。",
+  "exportAboutText": "合并为一个文件，各卷和各章前加上标题。",
+  "exportBody": "正文",
+  "exportSettings": "设定",
+  "exportFormat": "格式",
+  "exportFormatAria": "导出格式",
+  "exportRange": "范围",
+  "exportRangeAria": "导出范围",
+  "exportRangeBook": "全书",
+  "exportRangeVolume": "本卷",
+  "exportRangeCustom": "指定范围",
+  "exportFrom": "从",
+  "exportTo": "到",
+  "exportSkipBody": "还没有章节，不导出正文。",
+  "exportSkipOutlineNone": "还没有章节，不导出大纲。",
+  "exportSkipOutlineEmpty": "所选范围内还没有写章纲，不导出大纲。",
+  "exportSkipSettings": "还没有已定的设定，不导出设定。",
+  "exportPen": "笔名",
+  "exportPenHint": "选填，写在首页",
+  "exportIndent": "段首加两个全角空格",
+  "exportedMany": "已导出 {count} 个文件到 {folder}",
+  "@exportedMany": {
+    "description": "导出了好几个文件后的提示。",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      },
+      "folder": {
+        "type": "String",
+        "example": "D:\\写作\\导出"
+      }
+    }
+  },
+  "exportedOne": "已导出到 {path}",
+  "@exportedOne": {
+    "description": "导出了一个文件后的提示，后面是完整路径。",
+    "placeholders": {
+      "path": {
+        "type": "String",
+        "example": "D:\\写作\\雨城来信-第一章.txt"
+      }
+    }
+  }
 }

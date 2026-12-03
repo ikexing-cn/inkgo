@@ -56,7 +56,7 @@ func (a *App) resizer(c *ui.Context, width float32) {
 // panelTabs switch the writing page's right column between the margin,
 // the setting, the talk, the foreshadowings and contributed panels.
 func (a *App) panelTabs(c *ui.Context) {
-	a.syncExtensions()
+	a.syncModules()
 	t := a.pal.Theme
 	shown := a.paneTabs.shown(a, a.doc.tab)
 	tab := func(entry tabEntry[paneTab]) {

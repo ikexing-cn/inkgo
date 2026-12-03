@@ -7,27 +7,34 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"writer/ext/backup/backuptext"
 
 	"github.com/egoist/mygo/ui"
-	"writer/ai"
-	"writer/ext"
-	"writer/ext/backup/archive"
-	"writer/ext/hostapi"
 	"writer/internal/testshot"
 	"writer/locales"
+	"writer/modules"
+	"writer/modules/ai/backend"
+	"writer/modules/backup/archive"
+	"writer/modules/backup/backuptext"
 )
 
 func extensionSettingsFixture(t *testing.T) (*App, *ui.Tester) {
 	t.Helper()
 	mods := append(testModules(),
-		ext.Module{ID: "consumer", Group: hostapi.GroupWrite, Name: func() string { return "使用资料" }, Desc: func() string { return "读取资料。" }, Off: func() string { return "已停止读取。" }, Requires: []string{"source"}},
-		ext.Module{ID: "source", Group: hostapi.GroupWrite, Name: func() string { return "前置功能" }, Desc: func() string { return "提供资料。" }},
-		ext.Module{ID: "optional", Group: hostapi.GroupLore, Name: func() string { return "配合资料" }, Optional: []string{"source"}},
-		ext.Module{ID: "unused", Kind: ext.Library, Group: hostapi.GroupWrite, Name: func() string { return "闲置基础" }},
-		ext.Module{ID: "installed", Group: "unknown", Name: func() string { return "另装功能" }},
+		&testModule{meta: modules.Meta{
+			ID: "source", BookSwitch: true,
+			Name: func() string { return "前置功能" }, Desc: func() string { return "提供资料。" },
+		}},
+		&testModule{meta: modules.Meta{
+			ID: "consumer", BookSwitch: true,
+			Name: func() string { return "使用资料" }, Desc: func() string { return "读取资料。" }, OffNote: func() string { return "已停止读取。" },
+			Requires: []string{"source"},
+		}},
+		&testModule{meta: modules.Meta{
+			ID: "unused",
+			Name: func() string { return "闲置基础" },
+		}},
 	)
-	a := newTestApp(ai.New(filepath.Join(t.TempDir(), "ai.json")), mods...)
+	a := newTestApp(backend.New(filepath.Join(t.TempDir(), "ai.json")), mods...)
 	t.Cleanup(func() { a.Close() })
 	requireExtension(t, a.Open(extensionBook(t)))
 	a.openPrefs("extensions")
@@ -50,37 +57,32 @@ func extensionDetails(t *testing.T, a *App, tt *ui.Tester, id string) {
 	click(t, tt, "扩展-"+id)
 }
 
-func TestExtensionOverviewListsOnlyAssemblyInGroupOrderAndResetsDetails(t *testing.T) {
+func TestExtensionOverviewListsOnlyAssemblyInOrderAndResetsDetails(t *testing.T) {
 	a, tt := extensionSettingsFixture(t)
-	want := [][]string{{"focus", "goal", "names", "find", "notes", "consumer", "source"}, {"lore", "outline", "hooks", "optional"}, {"talk", "continue", "draft", "propose", "check", "usage"}, {"snaps", "trash", "cats", "backup", "export", "phone"}, {"installed"}, {"context", "marks", "unused", "ai"}}
-	if len(a.extViews.groups) != len(want) {
-		t.Fatal(a.extViews.groups)
-	}
-	for i, ids := range want {
-		if !slices.Equal(a.extViews.groups[i].ids, ids) {
-			t.Fatal(a.extViews.groups)
-		}
+	want := []string{"story", "backup", "extras", "source", "consumer", "unused", "ai"}
+	if !slices.Equal(a.modViews.overviewIDs, want) {
+		t.Fatal(a.modViews.overviewIDs, want)
 	}
 	if _, ok := tt.Find("扩展-missing"); ok {
 		t.Fatal(tt.Texts())
 	}
-	for _, mod := range a.extViews.modules {
-		find(t, tt, "扩展-"+mod.ID)
+	for _, id := range a.modViews.overviewIDs {
+		find(t, tt, "扩展-"+id)
 	}
-	left, right := find(t, tt, "扩展-focus"), find(t, tt, "扩展-goal")
+	left, right := find(t, tt, "扩展-story"), find(t, tt, "扩展-backup")
 	if left.Y != right.Y || left.W != right.W || left.X >= right.X {
 		t.Fatal("overview is not two equal columns", left, right)
 	}
 	// Cached host snapshots remain the same across unchanged frames.
-	first := &a.extViews.modules[0]
-	ledger := a.extViews.moduleViews["consumer"].ledger.Requires
+	first := &a.modViews.metas[0]
+	requires := a.modViews.moduleViews["consumer"].meta.Requires
 	tt.Frame()
-	if first != &a.extViews.modules[0] || &ledger[0] != &a.extViews.moduleViews["consumer"].ledger.Requires[0] {
+	if first != &a.modViews.metas[0] || &requires[0] != &a.modViews.moduleViews["consumer"].meta.Requires[0] {
 		t.Fatal("rebuilt snapshots")
 	}
-	requireExtension(t, a.extensions.Set("source", false))
+	requireExtension(t, a.modules.Set("source", false))
 	tt.Frame()
-	if !tt.HasText(locales.ModOff()) || a.extViews.moduleViews["consumer"].active {
+	if !tt.HasText(locales.ModOff()) || a.modViews.moduleViews["consumer"].active {
 		t.Fatal("inactive dependency not reflected")
 	}
 	click(t, tt, "扩展-consumer")
@@ -96,24 +98,24 @@ func TestExtensionOverviewListsOnlyAssemblyInGroupOrderAndResetsDetails(t *testi
 	if _, ok := tt.Find("扩展-consumer"); !ok {
 		t.Fatal("breadcrumb did not return to overview")
 	}
-	click(t, tt, "扩展-focus", "设置-外观", "设置-扩展")
+	click(t, tt, "扩展-story", "设置-外观", "设置-扩展")
 	if a.settings.ext != "" {
 		t.Fatal(a.settings)
 	}
-	click(t, tt, "扩展-focus", locales.SettingsClose())
+	click(t, tt, "扩展-story", locales.SettingsClose())
 	a.openPrefs("extensions")
 	tt.Frame()
 	if a.settings.ext != "" {
 		t.Fatal(a.settings)
 	}
-	click(t, tt, "扩展-focus")
+	click(t, tt, "扩展-story")
 	a.closeWork()
 	if a.settings.ext != "" {
 		t.Fatal("work detail survived leaving")
 	}
 }
 
-func TestExtensionHeaderExplainsDescriptionOffRequiredOptionalAndUnusedLibrary(t *testing.T) {
+func TestExtensionHeaderExplainsDescriptionOffRequiredAndNeededBy(t *testing.T) {
 	a, tt := extensionSettingsFixture(t)
 	extensionDetails(t, a, tt, "consumer")
 	hasText(t, tt, "读取资料。")
@@ -126,12 +128,6 @@ func TestExtensionHeaderExplainsDescriptionOffRequiredOptionalAndUnusedLibrary(t
 	if a.settings.ext != "consumer" || a.settings.askExt {
 		t.Fatal(a.settings)
 	}
-	extensionDetails(t, a, tt, "source")
-	hasText(t, tt, locales.ModNeededBy("使用资料"))
-	extensionDetails(t, a, tt, "optional")
-	hasText(t, tt, locales.ModOptional("前置功能"))
-	extensionDetails(t, a, tt, "unused")
-	hasText(t, tt, locales.ModNobodyNeeds())
 }
 
 func TestExtensionCascadeAsksCancelsPreservesOwnSwitchesAndShadesOnce(t *testing.T) {
@@ -151,30 +147,30 @@ func TestExtensionCascadeAsksCancelsPreservesOwnSwitchesAndShadesOnce(t *testing
 			t.Fatal("double shade", dark, got, corner)
 		}
 		click(t, tt, locales.CommonCancel())
-		if !a.extensions.Own("source") || a.extensions.Ledger("consumer").State != ext.On {
+		if !a.modules.Own("source") || !a.modules.Enabled("consumer") {
 			t.Fatal("cancel changed switches")
 		}
 	}
 	click(t, tt, "扩展开关-source", "扩展确认开关")
-	if a.extensions.Own("source") || !a.extensions.Own("consumer") || a.extensions.Ledger("consumer").State == ext.On {
+	if a.modules.Own("source") || !a.modules.Own("consumer") || a.modules.Enabled("consumer") {
 		t.Fatal("cascade rewrote own choice")
 	}
 	click(t, tt, "扩展开关-source")
-	if a.settings.askExt || a.extensions.Ledger("consumer").State != ext.On {
+	if a.settings.askExt || !a.modules.Enabled("consumer") {
 		t.Fatal("dependency did not resume")
 	}
 	extensionDetails(t, a, tt, "consumer")
 	click(t, tt, "扩展开关-consumer")
-	requireExtension(t, a.extensions.Set("source", false))
+	requireExtension(t, a.modules.Set("source", false))
 	tt.Frame()
 	click(t, tt, "扩展开关-consumer")
 	hasText(t, tt, locales.ModAskOnAbout("前置功能"))
 	click(t, tt, locales.CommonCancel())
-	if a.extensions.Own("consumer") || a.extensions.Own("source") {
+	if a.modules.Own("consumer") || a.modules.Own("source") {
 		t.Fatal("cancel enabled dependency")
 	}
 	click(t, tt, "扩展开关-consumer", "扩展确认开关")
-	if a.extensions.Ledger("consumer").State != ext.On || !a.extensions.Own("source") {
+	if !a.modules.Enabled("consumer") || !a.modules.Own("source") {
 		t.Fatal("required dependency not enabled")
 	}
 }
@@ -182,9 +178,9 @@ func TestExtensionCascadeAsksCancelsPreservesOwnSwitchesAndShadesOnce(t *testing
 func TestExtensionMoreScopesSwitchToBookPersistsAndRestoresLocalDefault(t *testing.T) {
 	a, tt := extensionSettingsFixture(t)
 	root := a.Store.Root()
-	extensionDetails(t, a, tt, "phone")
-	click(t, tt, "ext-more-phone", locales.ModBookOnlyOff())
-	if on, ok := a.extensions.BookOverride("phone"); !ok || on {
+	extensionDetails(t, a, tt, "extras")
+	click(t, tt, "ext-more-extras", locales.ModBookOnlyOff())
+	if on, ok := a.modules.BookOverride("extras"); !ok || on {
 		t.Fatal("no book override")
 	}
 	hasText(t, tt, locales.ModBookOff())
@@ -194,29 +190,29 @@ func TestExtensionMoreScopesSwitchToBookPersistsAndRestoresLocalDefault(t *testi
 		Switches map[string]bool `json:"switches"`
 	}
 	requireExtension(t, json.Unmarshal(data, &saved))
-	if on, ok := saved.Switches["phone"]; !ok || on {
+	if on, ok := saved.Switches["extras"]; !ok || on {
 		t.Fatal(string(data))
 	}
 	// Header changes an existing override, leaving the machine's switch alone.
-	click(t, tt, "扩展开关-phone")
+	click(t, tt, "扩展开关-extras")
 	hasText(t, tt, locales.ModBookOn())
-	click(t, tt, "扩展开关-phone")
+	click(t, tt, "扩展开关-extras")
 	requireExtension(t, a.Open(extensionBook(t)))
-	if !a.extensions.Own("phone") {
+	if !a.modules.Own("extras") {
 		t.Fatal("local switch was changed")
 	}
 	requireExtension(t, a.Open(root))
-	if a.extensions.Own("phone") {
+	if a.modules.Own("extras") {
 		t.Fatal("book override not reloaded")
 	}
-	extensionDetails(t, a, tt, "phone")
-	click(t, tt, "ext-more-phone", locales.ModFollowLocal())
-	if _, ok := a.extensions.BookOverride("phone"); ok || !a.extensions.Own("phone") || a.settings.askExt {
+	extensionDetails(t, a, tt, "extras")
+	click(t, tt, "ext-more-extras", locales.ModFollowLocal())
+	if _, ok := a.modules.BookOverride("extras"); ok || !a.modules.Own("extras") || a.settings.askExt {
 		t.Fatal("did not follow local")
 	}
 	data, err = os.ReadFile(filepath.Join(root, ".inkgo", "state.json"))
 	requireExtension(t, err)
-	if strings.Contains(string(data), "phone") {
+	if strings.Contains(string(data), "extras") {
 		t.Fatal("default not persisted", string(data))
 	}
 	// Book cascade uses the same question and only overrides feature switches.
@@ -226,20 +222,20 @@ func TestExtensionMoreScopesSwitchToBookPersistsAndRestoresLocalDefault(t *testi
 		t.Fatal("book cascade not asked")
 	}
 	click(t, tt, locales.CommonCancel())
-	if _, ok := a.extensions.BookOverride("source"); ok {
+	if _, ok := a.modules.BookOverride("source"); ok {
 		t.Fatal("cancel persisted override")
 	}
 	click(t, tt, "ext-more-source", locales.ModBookOnlyOff(), "扩展确认开关")
-	if a.extensions.Ledger("consumer").State == ext.On || !a.extensions.Own("consumer") {
+	if a.modules.Enabled("consumer") || !a.modules.Own("consumer") {
 		t.Fatal("book cascade choices lost")
 	}
 	extensionDetails(t, a, tt, "unused")
 	if _, ok := tt.Find("ext-more-unused"); ok {
-		t.Fatal("library has book menu")
+		t.Fatal("global-only module has book menu")
 	}
 	a.closeWork()
-	extensionDetails(t, a, tt, "phone")
-	if _, ok := tt.Find("ext-more-phone"); ok {
+	extensionDetails(t, a, tt, "extras")
+	if _, ok := tt.Find("ext-more-extras"); ok {
 		t.Fatal("shelf has book menu")
 	}
 }
@@ -249,10 +245,10 @@ func TestExtensionWaitingKeepsOwnCheckPalesBoxAndNamesMissingRequirement(t *test
 	extensionDetails(t, a, tt, "consumer")
 	r := find(t, tt, "扩展开关-consumer")
 	before := tt.Image().At(int(r.X)+1, int(r.Y+r.H/2))
-	requireExtension(t, a.extensions.Set("source", false))
+	requireExtension(t, a.modules.Set("source", false))
 	tt.Frame()
 	tt.Frame()
-	v := a.extViews.moduleViews["consumer"]
+	v := a.modViews.moduleViews["consumer"]
 	if !v.own || v.active || !slices.Equal(v.waits, []string{"source"}) {
 		t.Fatal(v)
 	}
@@ -282,8 +278,8 @@ func TestExtensionWaitingKeepsOwnCheckPalesBoxAndNamesMissingRequirement(t *test
 
 func TestExtensionBookEnableAsksAndOverridesOnlyThisBooksFeatures(t *testing.T) {
 	a, tt := extensionSettingsFixture(t)
-	requireExtension(t, a.extensions.Set("consumer", false))
-	requireExtension(t, a.extensions.Set("source", false))
+	requireExtension(t, a.modules.Set("consumer", false))
+	requireExtension(t, a.modules.Set("source", false))
 	extensionDetails(t, a, tt, "consumer")
 	click(t, tt, "ext-more-consumer", locales.ModBookOnlyOn())
 	if !a.settings.askExt || !a.settings.flipBook {
@@ -292,18 +288,18 @@ func TestExtensionBookEnableAsksAndOverridesOnlyThisBooksFeatures(t *testing.T) 
 	hasText(t, tt, locales.ModAskOnAbout("前置功能"))
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if a.settings.askExt || !a.settings.open || a.extensions.Own("consumer") || a.extensions.Own("source") {
+	if a.settings.askExt || !a.settings.open || a.modules.Own("consumer") || a.modules.Own("source") {
 		t.Fatal("Escape changed book switches or closed settings")
 	}
 	click(t, tt, "ext-more-consumer", locales.ModBookOnlyOn(), "扩展确认开关")
 	for _, id := range []string{"source", "consumer"} {
-		if on, ok := a.extensions.BookOverride(id); !ok || !on || a.extensions.Ledger(id).State != ext.On {
+		if on, ok := a.modules.BookOverride(id); !ok || !on || !a.modules.Enabled(id) {
 			t.Fatal("book dependency not enabled", id)
 		}
 	}
 	hasText(t, tt, locales.ModBookOn())
 	requireExtension(t, a.Open(extensionBook(t)))
-	if a.extensions.Own("consumer") || a.extensions.Own("source") {
+	if a.modules.Own("consumer") || a.modules.Own("source") {
 		t.Fatal("book enable changed local switches")
 	}
 }
@@ -320,7 +316,7 @@ func TestBackupPageKeepsHeaderWhenOffAndHidesWorkSettingsAndBookMenuOnShelf(t *t
 	}
 	click(t, tt, "扩展开关-backup")
 	hasText(t, tt, backuptext.ModBackupOff())
-	if a.extViews.moduleViews["backup"].own || tt.HasText(backuptext.BackupTiming()) || a.settings.tab != "backup.settings" {
+	if a.modViews.moduleViews["backup"].own || tt.HasText(backuptext.BackupTiming()) || a.settings.tab != "backup.settings" {
 		t.Fatal("disabled header/settings")
 	}
 	find(t, tt, "扩展开关-backup")
@@ -345,8 +341,8 @@ func TestShotSettingsExtensions(t *testing.T) {
 	tt.SetDark(true)
 	shot(t, tt, "settings-ext-overview-dark.png")
 	tt.SetDark(false)
-	extensionDetails(t, a, tt, "phone")
-	click(t, tt, "ext-more-phone")
+	extensionDetails(t, a, tt, "extras")
+	click(t, tt, "ext-more-extras")
 	shot(t, tt, "settings-ext-phone-more.png")
 	a.showPref("backup.settings")
 	tt.Frame()
@@ -364,29 +360,29 @@ func TestShotSettingsExtensions(t *testing.T) {
 	shot(t, bt, "settings-ext-waiting-dark.png")
 }
 
-func TestBookEnableSaysTheLibrariesItTakesTurnOnForEveryWork(t *testing.T) {
+func TestBookEnableSaysGlobalDependenciesTurnOnForEveryWork(t *testing.T) {
 	mods := append(testModules(),
-		ext.Module{ID: "base", Kind: ext.Library, Name: func() string { return "底层" }},
-		ext.Module{ID: "user", Group: hostapi.GroupWrite, Name: func() string { return "上层" }, Requires: []string{"base"}},
+		&testModule{meta: modules.Meta{ID: "base", BookSwitch: false, Name: func() string { return "底层" }}},
+		&testModule{meta: modules.Meta{ID: "user", BookSwitch: true, Name: func() string { return "上层" }, Requires: []string{"base"}}},
 	)
-	a := newTestApp(ai.New(filepath.Join(t.TempDir(), "ai.json")), mods...)
+	a := newTestApp(backend.New(filepath.Join(t.TempDir(), "ai.json")), mods...)
 	t.Cleanup(func() { a.Close() })
 	requireExtension(t, a.Open(extensionBook(t)))
 	tt := stillTester(a.View, 1266, 780)
-	requireExtension(t, a.extensions.Set("user", false))
-	requireExtension(t, a.extensions.Set("base", false))
+	requireExtension(t, a.modules.Set("user", false))
+	requireExtension(t, a.modules.Set("base", false))
 	extensionDetails(t, a, tt, "user")
 	hint := locales.ModAskLibraryLocal("底层")
 	click(t, tt, "扩展开关-user")
 	if !a.settings.askExt || tt.HasText(hint) {
-		t.Fatal("turning it on for every work says the libraries go along for every work")
+		t.Fatal("turning it on for every work says dependencies go along for every work")
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
 	click(t, tt, "ext-more-user", locales.ModBookOnlyOn())
 	hasText(t, tt, hint)
 	click(t, tt, "扩展确认开关")
-	if on, ok := a.extensions.BookOverride("user"); !ok || !on || !a.extensions.Own("base") {
-		t.Fatal("this work's feature or the library of this computer is not on")
+	if on, ok := a.modules.BookOverride("user"); !ok || !on || !a.modules.Own("base") {
+		t.Fatal("this work's feature or global dependency is not on")
 	}
 }

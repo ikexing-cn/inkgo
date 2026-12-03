@@ -3,13 +3,12 @@ package desk
 import (
 	"slices"
 	"testing"
-	"writer/ext/backup/backuptext"
 
 	"github.com/egoist/mygo/ui"
-	"writer/ai"
-	"writer/ext"
-	"writer/ext/backup/archive"
-	"writer/ext/hostapi"
+	"writer/modules"
+	"writer/modules/ai/backend"
+	"writer/modules/backup/archive"
+	"writer/modules/backup/backuptext"
 )
 
 func TestSettingsSidebarOrdersAppearanceExtensionsThenHostAndRegisteredPages(t *testing.T) {
@@ -49,7 +48,7 @@ func TestBackupSettingsPageRemainsOnShelfWithoutWorkSettings(t *testing.T) {
 		t.Fatal("work settings missing")
 	}
 	a.closeWork()
-	(extensionHost{a}).OpenSettings("backup.settings")
+	(deskHost{a}).OpenSettings("backup.settings")
 	tt.Frame()
 	if _, ok := tt.Find("设置-备份"); !ok {
 		t.Fatal("shelf registration missing")
@@ -59,26 +58,57 @@ func TestBackupSettingsPageRemainsOnShelfWithoutWorkSettings(t *testing.T) {
 	}
 }
 
+type testSettingsMod struct {
+	id, key string
+	title   *string
+	order   int
+	drawn   *[]string
+	hasSec  bool
+}
+
+func (m testSettingsMod) Meta() modules.Meta { return modules.Meta{ID: m.id} }
+func (m testSettingsMod) Init(modules.Host) error { return nil }
+func (m testSettingsMod) Start(*modules.Session) error { return nil }
+func (m testSettingsMod) Stop() {}
+func (m testSettingsMod) SaveState() {}
+func (m testSettingsMod) SettingsPages() []modules.SettingsPage {
+	titleFn := func() string { return m.id }
+	if m.title != nil {
+		t := m.title
+		titleFn = func() string { return *t }
+	}
+	return []modules.SettingsPage{{ID: "settings", Key: m.key, Title: titleFn, Label: m.id, Order: m.order}}
+}
+func (m testSettingsMod) SettingsSections() []modules.SettingsSection {
+	if !m.hasSec {
+		return nil
+	}
+	return []modules.SettingsSection{{ID: "preferences", PageKey: "shared", Draw: func(c *ui.Context) {
+		if m.drawn != nil {
+			*m.drawn = append(*m.drawn, m.id)
+		}
+		ui.Text(c, m.id)
+	}}}
+}
+func (m testSettingsMod) SettingsDetails() []modules.SettingsDetail { return nil }
+
 func TestSettingsSameKeyMergesDifferentTitlesAndOrdersActiveSections(t *testing.T) {
 	var drawn []string
-	makeModule := func(id string, order int) ext.Module {
-		return ext.Module{ID: id, Setup: func(r *ext.Registrar) {
-			ext.Contribute(r, hostapi.SettingsPages, "settings", hostapi.SettingsPage{Key: "shared", Title: func() string { return id }, Label: id, Order: order})
-			ext.Contribute(r, hostapi.SettingsSections, "preferences", hostapi.SettingsSection{Draw: func(c *ui.Context) { drawn = append(drawn, id); ui.Text(c, id) }})
-		}}
+	makeModule := func(id string, order int) modules.Module {
+		return testSettingsMod{id: id, key: "shared", order: order, drawn: &drawn, hasSec: true}
 	}
-	a := newTestApp(ai.New(""), makeModule("late", 30), makeModule("early", 5), makeModule("equal", 5))
+	a := newTestApp(backend.New(""), makeModule("late", 30), makeModule("early", 5), makeModule("equal", 5))
 	defer a.Close()
 	for _, id := range []string{"late.settings", "early.settings", "equal.settings"} {
-		(extensionHost{a}).OpenSettings(id)
+		(deskHost{a}).OpenSettings(id)
 		if a.settings.tab != "shared" {
 			t.Fatal("shared ID did not resolve", a.settings)
 		}
 	}
-	tt := stillTester(func(c *ui.Context) { a.extensionSettings(c, a.settings.tab) }, 500, 400)
+	tt := stillTester(func(c *ui.Context) { a.moduleSettings(c, a.settings.tab) }, 500, 400)
 	for _, on := range []bool{true, false, true} {
-		requireExtension(t, a.extensions.Set("early", on))
-		a.syncExtensions()
+		requireExtension(t, a.modules.Set("early", on))
+		a.syncModules()
 		count := 0
 		for _, tab := range a.prefTabs {
 			if tab.id == "shared" {
@@ -102,19 +132,17 @@ func TestSettingsSameKeyMergesDifferentTitlesAndOrdersActiveSections(t *testing.
 
 func TestSettingsDifferentKeysAndUnkeyedPagesStaySeparateWhenTranslatedTitlesMatch(t *testing.T) {
 	title := "shared title"
-	page := func(id, key string) ext.Module {
-		return ext.Module{ID: id, Setup: func(r *ext.Registrar) {
-			ext.Contribute(r, hostapi.SettingsPages, "settings", hostapi.SettingsPage{Key: key, Title: func() string { return title }, Label: id, Order: 5})
-		}}
+	page := func(id, key string) modules.Module {
+		return testSettingsMod{id: id, key: key, title: &title, order: 5}
 	}
-	a := newTestApp(ai.New(""), page("one", "first"), page("two", "second"), page("three", ""), page("four", ""))
+	a := newTestApp(backend.New(""), page("one", "first"), page("two", "second"), page("three", ""), page("four", ""))
 	defer a.Close()
 	for _, translated := range []string{"shared title", "same translation"} {
 		title = translated
 		a.localeRevision.Add(1)
-		a.syncExtensions()
+		a.syncModules()
 		for _, test := range []struct{ page, tab string }{{"one.settings", "first"}, {"two.settings", "second"}, {"three.settings", "three.settings"}, {"four.settings", "four.settings"}} {
-			(extensionHost{a}).OpenSettings(test.page)
+			(deskHost{a}).OpenSettings(test.page)
 			if a.settings.tab != test.tab {
 				t.Fatal("translated title changed page identity", test.page, a.settings.tab)
 			}
@@ -125,7 +153,7 @@ func TestSettingsDifferentKeysAndUnkeyedPagesStaySeparateWhenTranslatedTitlesMat
 func TestOpenSettingsResolvesBackupAndUnknownIDsAndFooterCard(t *testing.T) {
 	a, tt, _ := writingFixture(t, "雨停了。")
 	for _, test := range []struct{ id, want string }{{"backup.settings", "backup.settings"}, {"unknown", "extensions"}} {
-		(extensionHost{a}).OpenSettings(test.id)
+		(deskHost{a}).OpenSettings(test.id)
 		tt.Frame()
 		if a.settings.tab != test.want || !a.settings.open {
 			t.Fatal(a.settings)

@@ -3,8 +3,6 @@ package desk
 import (
 	"github.com/egoist/mygo/ui"
 	"writer/desk/kit"
-	"writer/ext"
-
 	"writer/locales"
 )
 
@@ -68,10 +66,6 @@ func (a *App) setTheme(v string) {
 	}
 }
 
-// Theme is the appearance chosen on this machine: "light", "dark", or
-// empty to follow the system.
-func (a *App) Theme() string { return a.machineSettings.Theme }
-
 // selectionBar floats over the start of the selection with what acts on
 // it: the AI's rewrite, while it is on, and taking the words into the
 // settings.
@@ -98,9 +92,10 @@ func (a *App) selectionBar(c *ui.Context) {
 	a.pal.Pop.On(bar)
 	kit.PopIn(bar, 0.5, 1)
 	bar.Children(func() {
-		for _, i := range a.extViews.selectionButtons {
-			_ = ext.Guard(a.extensions, i.Owner, i.ID, func() {
-				b := i.Value
+		a.syncModules()
+		for _, i := range a.modViews.selectionButtons {
+			_ = a.modules.Guard(i.owner, "selection_button", func() {
+				b := i.value
 				if b.Available != nil && !b.Available() {
 					return
 				}

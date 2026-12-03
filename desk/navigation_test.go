@@ -60,7 +60,7 @@ func TestNavigationTables(t *testing.T) {
 				name     string
 				ai, work bool
 			}{
-				{pageTalk, "讨论", true, false},
+				{pageTalk, "讨论", true, true},
 				{pageWrite, "正文", false, true},
 				{pagePlan, "大纲", false, true},
 				{pageCheck, "检查", true, true},
@@ -93,22 +93,22 @@ func TestNavigationTables(t *testing.T) {
 			}
 			paneIndex := 0
 			for _, p := range []struct {
-				id   paneTab
-				name string
-				ai   bool
+				id       paneTab
+				name     string
+				ai, work bool
 			}{
-				{paneMargin, "批注", false},
-				{paneSetting, "设定", false},
-				{paneTalk, "讨论", true},
-				{paneFore, "伏笔", false},
-				{paneTab("phone.preview"), "预览", false},
+				{paneMargin, "批注", false, false},
+				{paneSetting, "设定", false, false},
+				{paneTalk, "讨论", true, true},
+				{paneFore, "伏笔", false, false},
+				{paneTab("phone.preview"), "预览", false, false},
 			} {
 				if p.ai && !tc.ai {
 					continue
 				}
 				entry := a.paneTabs[paneIndex]
 				paneIndex++
-				want := !p.ai || tc.ai
+				want := (!p.ai || tc.ai) && (!p.work || tc.work)
 				if entry.id != p.id || entry.name() != p.name || entry.available(a) != want {
 					t.Errorf("pane tab %s: entry %+v, want available %v", p.name, entry, want)
 				}
@@ -133,13 +133,18 @@ func TestNavigationTables(t *testing.T) {
 					t.Errorf("pane tab %s shows %q, want %q, kept choice %q", p.name, got, shown, shownTab(a))
 				}
 			}
-			for i, p := range []struct {
+			prefIndex := 0
+			for _, p := range []struct {
 				name string
 				work bool
 			}{
 				{"appearance", false}, {"extensions", false}, {"AI", false}, {"reminders", false}, {"备份", false},
 			} {
-				entry := a.prefTabs[i]
+				if p.name == "AI" && !tc.ai {
+					continue
+				}
+				entry := a.prefTabs[prefIndex]
+				prefIndex++
 				id := p.name
 				if id == "备份" {
 					id = "backup.settings"

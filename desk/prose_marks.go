@@ -3,8 +3,6 @@ package desk
 import (
 	"writer/desk/book"
 	"writer/editor"
-	"writer/ext"
-	"writer/ext/hostapi"
 )
 
 type proseKey struct {
@@ -29,17 +27,17 @@ func (a *App) feedMarks() {
 	if ed == nil {
 		return
 	}
-	a.syncExtensions()
+	a.syncModules()
 	c := &a.write.prose
-	if c.serial == 0 || c.changes != a.extViews.changes {
-		c.changes = a.extViews.changes
-		c.revisions = make([]uint64, len(a.extViews.prose))
+	if c.serial == 0 || c.changes != a.modViews.version {
+		c.changes = a.modViews.version
+		c.revisions = make([]uint64, len(a.modViews.decorations))
 		c.serial++
 	}
-	for i, item := range a.extViews.prose {
-		if item.Value.Revision != nil {
-			_ = ext.Guard(a.extensions, item.Owner, item.ID, func() {
-				revision := item.Value.Revision()
+	for i, item := range a.modViews.decorations {
+		if item.value.Revision != nil {
+			_ = a.modules.Guard(item.owner, "decorations.revision", func() {
+				revision := item.value.Revision()
 				if c.revisions[i] != revision {
 					c.revisions[i] = revision
 					c.serial++
@@ -51,9 +49,9 @@ func (a *App) feedMarks() {
 	c.marks.get(key, func() []editor.Decoration {
 		var out []editor.Decoration
 		text := ed.Doc.String()
-		for _, item := range a.extViews.prose {
-			v, err := ext.Call(a.extensions, ext.HookOf(ext.CallPoint[hostapi.ProseMarkProvider, hostapi.ProseRequest, []editor.Decoration]{Point: hostapi.ProseMarks}, item.ID), hostapi.ProseRequest{Chapter: a.write.node, Text: text}, proseMarksCall(item.Value))
-			if err == nil {
+		for _, item := range a.modViews.decorations {
+			var v []editor.Decoration
+			if a.modules.Guard(item.owner, "decorations.marks", func() { v = item.value.Marks(a.write.node, text) }) == nil {
 				out = append(out, v...)
 			}
 		}
@@ -62,8 +60,10 @@ func (a *App) feedMarks() {
 	})
 }
 
-func proseMarksCall(p hostapi.ProseMarkProvider) func(hostapi.ProseRequest) []editor.Decoration {
-	return func(in hostapi.ProseRequest) []editor.Decoration { return p.Marks(in.Chapter, in.Text) }
+func (a *App) marksOn() bool {
+	if a.modules == nil {
+		return false
+	}
+	st := a.modules.Story()
+	return st != nil && st.MarksEnabled()
 }
-
-func (a *App) marksOn() bool { return a.extensions.Ledger("marks").State == ext.On }

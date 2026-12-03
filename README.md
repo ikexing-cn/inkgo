@@ -23,39 +23,35 @@ npm run verify
 
 | 位置 | 职责 |
 | --- | --- |
-| [cmd/inkgo](cmd/inkgo/main.go) | 装配应用、窗口生命周期、系统对话框和窗口回调 |
-| [desk](desk/doc.go) | 界面、导航、用户操作与后台结果的协调；包内文件分工见入口注释 |
+| [cmd/inkgo](cmd/inkgo/main.go) | 装配应用（[modules.go](cmd/inkgo/modules.go)）、窗口生命周期、系统对话框和窗口回调 |
+| [desk](desk/doc.go) | 核心界面（`Shell`、`WorkSession`、`Settings`）、专注写作、查找替换、废纸篓、分类、基础导出与模块宿主协调 |
 | [desk/book](desk/book/book.go) | 界面线程看到的书内容、版本与写后刷新 |
-| [ext](ext/host.go)、[ext/hostapi](ext/hostapi/api.go) | 扩展宿主：装配、依赖、开关、宿主开的点；`hostapi` 是宿主和扩展之间的契约 |
-| `ext/<id>` | 各扩展，按 [cmd/inkgo/modules.go](cmd/inkgo/modules.go) 中的注册顺序装配。对外的接口在 `ext/<id>/<id>api`，自己的文案在 `ext/<id>/<id>text` |
-| 写作：focus、goal、names、find、notes | 专注、目标、名字补全、全书查找、批注 |
-| 设定和大纲：[lore](ext/lore/module.go)、[outline](ext/outline/doc.go)、[hooks](ext/hooks/module.go) | 设定、章纲与卷纲、伏笔 |
-| AI：[talk](ext/talk/module.go)、continue、draft、[propose](ext/propose/module.go)、[check](ext/check/module.go)、usage | 讨论、续写、起草、改稿建议、检查、用量记录 |
-| 文件：snaps、trash、cats、[backup](ext/backup/module.go)、[export](ext/export/module.go)、[phone](ext/phone/doc.go) | 快照、废纸篓、作品分类、备份、导出、手机预览 |
-| 基础：[context](ext/context/module.go)、[marks](ext/marks/module.go)、[ai](ext/ai/module.go) | 资料库（别的扩展往里登记章纲、设定等）、正文标记和页边批注、模型服务和 AI 契约 [aiapi](ext/ai/aiapi/api.go) |
+| [modules](modules/module.go) | 模块契约与注册表（[registry.go](modules/registry.go)、[host.go](modules/host.go)）：强类型 Go 接口、生命周期、开关与异常隔离 |
+| [modules/story](modules/story/module.go) | 故事模块：设定（[lore](modules/story/lore/panel.go)）、大纲与章纲（[outline](modules/story/outline/doc.go)）、伏笔（[hooks](modules/story/hooks/panel.go)）、人名补全与页边批注 |
+| [modules/ai](modules/ai/module.go) | AI 模块：服务商配置、讨论（[talk](modules/ai/talk/panel.go)）、续写、起草、改稿建议（[propose](modules/ai/propose/propose.go)）、检查（[check](modules/ai/check/panel.go)）、用量与模型底层包（`engine`、`writing`、`talkbook`、`inference`、`prompt`、`model`、`tokens`） |
+| [modules/backup](modules/backup/module.go) | 备份模块：章节快照与自动压缩备份 |
+| [modules/extras](modules/extras/module.go) | 辅助模块：[手机预览](modules/extras/phone.go)与字数目标 |
 | [desk/kit](desk/kit/doc.go) | 调色板、尺寸和共用界面零件 |
-| [editor](editor/editor.go) | 文本编辑、撤销、光标、标记与排版；不依赖作品或 AI 实现 |
+| [editor](editor/editor.go) | 文本编辑、撤销、光标、标记与排版及 4 项通用原语；不依赖作品或 AI 实现 |
 | [workspace](workspace/store.go) | 作品类型与规则、文件读写、校验和外部修改保护 |
-| [ai](ai/ai.go)、[writing](writing/writer.go)、[talkbook](talkbook/book.go) | 模型服务、模型句柄和笔；续写与正文检查的请求；讨论工具读写的书中文档 |
-| [inference](inference/model.go)、[prompt](prompt/prompt.go)、[model](model/client.go) | 共用推理规则、上下文预算、模型配置及网络协议 |
 | [shelf](shelf/shelf.go)、[prefs](prefs/prefs.go)、[locales](locales) | 作品库与本机设置、每本作品的界面偏好、界面上共用的文案 |
-| [internal](internal)、[tokens](tokens/tokens.go) | 有具体用途的小工具、测试辅助和 token 估算 |
+| [internal](internal) | 原子写入、测试截图、i18n/源码检查与辅助工具 |
 
-主要依赖方向：入口装配 `desk`、扩展宿主和各扩展。`desk` 只经 `hostapi` 用扩展，例外（`aiapi`、`contextapi`、`loreapi` 的几处）列在 [ext/boundary_test.go](ext/boundary_test.go)，限到具体文件。扩展之间只经声明过的依赖、用对方的 `<id>api`。AI 的功能都经 `aiapi` 用模型，`ai` 组合 `writing` 和 `model`。界面和 AI 都使用 `workspace`，底层不反向依赖界面。对应边界由各包的依赖测试保护。
+主要依赖方向：`cmd/inkgo` 显式装配 `desk` 与 `story`、`ai`、`backup`、`extras` 四个编译期模块；`desk` 仅依赖 `modules` 契约接口（不直接导入具体模块实现）；`modules/story` 与 `modules/ai` 互不直接导入，仅经 `modules.StoryAPI` / `modules.AIAPI` 协作；`editor` 与 `workspace` 不反向依赖界面或模块。各层边界由 [desk/imports_test.go](desk/imports_test.go) 与 [modules/boundary_test.go](modules/boundary_test.go) 保护。
 
-## 架构演进方向
+## 架构说明
 
-当前代码正按分阶段方案就地收拢架构（详见 [0001-modular-architecture.md](docs/decisions/0001-modular-architecture.md)）：
+代码采用 **Core + 4 个粗粒度编译期模块** 结构（详见 [0001-modular-architecture.md](docs/decisions/0001-modular-architecture.md)）：
 
-- **Core + 4 个粗粒度编译期模块**：保留纯文本写作内核（编辑器、专注、查找、废纸篓、分类、基础导出），外围功能收拢为 `story`（设定/大纲/伏笔/起名/批注）、`ai`（模型服务/讨论/续写/起草/改稿建议/检查/用量）、`backup`（快照/自动备份）与 `extras`（手机预览/字数目标）四个内置模块，以显式强类型 Go 接口替代 `ext.Host` 反射与字符串扩展点。
-- **演进路线**：Phase 0（基建、`LF` 规范与轻量 ADR）→ Phase 1（本机配置与作品目录严格拆分）→ Phase 2（`editor/` 四个领域无关通用原语）→ Phase 3（拆分 `desk.App` 并落地 Core + 4 模块）→ Phase 4（清理旧宿主壳）。
+- **Core（写作核心）**：在 `desk/` 与 `editor/` 中承载纯文本写作主干（正文编辑器与 4 项领域无关原语、专注写作、全书查找替换、废纸篓、作品分类管理与基础导出），并将宿主的窗口外壳（`Shell`）、作品会话（`WorkSession`）与设置（`Settings`）拆分为独立协调对象。
+- **4 个编译期内置模块**：`story`、`ai`、`backup`、`extras` 在 [cmd/inkgo/modules.go](cmd/inkgo/modules.go) 中显式装配，通过 `modules` 强类型 Go 接口与 Core 协作。
 
 ## 从一个操作读起
 
 - **启动和换书**：[main](cmd/inkgo/main.go) → `desk.New/Open/attach`（[app.go](desk/app.go)）→ `workspace.Open`。
 - **打字和保存**：[editor](editor/editor.go) → [save.go](desk/save.go) 的停笔保存 → [opened.go](desk/opened.go) 的当前章与冲突状态 → `Book.SaveChapterOver` → [workspace/prose.go](workspace/prose.go) 的写前版本比对。
 - **外部改稿检查**：[main](cmd/inkgo/main.go) 的窗口活动通知 → [save.go](desk/save.go) 的前台轮询 → `Book.PollChapter` → [workspace/tree.go](workspace/tree.go) 同次读取树和当前章时间戳。后台暂停周期检查，返回立即检查；自动保存照常。
-- **讨论和 AI 提议**：[talkrun.go](ext/talk/talkrun.go) 的 `Send/Say` → `Panel.Talk` 经 `aiapi` 取模型 → [ext/talk/engine](ext/talk/engine/engine.go)。流式结果交回所属讨论轮次；提议经 `aiapi.Proposals` 交给改稿建议，工具 `propose_edit` 在 [ext/propose/tool.go](ext/propose/tool.go)，采纳、拒绝在 [view.go](ext/propose/view.go)。
+- **讨论和 AI 提议**：[talkrun.go](modules/ai/talk/talkrun.go) 的 `Send/Say` → `Panel.Talk` 经 `ai/backend` 取模型 → [modules/ai/engine](modules/ai/engine/engine.go)。流式结果交回所属讨论轮次；提议经 `propose` 交给改稿建议，工具 `propose_edit` 在 [modules/ai/propose/tool.go](modules/ai/propose/tool.go)，采纳、拒绝在 [view.go](modules/ai/propose/view.go)。
 
 阅读状态时区分三处：Store 是磁盘上的作品；Book 是界面线程最近读到的书内容；`openChapter` 是编辑器里尚未保存的字和外部冲突。后台任务使用 Store，交回界面后刷新 Book；集合访问的借用规则写在 Book 的类型注释中。
 

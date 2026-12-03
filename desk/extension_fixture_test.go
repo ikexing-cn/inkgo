@@ -1,21 +1,23 @@
 package desk
 
 import (
-	"writer/ext"
-	aimod "writer/ext/ai"
-	"writer/ext/ai/aiapi"
-	"writer/ext/backup"
-	contextmod "writer/ext/context"
-	"writer/ext/talk"
+	"writer/modules"
+	aimod "writer/modules/ai"
+	"writer/modules/ai/backend"
+	"writer/modules/backup"
+	"writer/modules/extras"
+	"writer/modules/story"
 )
 
-var controllers = map[*App]*backup.View{}
-
-func backupOf(a *App) *backup.View { return controllers[a] }
+func backupOf(a *App) *backup.BackupView { return &backupModOf(a).Backup }
 
 func enableBackupQuestion(a *App) {
-	a.extensions.Close()
-	mod, view := backup.New(true)
-	a.initExtensions([]ext.Module{aimod.New(aimod.Options{ConfigFile: a.configFile, View: aiViewOf(a), Factory: func() aiapi.Backend { return a.ai }}), contextmod.Module, talk.Module, mod})
-	controllers[a] = view
+	b := aiModOf(a).Backend()
+	a.modules.Close()
+	a.initModules([]modules.Module{
+		story.New(),
+		backup.New(true),
+		extras.New(),
+		aimod.New(aimod.Options{ConfigFile: a.configFile, Factory: func() backend.Backend { return b }}),
+	})
 }

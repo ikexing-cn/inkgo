@@ -14,12 +14,12 @@ import (
 // only: the help has never listed them, and its text stays as it is.
 func TestTableHelpListsEachKeyedCommand(t *testing.T) {
 	inHelp := map[*command]int{}
-	for _, row := range commandHelp {
+	for _, row := range baseCommandHelp() {
 		for _, cmd := range row.cmds {
 			inHelp[cmd]++
 		}
 	}
-	for _, cmd := range commandList {
+	for _, cmd := range baseCommands() {
 		switch {
 		case cmd.key == 0 && inHelp[cmd] != 0:
 			t.Errorf("%q has no key but is in the help", cmd.label())
@@ -30,7 +30,7 @@ func TestTableHelpListsEachKeyedCommand(t *testing.T) {
 		}
 	}
 	for cmd := range inHelp {
-		if !slices.Contains(commandList, cmd) {
+		if !slices.Contains(baseCommands(), cmd) {
 			t.Errorf("the help names %q, which is not in the table", cmd.label())
 		}
 		if cmd.key == 0 || cmd.keys() == "" {
@@ -74,7 +74,7 @@ func TestHelpShowsTheTableRows(t *testing.T) {
 	tt.Frame()
 	texts := tt.Texts()
 	at := 0
-	for _, row := range commandHelp {
+	for _, row := range baseCommandHelp() {
 		i := indexFrom(texts, at, row.keys())
 		if i < 0 {
 			t.Fatalf("the help does not list %q", row.keys())
@@ -87,7 +87,7 @@ func TestHelpShowsTheTableRows(t *testing.T) {
 	a.turnAI(!(true))
 	tt.Frame()
 	texts = tt.Texts()
-	for _, row := range commandHelp {
+	for _, row := range baseCommandHelp() {
 		if row.ai {
 			if slices.Contains(texts, row.keys()) {
 				t.Errorf("with the AI off the help still lists %q", row.keys())

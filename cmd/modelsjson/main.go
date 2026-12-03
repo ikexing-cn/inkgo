@@ -5,7 +5,7 @@ import (
 	"context"
 	"log"
 	"writer/internal/atomicfile"
-	"writer/model"
+	"writer/modules/ai/model"
 )
 
 func main() {
@@ -13,7 +13,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err := atomicfile.Write("model/models.json", data, 0644); err != nil {
+	if err := atomicfile.Write("modules/ai/model/models.json", data, 0644); err != nil {
 		log.Fatal(err)
 	}
 }

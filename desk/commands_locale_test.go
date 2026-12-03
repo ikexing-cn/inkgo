@@ -20,7 +20,7 @@ func TestCommandLabelsFollowLocale(t *testing.T) {
 		if got := cmdNewChapter.name(a); got != c.name {
 			t.Errorf("%s command: %q", tag, got)
 		}
-		row := commandHelp[1]
+		row := baseCommandHelp()[2]
 		if got := row.group(); got != c.group {
 			t.Errorf("%s group: %q", tag, got)
 		}
@@ -56,7 +56,7 @@ func TestCommandPlatformBindings(t *testing.T) {
 			}
 		}
 	}
-	for _, row := range commandHelp {
+	for _, row := range baseCommandHelp() {
 		for _, cmd := range row.cmds {
 			if cmd == cmdRename && row.keysOn(true) != "" {
 				t.Fatal("mac help includes rename")

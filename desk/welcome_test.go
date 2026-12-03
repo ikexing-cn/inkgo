@@ -112,7 +112,7 @@ func TestShelfKeepsTheWorks(t *testing.T) {
 	}
 
 	// Opening the app again returns to the work last opened.
-	b := newApp(a.ai.ConfigFile())
+	b := newApp(a.configFile)
 	b.OpenLast()
 	if b.Store == nil || !shelf.SameFolder(b.Store.Root(), first) {
 		t.Fatal("did not reopen", b.errorText())

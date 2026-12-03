@@ -9,10 +9,10 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"writer/desk"
-	"writer/ext"
-	aimod "writer/ext/ai"
-	"writer/ext/talk"
 	"writer/internal/testshot"
+	"writer/modules"
+	aimod "writer/modules/ai"
+	"writer/modules/ai/talk"
 	"writer/workspace"
 )
 
@@ -27,14 +27,9 @@ func layoutBook(t *testing.T, root string) *workspace.Store {
 
 func newLayoutApp(root string) *desk.App {
 	mods := testModules()
-	var panel *talk.Panel
-	for i := range mods {
-		if mods[i].ID == "talk" {
-			mods[i], panel = talk.New()
-		}
-	}
-	a := desk.New(filepath.Join(root, "ai.json"), append(mods, aimod.New(aimod.Options{ConfigFile: filepath.Join(root, "ai.json")}))...)
-	layoutTalks[a] = panel
+	aiMod := aimod.New(aimod.Options{ConfigFile: filepath.Join(root, "ai.json")})
+	a := desk.New(filepath.Join(root, "ai.json"), append(mods, aiMod)...)
+	layoutTalks[a] = aiMod.TalkPanel()
 	return a
 }
 
@@ -321,8 +316,8 @@ func shot(t *testing.T, tt *ui.Tester, suffix string) {
 	testshot.Save(t, name, tt.Image())
 }
 
-func newModuleApp(config string, mods ...ext.Module) *desk.App {
-	return desk.New(config, append(append([]ext.Module(nil), mods...), aimod.New(aimod.Options{ConfigFile: config}))...)
+func newModuleApp(config string, mods ...modules.Module) *desk.App {
+	return desk.New(config, append(append([]modules.Module(nil), mods...), aimod.New(aimod.Options{ConfigFile: config}))...)
 }
 
 var layoutTalks = map[*desk.App]*talk.Panel{}

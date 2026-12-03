@@ -5,16 +5,14 @@ import (
 	"fmt"
 	"strings"
 
-	"writer/ext"
-	"writer/ext/ai/aiapi"
-	"writer/ext/hostapi"
 	"writer/locales"
+	"writer/modules"
 	"writer/shelf"
 	"writer/workspace"
 )
 
 // ErrorTranslator formats a known error, using reason for its nested causes.
-type ErrorTranslator = hostapi.ErrorTranslator
+type ErrorTranslator = func(err error, reason func(error) string) (string, bool)
 
 // setupFailure is shared by AI configuration errors without importing their packages.
 type setupFailure interface {
@@ -48,19 +46,18 @@ func (a *App) errText(err error) string {
 		return locales.WorkspaceTrashMissing(fmt.Sprintf("%q", cause.ID))
 	case *shelf.NoBookError:
 		return locales.ShelfNoBook(cause.Path)
-	case *aiapi.SetupError:
+	case *modules.SetupError:
 		return a.errText(cause.Err)
 	case openBookError:
 		return locales.AppOpenBookFailed(cause.book, a.errText(cause.err))
-	case extensionFailedError:
+	case moduleFailedError:
 		return locales.ExtFailed(cause.name(), a.errText(cause.err))
-
 	}
-	if a.extensions != nil {
-		for _, item := range ext.Items(a.extensions, hostapi.ErrorTexts) {
+	if a.modules != nil {
+		for _, tr := range a.modViews.errTx {
 			var text string
 			var ok bool
-			if ext.Guard(a.extensions, item.Owner, item.ID, func() { text, ok = item.Value(err, a.errText) }) == nil && ok {
+			if a.modules.Guard(tr.owner, "translate_error", func() { text, ok = tr.value.TranslateError(err, a.errText) }) == nil && ok {
 				return text
 			}
 		}

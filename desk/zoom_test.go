@@ -21,7 +21,7 @@ func TestZoomKeysKeepTheScaleOnThisMachine(t *testing.T) {
 	if err != nil || a.Zoom() != 1.25 || s.Zoom != 1.25 || !slices.Equal(changed, []float32{1.1, 1.25}) {
 		t.Fatalf("zoom %v, saved %v, changes %v, error %v", a.Zoom(), s.Zoom, changed, err)
 	}
-	b := newApp(a.ai.ConfigFile())
+	b := newApp(a.configFile)
 	if b.Zoom() != 1.25 {
 		t.Fatalf("next start: %v", b.Zoom())
 	}

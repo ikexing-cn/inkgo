@@ -3,13 +3,12 @@ package desk
 import (
 	"github.com/egoist/mygo/ui"
 	"writer/desk/kit"
-
 	"writer/locales"
 )
 
 // aiOn tells whether the AI is on on this machine. Off, nothing of it
 // shows, and nothing is sent.
-func (a *App) aiOn() bool { return a.extensions != nil && a.extensions.Enabled("ai") }
+func (a *App) aiOn() bool { return a.modules != nil && a.modules.Enabled("ai") }
 
 // askAI asks, over the settings, before the AI is turned off or on. Esc
 // and the shade put the question away, the settings staying.
@@ -40,16 +39,10 @@ func (a *App) askAI(c *ui.Context) {
 }
 
 // turnAI turns the AI on or off on this machine, and keeps that in the
-// machine extension-switch file. Off, what the AI is doing stops: what it proposed in the prose
-// and was not taken is let go, a reply is let go as 取消请求 lets it go, the
-// author's words kept, and the checks waiting are dropped; the pages and the parts of
-// the AI give way to the prose and the setting, and the toasts go, most
-// of them the AI's. Nothing it left is deleted: on again, it is all back,
-// the talk beside the prose too when it was there, and the talk or check
-// page it was turned off on while the prose still shows.
+// machine settings file. Off, what the AI is doing stops cleanly.
 func (a *App) turnAI(on bool) {
-	a.warn(a.extensions.Set("ai", on))
-	a.syncExtensions()
+	a.warn(a.modules.Set("ai", on))
+	a.syncModules()
 }
 
 func (a *App) applyAI(on bool) {

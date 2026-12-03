@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"writer/ext/backup/archive"
+	"writer/modules/backup/archive"
 	"writer/internal/testshot"
 	"writer/workspace"
 )

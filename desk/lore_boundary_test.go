@@ -12,7 +12,7 @@ import (
 )
 
 func TestLoreImportsOnlyPublicHostContracts(t *testing.T) {
-	err := filepath.WalkDir("../ext/lore", func(path string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir("../modules/story", func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -26,10 +26,10 @@ func TestLoreImportsOnlyPublicHostContracts(t *testing.T) {
 		for _, imp := range file.Imports {
 			pkg, _ := strconv.Unquote(imp.Path.Value)
 			switch pkg {
-			case "writer/editor", "writer/ext/marks/marksapi", "writer/ext/talk/talkapi", "writer/ext/find/findapi", "writer/ext/ai/aiapi", "writer/talkbook", "writer/prompt", "writer/internal/textclip", "writer/ext/context/contextapi", "writer/ext/lore/loreapi", "writer/ext/lore/loretext", "writer/ext", "writer/ext/hostapi", "writer/desk/kit", "writer/desk/book", "writer/workspace", "writer/locales":
+			case "writer/editor", "writer/modules", "writer/desk/kit", "writer/desk/book", "writer/workspace", "writer/locales", "writer/prefs", "writer/internal/textclip":
 				continue
 			}
-			if strings.HasPrefix(pkg, "github.com/egoist/mygo/") {
+			if strings.HasPrefix(pkg, "writer/modules/story/") || strings.HasPrefix(pkg, "github.com/egoist/mygo/") {
 				continue
 			}
 			if p, err := build.Default.Import(pkg, "", build.FindOnly); err == nil && p.Goroot {
@@ -50,12 +50,9 @@ func TestDeskReachesLoreOnlyThroughPublicNavigation(t *testing.T) {
 			return err
 		}
 		if d.IsDir() {
-			if path == "lore" {
-				return filepath.SkipDir
-			}
 			return nil
 		}
-		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") || path == "lore_bridge.go" {
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return nil
 		}
 		file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
@@ -64,7 +61,7 @@ func TestDeskReachesLoreOnlyThroughPublicNavigation(t *testing.T) {
 		}
 		for _, imp := range file.Imports {
 			pkg, _ := strconv.Unquote(imp.Path.Value)
-			if pkg == "writer/ext/lore" || strings.HasPrefix(pkg, "writer/ext/lore/") && pkg != "writer/ext/lore/loreapi" {
+			if strings.HasPrefix(pkg, "writer/modules/story") || strings.HasPrefix(pkg, "writer/ext/lore") {
 				t.Errorf("%s imports %s outside assembly", path, pkg)
 			}
 		}

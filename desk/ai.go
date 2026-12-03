@@ -1,9 +1,19 @@
 package desk
 
 import (
-	"writer/ext/ai/aiapi"
 	"writer/workspace"
 )
 
-func (a *App) modelLabel(r workspace.AIRecord) string { return aiapi.RecordLabel(a.ai, r) }
-func (a *App) serviceModel(name string) string        { return aiapi.ModelLabel(a.ai, name) }
+func (a *App) modelLabel(r workspace.AIRecord) string {
+	if ai := a.modules.AI(); ai != nil {
+		return ai.ModelLabel(r)
+	}
+	return r.Model
+}
+
+func (a *App) serviceModel(name string) string {
+	if ai := a.modules.AI(); ai != nil {
+		return ai.ServiceModelLabel(name)
+	}
+	return name
+}

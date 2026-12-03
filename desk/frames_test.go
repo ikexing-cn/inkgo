@@ -42,7 +42,7 @@ func TestNameFeedSteadyFramesKeepCompletionAndNewEditorGetsNamesOnce(t *testing.
 	a.feedNames()
 	before = a.write.names.builds
 	for _, on := range []bool{false, true} {
-		a.extensions.Ledger("names").Settings[0].Write(on)
+		a.setExtension("name-marks", on, false)
 		a.feedNames()
 		if a.write.names.builds != before+1 || (len(a.write.namedValues.Links) != 0) != on {
 			t.Fatal("highlights must rebuild once")
@@ -87,8 +87,8 @@ func TestMarginCacheSteadyFramesBuildNothingAndSourceChangesRebuildOnce(t *testi
 	a, tt, _ := marginFixture(t, true)
 	for _, change := range []func(){
 		func() { shownEditor(a).AddRange(editor.Range{Kind: workspace.MarkForeshadow, Start: 0, End: 2, Meta: map[string]string{"key": "new"}}) },
-		func() { a.setExtension("hooks", false, false) },
-		func() { a.setExtension("hooks", true, false) },
+		func() { a.setExtension("check", false, false) },
+		func() { a.setExtension("check", true, false) },
 	} {
 		before := notesOf(a).Inspect().Builds
 		change()
@@ -138,8 +138,8 @@ func TestProseFeedSteadyFramesBuildNothingAndEachSourceChangeRebuildsOnce(t *tes
 		{"hooks on", func() { a.setExtension("hooks", true, false) }},
 		{"AI off", func() { a.setExtension("ai", false, false) }},
 		{"AI on", func() { a.setExtension("ai", true, false) }},
-		{"marks off", func() { a.setExtension("marks", false, false) }},
-		{"marks on", func() { a.setExtension("marks", true, false) }},
+		{"story off", func() { a.setExtension("story", false, false) }},
+		{"story on", func() { a.setExtension("story", true, false) }},
 	} {
 		t.Run(change.name, func(t *testing.T) {
 			before := a.write.prose.marks.builds

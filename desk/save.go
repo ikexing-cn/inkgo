@@ -58,7 +58,7 @@ func (a *App) saveOutline() error {
 	if w.node == "" || w.cur().lost {
 		return nil
 	}
-	return a.saveExtensionEdits()
+	return a.saveModuleEdits()
 }
 
 // watch saves what paused long enough and looks at the disk, each frame

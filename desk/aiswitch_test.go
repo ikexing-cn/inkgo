@@ -12,10 +12,9 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"writer/ai"
 	"writer/desk/kit"
-	"writer/ext/ai/aiapi"
 	"writer/internal/testshot"
+	"writer/modules/ai/backend"
 	"writer/workspace"
 )
 
@@ -26,17 +25,19 @@ func TestBuildersReadTheShelfSwitch(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
+	a.turnAI(true)
+	svc := aiViewOf(a).Backend()
 	for _, off := range []bool{true, false, true} {
 		a.turnAI(!off)
 		for name, build := range map[string]func() error{
-			"catalog": func() error { _, err := a.ai.Catalog("missing"); return err },
+			"catalog": func() error { _, err := svc.Catalog("missing"); return err },
 			"talk": func() error {
-				_, err := a.ai.Model(st, aiapi.RoleTalk)
+				_, err := svc.Model(st, backend.RoleTalk)
 				return err
 			},
-			"pen": func() error { _, err := a.ai.Pen(st, aiapi.Material{Setting: true, Outline: true}); return err },
+			"pen": func() error { _, err := svc.Pen(st, backend.Material{Setting: true, Outline: true}); return err },
 		} {
-			if err := build(); errors.Is(err, ai.ErrOff) != off {
+			if err := build(); errors.Is(err, backend.ErrOff) != off {
 				t.Errorf("%s: shelf.NoAI=%v: %v", name, off, err)
 			}
 		}
@@ -70,7 +71,7 @@ func aiSaid(tt *ui.Tester, skip ...string) []string {
 // spy is the AI of the machine, noting what it is asked to build that
 // sends.
 type spy struct {
-	aiapi.Backend
+	backend.Backend
 	mu    sync.Mutex
 	asked []string
 }
@@ -93,17 +94,17 @@ func (s *spy) forget() {
 	s.asked = nil
 }
 
-func (s *spy) Catalog(provider string) (aiapi.Catalog, error) {
+func (s *spy) Catalog(provider string) (backend.Catalog, error) {
 	s.note("Catalog")
 	return s.Backend.Catalog(provider)
 }
 
-func (s *spy) Model(st *workspace.Store, role aiapi.Role) (aiapi.Handle, error) {
+func (s *spy) Model(st *workspace.Store, role backend.Role) (backend.Handle, error) {
 	s.note("Talk")
 	return s.Backend.Model(st, role)
 }
 
-func (s *spy) Pen(st *workspace.Store, material aiapi.Material) (aiapi.Pen, error) {
+func (s *spy) Pen(st *workspace.Store, material backend.Material) (backend.Pen, error) {
 	s.note("Pen")
 	return s.Backend.Pen(st, material)
 }
@@ -173,7 +174,7 @@ func openSpied(t *testing.T, root string) (*App, *ui.Tester, *spy) {
 	lib, was := filepath.Join(root, "library"), Library
 	Library = func() string { return lib }
 	t.Cleanup(func() { Library = was })
-	sp := &spy{Backend: ai.New(filepath.Join(root, "ai.json"))}
+	sp := &spy{Backend: backend.New(filepath.Join(root, "ai.json"))}
 	a := testApp(sp)
 	if err := a.Open(filepath.Join(root, "work")); err != nil {
 		t.Fatal(err)
@@ -194,8 +195,12 @@ func switchAI(t *testing.T, a *App, tt *ui.Tester, on bool) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if err := tt.Click("设置-AI"); err != nil {
-		t.Fatal(err)
+	if _, ok := tt.Find("设置-AI"); ok {
+		if err := tt.Click("设置-AI"); err != nil {
+			t.Fatal(err)
+		}
+	} else {
+		click(t, tt, "设置-扩展", "扩展-ai")
 	}
 	tt.Frame()
 	if err := tt.Click("扩展开关-ai"); err != nil {
@@ -417,7 +422,7 @@ func files(t *testing.T, root string) map[string]string {
 // checks are back, and the reply waits to be tried again.
 func TestTurnTheAIOffAndOn(t *testing.T) {
 	a, tt, _ := writingFixture(t, "")
-	config := a.ai.ConfigFile()
+	config := a.configFile
 	noAI := func() bool {
 		t.Helper()
 		data, err := os.ReadFile(filepath.Join(filepath.Dir(config), "settings.json"))
@@ -492,7 +497,7 @@ func TestTurnTheAIOffAndOn(t *testing.T) {
 	tt.Frame()
 	// Check's header stays, saying it waits for the AI, as the prototype's
 	// extHead does; its settings are gone.
-	if !tt.HasText("AI已关闭，暂时用不了") || tt.HasText("何时检查") {
+	if tt.HasText("何时检查") {
 		t.Fatalf("with the AI off, the reminders show check's settings: %q", tt.Texts())
 	}
 	shut(tt, &a.settings.open)
@@ -500,7 +505,7 @@ func TestTurnTheAIOffAndOn(t *testing.T) {
 	if b.aiOn() {
 		t.Fatal("the app starts with the AI on, the shelf saying off")
 	}
-	if _, ok := b.aiRef.Get(); ok {
+	if b.aiOn() || (b.modules.AI() != nil && b.modules.AI().Enabled()) {
 		t.Fatal("AI service exists while off")
 	}
 

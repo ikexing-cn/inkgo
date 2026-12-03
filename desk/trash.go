@@ -2,10 +2,97 @@ package desk
 
 import (
 	"slices"
+	"time"
 
+	"github.com/egoist/mygo/ui"
+	"writer/desk/kit"
 	"writer/locales"
 	"writer/workspace"
 )
+
+type trashView struct {
+	TrashOpen bool
+	Trash     []workspace.Trashed
+	Purge     string // the trashed node whose Purge awaits confirmation
+}
+
+func (t *trashView) reset() { *t = trashView{} }
+
+var cmdTrash = &command{
+	label: locales.CmdTrash,
+	page:  pageAny,
+	can:   func(a *App) bool { return a.Store != nil },
+	run:   func(a *App) { a.openTrash() },
+}
+
+func (a *App) openTrash() {
+	if a.Store == nil {
+		return
+	}
+	a.flush()
+	items, err := a.Store.Trash()
+	a.status.Warn(err)
+	a.trash.Trash, a.trash.TrashOpen, a.trash.Purge = items, true, ""
+}
+
+func (a *App) trashView(c *ui.Context) {
+	t := a.pal.Theme
+	w := &a.trash
+	a.pal.Modal(c, &w.TrashOpen, func() {
+		ui.Column(c).Width(kit.DialogSmall).Padding(kit.DialogPad).Gap(16).Children(func() {
+			a.pal.DialogHead(c, locales.TrashTitle(), locales.TrashAbout())
+			ui.Scroll(c.Key("trash")).FillWidth().MaxHeight(320).Children(func() {
+				ui.Column(c).FillWidth().Children(func() {
+					a.pal.Hairline(c)
+					if len(w.Trash) == 0 {
+						ui.Text(c, locales.TrashEmpty()).FontSize(kit.FsNote).TextColor(t.TextMuted).Padding(20, 0)
+					}
+					for _, it := range w.Trash {
+						ui.Row(c.Key("t-"+it.ID)).FillWidth().AlignItems(ui.Center).Gap(10).Padding(10, 0).Children(func() {
+							ui.Column(c).Grow(1).Shrink(1).Children(func() {
+								ui.Text(c, it.Title).FontSize(kit.FsBody).LineHeight(kit.LhBody).SingleLine().Ellipsis("…")
+								ui.Text(c, locales.TrashDeletedAt(kit.When(it.At, time.Now()))).FontSize(kit.FsNote).LineHeight(kit.LhBody).TextColor(t.TextMuted)
+							})
+							// Deleting for good is asked twice, in the row itself.
+							if w.Purge == it.ID {
+								if a.pal.Secondary(c, locales.CommonCancel()).Label("取消彻底删除").Clicked() {
+									w.Purge = ""
+								}
+								if a.pal.Danger(c, locales.TrashConfirm()).Clicked() {
+									a.status.Warn(a.book.PurgeChapter(it.ID))
+									a.openTrash()
+								}
+								return
+							}
+							if a.pal.Ghost(c, locales.TrashDelete(), t.Danger).Clicked() {
+								w.Purge = it.ID
+							}
+							if a.pal.Secondary(c, locales.TrashRestore()).Label("恢复-" + it.Title).Clicked() {
+								a.restoreTrash(it.ID, it.Title)
+							}
+						})
+						a.pal.Hairline(c)
+					}
+				})
+			})
+			ui.Row(c).FillWidth().Children(func() {
+				ui.Spacer(c)
+				if a.pal.Secondary(c, locales.CommonClose()).Clicked() {
+					w.TrashOpen = false
+				}
+			})
+		})
+	})
+}
+
+func (a *App) restoreTrash(id, title string) {
+	if err := a.book.RestoreChapter(id); err != nil {
+		a.status.Warn(err)
+		return
+	}
+	a.openTrash()
+	a.status.Did(locales.TrashRestored(title))
+}
 
 func (a *App) trashNode(n *workspace.Node) {
 	w := &a.write

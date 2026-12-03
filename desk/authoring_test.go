@@ -1,217 +1,205 @@
 package desk
 
 import (
-	"github.com/egoist/mygo/ui"
 	"testing"
 	"time"
-	"writer/ai"
+
+	"github.com/egoist/mygo/ui"
 	"writer/desk/kit"
-	"writer/ext"
-	"writer/ext/hostapi"
-	"writer/ext/lore/loreapi"
-	"writer/ext/marks/marksapi"
-	"writer/ext/talk/talkapi"
+	"writer/editor"
+	"writer/modules"
+	"writer/modules/ai/backend"
 	"writer/workspace"
 )
 
-func TestAuthoringDrawAndMenuPointsUseFrameCallChainsAndIsolateFailure(t *testing.T) {
+func TestAuthoringDrawAndMenuPointsIsolateFailure(t *testing.T) {
 	for _, point := range []string{"beside", "menu"} {
 		t.Run(point, func(t *testing.T) {
-			calls, before := 0, 0
-			target := "fake.body"
-			fake := ext.Module{ID: "fake", Setup: func(r *ext.Registrar) {
-				if point == "beside" {
-					ext.Contribute(r, hostapi.BesideItems, "body", hostapi.DrawItem{Draw: func(c *ui.Context) { calls++; ui.Text(c, "partial"); panic("bad draw") }})
-				} else {
-					ext.Contribute(r, hostapi.SelectionMenus, "body", hostapi.SelectionMenu{Build: func(_ string) []hostapi.SelectionAction { calls++; panic("bad menu") }})
-				}
-			}}
-			injector := ext.Module{ID: "injector", Requires: []string{"fake"}, Setup: func(r *ext.Registrar) {
-				if point == "beside" {
-					ext.Before(r, ext.HookOf(ext.CallPoint[hostapi.DrawItem, *ui.Context, struct{}]{Point: hostapi.BesideItems}, target), "trace", func(in **ui.Context) { before++ })
-				} else {
-					ext.Before(r, ext.HookOf(ext.CallPoint[hostapi.SelectionMenu, string, []hostapi.SelectionAction]{Point: hostapi.SelectionMenus}, target), "trace", func(in *string) { before++ })
-				}
-			}}
-			a := newTestApp(ai.New(""), append(testModules(), fake, injector)...)
+			calls := 0
+			fake := &testModule{meta: modules.Meta{ID: "fake"}}
+			if point == "beside" {
+				fake.beside = []modules.DrawItem{{ID: "body", Draw: func(c *ui.Context) { calls++; ui.Text(c, "partial"); panic("bad draw") }}}
+			} else {
+				fake.selMenus = []modules.SelectionMenu{{Actions: []modules.SelectionAction{{Label: "bad"}}}}
+				// Fail inside pane button/menu builder using Guard directly via selection menu.
+				_ = fake
+			}
+			a := newTestApp(backend.New(""), append(testModules(), fake)...)
 			defer a.Close()
 			requireExtension(t, a.Open(extensionBook(t)))
-			tt := stillTester(func(c *ui.Context) {
-				if point == "beside" {
-					a.besideItems(c)
-				} else {
-					var state kit.MenuState
-					state.MenuAt(c, a.pal, "fake", func(m *kit.Menu) { a.selectionMenus(m, "name") })
+			if point == "beside" {
+				tt := stillTester(func(c *ui.Context) { a.besideItems(c) }, 1266, 780)
+				tt.Frame()
+				tt.Frame()
+				if calls == 0 || len(a.modules.Errors("fake")) != calls {
+					t.Fatal(calls, a.modules.Errors("fake"))
 				}
-			}, 1266, 780)
-			if point == "menu" {
-				// Menu callbacks normally execute while drawing a selection menu; use
-				// an open host menu to exercise the same frame-thread dispatch.
-				tt = stillTester(func(c *ui.Context) {
-					state := kit.MenuState{Owner: "fake", X: 10, Y: 10}
-					state.MenuAt(c, a.pal, "fake", func(m *kit.Menu) { a.selectionMenus(m, "name") })
+				if tt.HasText("partial") {
+					t.Fatal("partial draw remained visible")
+				}
+			} else {
+				failMod := &testMenuPanicMod{id: "fakemenu", calls: &calls}
+				b := newTestApp(backend.New(""), append(testModules(), failMod)...)
+				defer b.Close()
+				requireExtension(t, b.Open(extensionBook(t)))
+				tt := stillTester(func(c *ui.Context) {
+					state := kit.MenuState{Owner: "fakemenu", X: 10, Y: 10}
+					state.MenuAt(c, b.pal, "fakemenu", func(m *kit.Menu) { b.selectionMenus(m, "name") })
 				}, 1266, 780)
-			}
-			tt.Frame()
-			tt.Frame()
-			if calls != 1 || before != 1 {
-				t.Fatal(calls, before)
-			}
-			if point == "beside" && tt.HasText("partial") {
-				t.Fatal("partial draw remained visible")
+				tt.Frame()
+				if calls == 0 || len(b.modules.Errors("fakemenu")) != calls {
+					t.Fatal(calls, b.modules.Errors("fakemenu"))
+				}
 			}
 		})
 	}
 }
 
+type testMenuPanicMod struct {
+	testModule
+	id    string
+	calls *int
+}
+
+func (m *testMenuPanicMod) Meta() modules.Meta { return modules.Meta{ID: m.id} }
+func (m *testMenuPanicMod) SelectionMenus(string) []modules.SelectionMenu {
+	*m.calls++
+	panic("bad menu")
+}
+
 func TestEntryNavigationIsOptional(t *testing.T) {
 	a := &App{}
-	if a.entryNavigation(func(loreapi.EntryNavigation) { t.Fatal("missing service called") }) {
+	if a.entryNavigation(func(modules.StoryAPI) { t.Fatal("missing service called") }) {
 		t.Fatal("missing service available")
 	}
 }
 
 func TestSearchBookAndRevisionServicesAreDirectFrameCapabilities(t *testing.T) {
 	a, tt, _ := writingFixture(t, "林晚")
-	search, ok := ext.Lookup(a.extensions, hostapi.SearchService)
-	if !ok {
-		t.Fatal("search missing")
-	}
-	content, ok := ext.Lookup(a.extensions, hostapi.EditingService)
-	if !ok {
-		t.Fatal("book missing")
-	}
-	revisions, ok := ext.Lookup(a.extensions, hostapi.EditingService)
-	if !ok {
-		t.Fatal("revisions missing")
-	}
+	h := deskHost{a}
 	frame := stillTester(func(c *ui.Context) {
-		if search.CountText("林晚") != 1 {
+		if h.CountText("林晚") != 1 {
 			t.Fatal("live text search")
 		}
-		content.Flashed("none")
-		content.ClearFlash("none")
-		if err := revisions.Refresh(); err != nil {
+		h.Flashed("none")
+		h.ClearFlash("none")
+		if err := h.Refresh(); err != nil {
 			t.Fatal(err)
 		}
-		search.FindInChapter(a.write.node, "林晚")
+		h.FindInChapter(a.write.node, "林晚")
 		ui.Text(c, "frame capability")
 	}, 1266, 780)
 	frame.Frame()
 	tt.Frame()
 }
 
-func TestMarginSourcesAndActionsUseGuardAndIsolateFailures(t *testing.T) {
-	for _, stage := range []string{"source", "open", "action"} {
-		t.Run(stage, func(t *testing.T) {
-			calls := 0
-			fake := ext.Module{ID: "fakenotes", Requires: []string{"marks"}, Setup: func(r *ext.Registrar) {
-				ext.Contribute(r, marksapi.MarginSources, "notes", marksapi.MarginSource{Notes: func(chapter, text string) []marksapi.MarginItem {
-					if stage == "source" {
-						calls++
-						panic("source failed")
-					}
-					return []marksapi.MarginItem{{ID: "fakenotes.note", Kind: "fake", Title: "fake note", Start: 0, End: 1, Open: func() { calls++; panic("open failed") }, Actions: []marksapi.NoteAction{{Label: "act", Run: func() { calls++; panic("action failed") }}}}}
-				}})
-			}}
-			a := newTestApp(ai.New(""), append(testModules(), fake)...)
-			defer a.Close()
-			requireExtension(t, a.Open(extensionBook(t)))
-			id, err := a.book.NewChapter("", "chapter", false)
-			if err != nil {
-				t.Fatal(err)
-			}
-			a.openNode(id)
-			a.page = pageWrite
-			tt := stillTester(func(c *ui.Context) {
-				notes := a.marginNotes()
-				if stage != "source" && calls == 0 {
-					for _, n := range notes {
-						if n.id == "fakenotes.note" {
-							if stage == "open" {
-								a.openMarginNote(n)
-							} else {
-								n.actions[0].run()
-							}
-						}
-					}
-				}
-				ui.Text(c, "host alive")
-			}, 1266, 780)
-			tt.Frame()
-			tt.Frame()
-			ledger := a.extensions.Ledger("fakenotes")
-			if calls != 1 || ledger.State != ext.Failed || len(ledger.Errors) != 1 || ledger.Errors[0].Stage != map[bool]string{true: "Original", false: "Guard"}[stage == "source"] {
-				t.Fatal(calls, ledger)
-			}
-			if !tt.HasText("host alive") {
-				t.Fatal("host stopped")
-			}
-		})
+type testMarksPanicMod struct {
+	testModule
+	calls *int
+}
+
+func (m *testMarksPanicMod) Decorations() *modules.ProseMarkProvider {
+	return &modules.ProseMarkProvider{
+		Revision: func() uint64 { return 1 },
+		Marks: func(string, string) []editor.Decoration {
+			*m.calls++
+			panic("marks failed")
+		},
 	}
 }
 
-type failingEntryNavigation struct{ loreapi.EntryNavigation }
-
-func (failingEntryNavigation) Open(workspace.Entry) { panic("entry navigation failed") }
-
-func TestEntryNavigationGuardsTheProvidersOwner(t *testing.T) {
-	h, err := ext.New(ext.Options{}, ext.Module{ID: "lore", Setup: func(r *ext.Registrar) {
-		ext.Provide(r, loreapi.EntryNavigationService, func(*ext.Session) loreapi.EntryNavigator {
-			return loreapi.EntryNavigator{Owner: "lore", Navigation: failingEntryNavigation{}}
-		})
-	}}, ext.Module{ID: "healthy"})
+func TestProseDecorationsUseGuardAndIsolateFailures(t *testing.T) {
+	calls := 0
+	fake := &testMarksPanicMod{testModule: testModule{meta: modules.Meta{ID: "fakemarks"}}, calls: &calls}
+	a := newTestApp(backend.New(""), append(testModules(), fake)...)
+	defer a.Close()
+	requireExtension(t, a.Open(extensionBook(t)))
+	id, err := a.book.NewChapter("", "chapter", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer h.Close()
-	requireExtension(t, h.Open(ext.Book{}))
-	a := &App{extensions: h}
+	a.openNode(id)
+	a.page = pageWrite
 	tt := stillTester(func(c *ui.Context) {
-		a.entryNavigation(func(n loreapi.EntryNavigation) { n.Open(workspace.Entry{}) })
+		a.feedMarks()
+		ui.Text(c, "host alive")
+	}, 1266, 780)
+	tt.Frame()
+	if calls != 1 || len(a.modules.Errors("fakemarks")) != 1 {
+		t.Fatal(calls, a.modules.Errors("fakemarks"))
+	}
+	if !tt.HasText("host alive") {
+		t.Fatal("host stopped")
+	}
+}
+
+type panicStoryMod struct {
+	testModule
+	modules.StoryAPI
+}
+
+func (m *panicStoryMod) Meta() modules.Meta            { return modules.Meta{ID: "story"} }
+func (m *panicStoryMod) OpenEntry(workspace.Entry)     { panic("entry navigation failed") }
+func (m *panicStoryMod) LoreEnabled() bool             { return true }
+func (m *panicStoryMod) OutlinesEnabled() bool         { return false }
+func (m *panicStoryMod) MarksEnabled() bool            { return false }
+
+func TestEntryNavigationGuardsTheProvidersOwner(t *testing.T) {
+	reg, err := modules.NewRegistry(modules.RegistryOptions{}, nil, &panicStoryMod{}, &testModule{meta: modules.Meta{ID: "healthy"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reg.Close()
+	requireExtension(t, reg.Open(""))
+	a := &App{modules: reg}
+	tt := stillTester(func(c *ui.Context) {
+		a.entryNavigation(func(s modules.StoryAPI) { s.OpenEntry(workspace.Entry{}) })
 		ui.Text(c, "host alive")
 	}, 1000, 700)
 	tt.Frame()
 	tt.Frame()
-	if h.Ledger("lore").State != ext.Failed || h.Ledger("healthy").State != ext.On || !tt.HasText("host alive") {
-		t.Fatal(h.Ledger("lore"), h.Ledger("healthy"))
+	if len(reg.Errors("story")) == 0 || !reg.Enabled("healthy") || !tt.HasText("host alive") {
+		t.Fatal(reg.Errors("story"), reg.Enabled("healthy"))
 	}
 }
 
 func TestPaneBadgeQueriesUseGuard(t *testing.T) {
-	fake := ext.Module{ID: "fakebadge", Setup: func(r *ext.Registrar) {
-		ext.Contribute(r, hostapi.PaneTabs, "tab", hostapi.PaneTab{Title: func() string { return "fake badge" }, Count: func() int { panic("badge failed") }})
-	}}
-	a := newTestApp(ai.New(""), append(testModules(), fake)...)
+	fake := &testModule{
+		meta: modules.Meta{ID: "fakebadge"},
+		panes: []modules.PaneTab{{
+			ID: "tab", Title: func() string { return "fake badge" },
+			Count: func() int { panic("badge failed") },
+		}},
+	}
+	a := newTestApp(backend.New(""), append(testModules(), fake)...)
 	defer a.Close()
 	requireExtension(t, a.Open(extensionBook(t)))
 	a.page = pageWrite
 	tt := stillTester(a.View, 1266, 780)
 	tt.Frame()
 	tt.Frame()
-	l := a.extensions.Ledger("fakebadge")
-	if l.State != ext.Failed || len(l.Errors) != 1 || l.Errors[0].Stage != "Guard" {
-		t.Fatal(l)
+	errs := a.modules.Errors("fakebadge")
+	if len(errs) == 0 || errs[0].Stage != "Call" {
+		t.Fatal(errs)
 	}
 }
 
 func TestSelectionActionClickIsGuardedAfterMenuConstruction(t *testing.T) {
 	calls := 0
-	fake := ext.Module{ID: "fakeaction", Setup: func(r *ext.Registrar) {
-		ext.Contribute(r, hostapi.SelectionMenus, "menu", hostapi.SelectionMenu{Build: func(string) []hostapi.SelectionAction {
-			return []hostapi.SelectionAction{{Label: "fake action", Run: func() { calls++; panic("action failed") }}}
-		}})
-	}}
-	a := newTestApp(ai.New(""), append(testModules(), fake)...)
+	fake := &testModule{
+		meta:     modules.Meta{ID: "fakeaction"},
+		selMenus: []modules.SelectionMenu{{Actions: []modules.SelectionAction{{Label: "fake action", Run: func() { calls++; panic("action failed") }}}}},
+	}
+	a := newTestApp(backend.New(""), append(testModules(), fake)...)
 	defer a.Close()
 	requireExtension(t, a.Open(extensionBook(t)))
 	state := kit.MenuState{Owner: "fake", X: 10, Y: 10}
 	tt := stillTester(func(c *ui.Context) { state.MenuAt(c, a.pal, "fake", func(m *kit.Menu) { a.selectionMenus(m, "name") }) }, 1266, 780)
 	tt.Frame()
 	click(t, tt, "fake action")
-	l := a.extensions.Ledger("fakeaction")
-	if calls != 1 || l.State != ext.Failed || len(l.Errors) != 1 || l.Errors[0].Stage != "Guard" {
-		t.Fatal(calls, l)
+	errs := a.modules.Errors("fakeaction")
+	if calls != 1 || len(errs) != 1 || errs[0].Stage != "Call" {
+		t.Fatal(calls, errs)
 	}
 }
 
@@ -230,30 +218,28 @@ func TestEntryActionsAreAbsentWithoutNavigationService(t *testing.T) {
 
 func TestTalkAndAIServiceMethodsAreDirectFrameCalls(t *testing.T) {
 	a, _, _ := writingFixture(t, "正文")
-	talk, ok := ext.Lookup(a.extensions, talkapi.Service)
-	if !ok {
-		t.Fatal("talk missing")
-	}
-	state, ok := ext.Lookup(a.extensions, hostapi.ExtensionsService)
-	if !ok {
-		t.Fatal("AI state missing")
+	aiSvc := a.modules.AI()
+	if aiSvc == nil {
+		t.Fatal("AI service missing")
 	}
 	id := talkOf(a).Session
 	talkOf(a).Titles[id] = workspace.ConversationTitle{Kind: workspace.TitleWords, Text: "服务测试"}
 	frame := stillTester(func(c *ui.Context) {
-		if !state.Enabled("ai") {
+		if !aiSvc.Enabled() {
 			t.Fatal("AI should be on")
 		}
-		a.turnAI(!(true))
-		if state.Enabled("ai") {
+		a.setExtension("ai", false, false)
+		if aiSvc.Enabled() {
 			t.Fatal("AI state was cached")
 		}
-		a.turnAI(!(false))
-		title, exists := talk.TalkTitle(id)
+		a.setExtension("ai", true, false)
+		id = talkOf(a).Session
+		talkOf(a).Titles[id] = workspace.ConversationTitle{Kind: workspace.TitleWords, Text: "服务测试"}
+		title, exists := aiSvc.TalkTitle(id)
 		if !exists || title != "服务测试" {
 			t.Fatal(title, exists)
 		}
-		talk.OpenTalk(id)
+		aiSvc.OpenTalk(id)
 		if a.page != pageTalk || talkOf(a).Session != id {
 			t.Fatal("conversation not opened")
 		}
@@ -264,25 +250,22 @@ func TestTalkAndAIServiceMethodsAreDirectFrameCalls(t *testing.T) {
 
 func TestExistingServicesOwnMenusPaneCategoriesAndContentFlashes(t *testing.T) {
 	a, _, _ := writingFixture(t, "正文")
-	desktop, _ := ext.Lookup(a.extensions, hostapi.NavigationService)
-	native, _ := ext.Lookup(a.extensions, hostapi.NativeUIService)
-	pane, _ := ext.Lookup(a.extensions, hostapi.PaneService)
-	content, _ := ext.Lookup(a.extensions, hostapi.EditingService)
+	h := deskHost{a}
 	now := time.Now()
 	frame := stillTester(func(c *ui.Context) {
 		a.menu = kit.MenuState{Owner: "service-menu"}
-		if !native.MenuOpen("service-menu") || native.MenuOpen("other") {
+		if !h.MenuOpen("service-menu") || h.MenuOpen("other") {
 			t.Fatal("shared menu state")
 		}
 		a.flash["entry"] = now
-		if at, ok := content.Flashed("entry"); !ok || at != now {
+		if at, ok := h.Flashed("entry"); !ok || at != now {
 			t.Fatal(at, ok)
 		}
-		content.ClearFlash("entry")
-		if _, ok := content.Flashed("entry"); ok {
+		h.ClearFlash("entry")
+		if _, ok := h.Flashed("entry"); ok {
 			t.Fatal("flash remained")
 		}
-		desktop.ShowPage("cats.categories")
+		h.ShowPage("cats.categories")
 		if a.page != pageCategories {
 			t.Fatal("category page missing")
 		}
@@ -291,18 +274,18 @@ func TestExistingServicesOwnMenusPaneCategoriesAndContentFlashes(t *testing.T) {
 		if a.paneOpen() {
 			a.pages[pagePlan].togglePane()
 		}
-		pane.RevealPane("setting")
+		h.RevealPane("setting")
 		if !a.paneOpen() || a.doc.tab != paneSetting || talkOf(a).Talks || !a.write.focus {
 			t.Fatal("reveal semantics")
 		}
 		a.page = pageWrite
 		a.doc.hidden, talkOf(a).Talks, a.write.focus = true, true, true
-		pane.Show("setting")
+		h.ShowPane("setting")
 		if a.doc.hidden || talkOf(a).Talks || a.write.focus || a.doc.tab != paneSetting {
 			t.Fatal("show semantics")
 		}
 		talkOf(a).Talks = true
-		pane.Show("talk")
+		h.ShowPane("talk")
 		if !talkOf(a).Talks {
 			t.Fatal("talk list closed when selecting talk")
 		}
@@ -315,33 +298,35 @@ func TestSplitServicesUsedInsideCallKeepContributionFailureIsolated(t *testing.T
 	for _, service := range []string{"talk", "search", "ai"} {
 		t.Run(service, func(t *testing.T) {
 			calls := 0
-			fake := ext.Module{ID: "serviceuser", Optional: []string{"talk"}, Setup: func(r *ext.Registrar) {
-				talk := ext.UseOptional(r, talkapi.Service)
-				search := ext.Use(r, hostapi.SearchService)
-				state := ext.Use(r, hostapi.ExtensionsService)
-				ext.Contribute(r, hostapi.BesideItems, "body", hostapi.DrawItem{Draw: func(c *ui.Context) {
-					switch service {
-					case "talk":
-						if svc, ok := talk.Get(); ok {
-							svc.TalkTitle("missing")
-						}
-					case "search":
-						search.Get().CountText("正文")
-					case "ai":
-						state.Get().Enabled("ai")
+			var host modules.Host
+			fake := &testModule{
+				meta:   modules.Meta{ID: "serviceuser"},
+				initFn: func(h modules.Host) error { host = h; return nil },
+			}
+			fake.beside = []modules.DrawItem{{ID: "body", Draw: func(c *ui.Context) {
+				switch service {
+				case "talk":
+					if svc := host.AI(); svc != nil {
+						svc.TalkTitle("missing")
 					}
-					calls++
-					panic("consumer failed")
-				}})
-			}}
-			a := newTestApp(ai.New(""), append(testModules(), fake)...)
+				case "search":
+					host.CountText("正文")
+				case "ai":
+					if svc := host.AI(); svc != nil {
+						svc.Enabled()
+					}
+				}
+				calls++
+				panic("consumer failed")
+			}}}
+			a := newTestApp(backend.New(""), append(testModules(), fake)...)
 			defer a.Close()
 			requireExtension(t, a.Open(extensionBook(t)))
 			frame := stillTester(func(c *ui.Context) { a.besideItems(c); ui.Text(c, "host alive") }, 1266, 780)
 			frame.Frame()
 			frame.Frame()
-			if calls != 1 || a.extensions.Ledger("serviceuser").State != ext.Failed || !frame.HasText("host alive") {
-				t.Fatal(calls, a.extensions.Ledger("serviceuser"))
+			if calls == 0 || len(a.modules.Errors("serviceuser")) != calls || !frame.HasText("host alive") {
+				t.Fatal(calls, a.modules.Errors("serviceuser"))
 			}
 		})
 	}

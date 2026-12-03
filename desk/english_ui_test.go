@@ -7,12 +7,12 @@ import (
 	"strings"
 	"testing"
 	"unicode"
-	"writer/ext/backup/backuptext"
+	"writer/modules/backup/backuptext"
 
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 	"writer/desk/kit"
-	"writer/ext/backup"
+	"writer/modules/backup"
 	"writer/locales"
 	"writer/workspace"
 )
@@ -72,7 +72,7 @@ func TestEnglishInterfaceDrawsNoHan(t *testing.T) {
 	Library = func() string { return filepath.Join(root, "library") }
 	t.Cleanup(func() { Library = was })
 	a := newApp(filepath.Join(root, "ai.json"))
-	t.Cleanup(func() { a.Close(); delete(controllers, a) })
+	t.Cleanup(func() { a.Close() })
 	tt := stillTester(a.View, 1266, 780)
 	check := func(state string) {
 		t.Helper()

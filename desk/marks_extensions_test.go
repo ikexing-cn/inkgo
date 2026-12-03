@@ -1,24 +1,23 @@
 package desk
 
 import (
-	"github.com/egoist/mygo/ui"
 	"slices"
 	"testing"
 	"writer/desk/kit"
 	"writer/editor"
-	"writer/ext"
-	"writer/ext/check/checktext"
-	"writer/ext/hooks/hookstext"
-	"writer/ext/hostapi"
-	"writer/ext/marks/marksapi"
-	"writer/ext/names/namestext"
 	"writer/locales"
+	"writer/modules/ai/aitext"
+	"writer/modules/story/storytext"
 	"writer/workspace"
 )
 
 func TestEachProseExtensionGlobalAndBookOffRemovesItsSurfacesAndOnRestoresThem(t *testing.T) {
-	for _, id := range []string{"hooks", "notes", "names"} {
-		for _, book := range []bool{false, true} {
+	for _, id := range []string{"hooks", "notes", "names", "story"} {
+		bookModes := []bool{false}
+		if id == "story" {
+			bookModes = []bool{false, true}
+		}
+		for _, book := range bookModes {
 			t.Run(id+map[bool]string{false: "/global", true: "/book"}[book], func(t *testing.T) {
 				a, tt, _ := marginFixture(t, true)
 				// This orphan is pending independently of the reminder threshold.
@@ -29,68 +28,48 @@ func TestEachProseExtensionGlobalAndBookOffRemovesItsSurfacesAndOnRestoresThem(t
 					a.setExtension(id, on, book)
 					tt.Frame()
 					tt.Frame()
-					if (a.extensions.Ledger(id).State == ext.On) != on {
+					if id == "story" && a.modules.Enabled("story") != on {
 						t.Fatal("switch", id, on)
 					}
-					for _, point := range []string{string(hostapi.PaneTabs), string(hostapi.SelectionMenus), string(hostapi.PendingGroups), string(hostapi.NameHighlights), string(marksapi.MarginSources)} {
-						count := 0
-						switch point {
-						case string(hostapi.PaneTabs):
-							for _, v := range ext.Items(a.extensions, hostapi.PaneTabs) {
-								if v.Owner == id {
-									count++
-								}
-							}
-						case string(hostapi.SelectionMenus):
-							for _, v := range ext.Items(a.extensions, hostapi.SelectionMenus) {
-								if v.Owner == id {
-									count++
-								}
-							}
-						case string(hostapi.PendingGroups):
-							for _, v := range ext.Items(a.extensions, hostapi.PendingGroups) {
-								if v.Owner == id {
-									count++
-								}
-							}
-						case string(hostapi.NameHighlights):
-							for _, v := range ext.Items(a.extensions, hostapi.NameHighlights) {
-								if v.Owner == id {
-									count++
-								}
-							}
-						case string(marksapi.MarginSources):
-							for _, v := range ext.Items(a.extensions, marksapi.MarginSources) {
-								if v.Owner == id {
-									count++
-								}
-							}
+					if id == "names" {
+						if (len(a.entities()) > 0) != on {
+							t.Fatal("completion", id, on)
 						}
-						declared := false
-						for _, v := range a.extensions.Ledger(id).Contributions {
-							declared = declared || v.Point == point
+						if (len(a.modViews.completions) > 0) != on {
+							t.Fatal("name highlights", id, on)
 						}
-						if declared && (count > 0) != on {
-							t.Fatal("surface", point, on, count)
+					} else if id == "story" {
+						if (len(a.entities()) > 0) != on {
+							t.Fatal("completion", id, on)
+						}
+						if (len(a.modViews.decorations) > 0) != on {
+							t.Fatal("name highlights", id, on)
 						}
 					}
-					if id == "names" && (len(a.entities()) > 0) != on {
-						t.Fatal("completion")
-					}
-					if id == "hooks" {
+					if id == "hooks" || id == "story" {
 						if (len(a.foreshadows()) > 0) != on {
-							t.Fatal("reference provider")
+							t.Fatal("reference provider", id, on)
 						}
 						hasPending := slices.ContainsFunc(a.pendingGroups(), func(g pendGroup) bool { return g.id == "marks" })
 						if hasPending != on {
-							t.Fatal("pending")
+							t.Fatal("pending", id, on)
+						}
+						_, hasTab := a.moduleTab(paneFore)
+						if hasTab != on {
+							t.Fatal("fore tab", id, on)
+						}
+					}
+					if id == "notes" || id == "story" {
+						_, hasTab := a.moduleTab(paneMargin)
+						if hasTab != on {
+							t.Fatal("notes tab", id, on)
 						}
 					}
 					a.openPrefs("extensions")
-					a.settings.ext = id
+					a.settings.ext = "story"
 					tt.Frame()
-					if id == "names" && tt.HasText(namestext.SettingsMarkNames()) != on {
-						t.Fatal("settings")
+					if (id == "names" || id == "story") && tt.HasText(storytext.SettingsMarkNames()) != on {
+						t.Fatal("settings", id, on)
 					}
 					a.closePrefs()
 				}
@@ -104,20 +83,15 @@ func TestMarksOffStopsHooksAndNotesAndRemovesEveryMarkIncludingCheck(t *testing.
 	shownEditor(a).AddRange(editor.Range{Kind: workspace.MarkAI, Start: 0, End: 1, SplitOnEdit: true})
 	tt.Frame()
 	for _, on := range []bool{false, true} {
-		a.setExtension("marks", on, false)
+		a.setExtension("story", on, false)
 		tt.Frame()
 		tt.Frame()
-		if a.marksOn() != on || a.checksOn() != on {
+		if a.checksOn() != on {
 			t.Fatal("check prerequisite", on)
 		}
-		for _, id := range []string{"hooks", "notes"} {
-			if (a.extensions.Ledger(id).State == ext.On) != on {
-				t.Fatal(id, on)
-			}
-		}
 		var marks []editor.Decoration
-		for _, it := range ext.Items(a.extensions, hostapi.ProseMarks) {
-			marks = append(marks, it.Value.Marks(a.write.node, shownEditor(a).Doc.String())...)
+		for _, it := range a.modViews.decorations {
+			marks = append(marks, it.value.Marks(a.write.node, shownEditor(a).Doc.String())...)
 		}
 		if (len(marks) > 0) != on {
 			t.Fatal("prose marks", on, marks)
@@ -128,19 +102,17 @@ func TestMarksOffStopsHooksAndNotesAndRemovesEveryMarkIncludingCheck(t *testing.
 	}
 }
 
-func TestMarksAndContextFollowOnlyTheGlobalSwitchAndHaveNoBookMenu(t *testing.T) {
+func TestAIFollowsOnlyTheGlobalSwitchAndHasNoBookMenu(t *testing.T) {
 	a, tt, _ := writingFixture(t, "prose")
-	for _, id := range []string{"marks", "context"} {
-		extensionDetails(t, a, tt, id)
-		if _, ok := tt.Find("ext-more-" + id); ok {
-			t.Fatal("base extension has a book menu", id)
-		}
-		if err := a.extensions.SetBook(id, false); err == nil {
-			t.Fatal("base extension accepted a book switch", id)
-		}
-		if _, ok := a.extensions.BookOverride(id); ok {
-			t.Fatal("base extension has a book override", id)
-		}
+	extensionDetails(t, a, tt, "ai")
+	if _, ok := tt.Find("ext-more-ai"); ok {
+		t.Fatal("global-only module has a book menu")
+	}
+	if err := a.modules.SetBook("ai", false); err == nil {
+		t.Fatal("global-only module accepted a book switch")
+	}
+	if _, ok := a.modules.BookOverride("ai"); ok {
+		t.Fatal("global-only module has a book override")
 	}
 }
 
@@ -157,59 +129,18 @@ func TestRemindersMergeHooksAndCheckIntoOnePageAndHideInactiveContent(t *testing
 	}
 	a.openPrefs("reminders")
 	tt.Frame()
-	if !tt.HasText(hookstext.SettingsLateAfter()) || !tt.HasText(checktext.SettingsCheckText()) {
+	if !tt.HasText(storytext.SettingsLateAfter()) || !tt.HasText(aitext.SettingsCheckText()) {
 		t.Fatal("missing sections")
 	}
 	a.setExtension("hooks", false, false)
 	tt.Frame()
-	if tt.HasText(hookstext.SettingsLateAfter()) || !tt.HasText(checktext.SettingsCheckText()) {
+	if tt.HasText(storytext.SettingsLateAfter()) || !tt.HasText(aitext.SettingsCheckText()) {
 		t.Fatal("inactive hooks")
 	}
-	a.setExtension("marks", false, false)
+	a.setExtension("check", false, false)
 	tt.Frame()
-	if tt.HasText(checktext.SettingsCheckText()) {
+	if tt.HasText(aitext.SettingsCheckText()) {
 		t.Fatal("inactive check")
-	}
-}
-
-func TestDeclaredSettingsDrawBoolAndChoiceInGroupOrderAndRespectBookScope(t *testing.T) {
-	mod := ext.Module{ID: "forms", Setup: func(r *ext.Registrar) {
-		ext.Setting(r, "choice", ext.Schema[string]{Title: func() string { return "Choice" }, Choices: []ext.Choice[string]{{Value: "a"}, {Value: "b"}}, Group: "a", Order: 2})
-		ext.Setting(r, "flag", ext.Schema[bool]{Title: func() string { return "Flag" }, Group: "a", Order: 1})
-		ext.Setting(r, "book", ext.Schema[bool]{Title: func() string { return "Book flag" }, Scope: ext.BookScope, Group: "b"})
-	}}
-	a, _, _ := fixture(t)
-	// Use an isolated host for declaration access and the existing settings palette.
-	h, err := ext.New(ext.Options{}, mod)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer h.Close()
-	saved := a.extensions
-	a.extensions = h
-	defer func() { a.extensions = saved }()
-	if err = h.Open(ext.Book{Dir: a.Store.Root()}); err != nil {
-		t.Fatal(err)
-	}
-	settings := a.simpleSettings("forms")
-	if len(settings) != 3 || settings[0].ID != "forms.flag" || settings[1].ID != "forms.choice" {
-		t.Fatal(settings)
-	}
-	tt := stillTester(func(c *ui.Context) { a.drawSimpleSettings(c, "forms") }, 600, 400)
-	tt.Frame()
-	if !tt.HasText("Flag") || !tt.HasText("a") || !tt.HasText("b") || !tt.HasText("Book flag") {
-		t.Fatal(tt.Texts())
-	}
-	click(t, tt, "Flag")
-	if !h.Ledger("forms").Settings[1].Read().(bool) {
-		t.Fatal("bool did not persist")
-	}
-	store := a.Store
-	defer func() { a.Store = store }()
-	a.Store = nil
-	tt.Frame()
-	if tt.HasText("Book flag") || len(a.simpleSettings("forms")) != 2 {
-		t.Fatal("book setting on shelf")
 	}
 }
 

@@ -4,11 +4,11 @@ import (
 	"strings"
 	"testing"
 	"unicode"
-	"writer/ext/backup/backuptext"
+	"writer/modules/backup/backuptext"
 
 	"github.com/egoist/mygo/i18n"
 	"writer/desk/book"
-	"writer/ext/backup"
+	"writer/modules/backup"
 	"writer/locales"
 	"writer/shelf"
 	"writer/workspace"

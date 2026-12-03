@@ -3,36 +3,34 @@ package desk
 import (
 	"context"
 	"sync/atomic"
+
 	"writer/editor"
-	"writer/ext"
-	"writer/ext/hostapi"
+	"writer/modules"
 )
 
 type predictionFeed struct {
-	value    atomic.Pointer[hostapi.Prediction]
+	value    atomic.Pointer[modules.PredictionProvider]
 	revision uint64
 }
+
 type chapterPrediction struct {
 	feed    *predictionFeed
 	chapter string
 }
 
 func (p chapterPrediction) Suggest(ctx context.Context, before string) (string, error) {
-	if v := p.feed.value.Load(); v != nil {
+	if v := p.feed.value.Load(); v != nil && v.Predictor != nil {
 		return v.Predictor(p.chapter).Suggest(ctx, before)
 	}
 	return "", nil
 }
+
 func (a *App) feedPrediction() {
-	revision := a.extensions.Changes()
+	a.syncModules()
+	revision := a.modViews.version
 	if revision != a.prediction.revision {
 		a.prediction.revision = revision
-		items := ext.Items(a.extensions, hostapi.Predictions)
-		var value *hostapi.Prediction
-		if len(items) > 0 {
-			value = &items[0].Value
-		}
-		a.prediction.value.Store(value)
+		a.prediction.value.Store(a.modViews.prediction)
 	}
 	value := a.prediction.value.Load()
 	for _, chapter := range a.write.open {
@@ -43,14 +41,14 @@ func (a *App) feedPrediction() {
 		if ed.GhostDisabled() != (value == nil) {
 			ed.SetGhostDisabled(value == nil)
 		}
-		if value != nil {
+		if value != nil && value.OnDemand != nil {
 			ed.SetGhostOnDemand(value.OnDemand())
 		}
 	}
 }
 
 func (a *App) predictionNote() string {
-	if v := a.prediction.value.Load(); v != nil {
+	if v := a.prediction.value.Load(); v != nil && v.Note != nil {
 		return v.Note()
 	}
 	return ""

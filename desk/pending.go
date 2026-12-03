@@ -61,21 +61,21 @@ func (a *App) pendingKey() pendingKey {
 	if w.cur().ed != nil {
 		doc = w.cur().ed.Doc.Version()
 	}
-	b := a.extensionPendingKey()
+	b := a.modulePendingKey()
 	return pendingKey{i18n.Locale(), a.book, a.book.Version(), w.cur().ed, doc, w.node, w.cur().ed != nil && w.node != "" && a.page == pageWrite,
 		a.aiOn(), 0, w.ignoredVer, b, a.pal}
 }
 
 // pendingGroups gathers what is pending and not ignored, by kind: what the
 // checks against the setting found, the foreshadowings lost or waiting too long, the open chapter's as it is
-// being written, and extension groups.
+// being written, and module groups.
 func (a *App) pendingGroups() []pendGroup {
 	return a.write.pending.get(a.pendingKey(), a.buildPendingGroups)
 }
 
 func (a *App) buildPendingGroups() []pendGroup {
 	var groups []pendGroup
-	groups = append(groups, a.extensionPendingGroups()...)
+	groups = append(groups, a.modulePendingGroups()...)
 	return groups
 }
 

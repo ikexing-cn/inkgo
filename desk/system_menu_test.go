@@ -31,9 +31,9 @@ func TestSystemMenuStructureAndState(t *testing.T) {
 	rows := a.SystemMenu()
 	want := [][]string{
 		{"about", "app-settings-separator", "settings", "app-hide-separator", "hide", "hide-others", "app-quit-separator", "quit"},
-		{"new-chapter", "new-folder", "file-save-separator", "save", "snaps.open", "export.open", "file-organize-separator", "cats.open", "trash.open"},
-		{"undo", "redo", "edit-find-separator", "find.find", "rename", "edit-ai-separator", "continue", "draft"},
-		{"side", "pane", "focus.focus", "phone.open", "view-zoom-separator", "zoom-label", "zoom-in", "zoom-out", "zoom-reset", "view-look-separator", "look-label", "look-system", "look-light", "look-dark"},
+		{"new-chapter", "new-folder", "file-save-separator", "save", "snaps.open", "export", "file-organize-separator", "categories", "trash"},
+		{"undo", "redo", "edit-find-separator", "find", "rename", "edit-ai-separator", "continue", "draft"},
+		{"side", "pane", "focus", "phone.open", "view-zoom-separator", "zoom-label", "zoom-in", "zoom-out", "zoom-reset", "view-look-separator", "look-label", "look-system", "look-light", "look-dark"},
 		{"minimize", "window-zoom", "window-front-separator", "front"}, {"shortcuts"},
 	}
 	for i, id := range []string{"app", "file", "edit", "view", "window", "help"} {
@@ -54,7 +54,7 @@ func TestSystemMenuStructureAndState(t *testing.T) {
 			t.Fatal(id, all[id])
 		}
 	}
-	for _, entry := range systemCommands {
+	for _, entry := range systemCommandRows() {
 		if all[entry.id].Enabled != entry.cmd.available(a) || all[entry.id].Accelerator != systemAccelerator(entry.cmd) {
 			t.Fatal(entry.id)
 		}

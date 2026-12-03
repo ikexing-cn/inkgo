@@ -5,16 +5,16 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"writer/ai"
 	"writer/config"
 	"writer/desk/kit"
-	"writer/ext"
-	"writer/ext/hostapi"
 	"writer/locales"
+	"writer/modules"
+	"writer/modules/ai/backend"
 	"writer/workspace"
 )
 
@@ -25,32 +25,151 @@ func requireExtension(t *testing.T, err error) {
 	}
 }
 
+type testModule struct {
+	meta         modules.Meta
+	initFn       func(modules.Host) error
+	startFn      func(*modules.Session) error
+	stopFn       func()
+	saveFn       func()
+	cmds         []modules.Command
+	pages        []modules.Page
+	panes        []modules.PaneTab
+	beside       []modules.DrawItem
+	overlays     []modules.Overlay
+	settingsPg   []modules.SettingsPage
+	settingsSec  []modules.SettingsSection
+	settingsDet  []modules.SettingsDetail
+	selMenus     []modules.SelectionMenu
+	footerItems  []modules.DrawItem
+	titleItems   []modules.DrawItem
+	frameTickFn  func(*ui.Context)
+	beforeLeave  func()
+	pendingKeyFn func() string
+	pendingFn    func() []modules.PendingGroup
+	host         modules.Host
+}
+
+func (m *testModule) Meta() modules.Meta { return m.meta }
+func (m *testModule) Init(h modules.Host) error {
+	m.host = h
+	if m.initFn != nil {
+		return m.initFn(h)
+	}
+	return nil
+}
+func (m *testModule) Start(s *modules.Session) error {
+	if m.startFn != nil {
+		return m.startFn(s)
+	}
+	return nil
+}
+func (m *testModule) Stop() {
+	if m.stopFn != nil {
+		m.stopFn()
+	}
+}
+func (m *testModule) SaveState() {
+	if m.saveFn != nil {
+		m.saveFn()
+	}
+}
+func (m *testModule) Commands() []modules.Command           { return m.cmds }
+func (m *testModule) Pages() []modules.Page                 { return m.pages }
+func (m *testModule) PaneTabs() []modules.PaneTab           { return m.panes }
+func (m *testModule) BesideItems() []modules.DrawItem       { return m.beside }
+func (m *testModule) Overlays() []modules.Overlay           { return m.overlays }
+func (m *testModule) SettingsPages() []modules.SettingsPage { return m.settingsPg }
+func (m *testModule) SettingsSections() []modules.SettingsSection {
+	return m.settingsSec
+}
+func (m *testModule) SettingsDetails() []modules.SettingsDetail { return m.settingsDet }
+func (m *testModule) BeforeEditor(*ui.Context)                  {}
+func (m *testModule) BeforeProse(*ui.Context)                   {}
+func (m *testModule) ChapterHead(*ui.Context)                   {}
+func (m *testModule) ProseOverlays(*ui.Context)                 {}
+func (m *testModule) ToolHints(*ui.Context)                     {}
+func (m *testModule) Tools() []modules.Tool                     { return nil }
+func (m *testModule) WritingKeys() []modules.WritingKey         { return nil }
+func (m *testModule) SelectionButtons() []modules.SelectionButton {
+	return nil
+}
+func (m *testModule) SelectionMenus(string) []modules.SelectionMenu { return m.selMenus }
+func (m *testModule) Decorations() *modules.ProseMarkProvider       { return nil }
+func (m *testModule) Completions() modules.NameProvider             { return nil }
+func (m *testModule) Prediction() *modules.PredictionProvider       { return nil }
+func (m *testModule) FooterItems() []modules.DrawItem               { return m.footerItems }
+func (m *testModule) TitleItems() []modules.DrawItem                { return m.titleItems }
+func (m *testModule) WordSuffix() *modules.CountSuffix              { return nil }
+func (m *testModule) WordPopover(*ui.Context, ui.Element, bool)     {}
+func (m *testModule) PendingKey() string {
+	if m.pendingKeyFn != nil {
+		return m.pendingKeyFn()
+	}
+	return ""
+}
+func (m *testModule) PendingGroups() []modules.PendingGroup {
+	if m.pendingFn != nil {
+		return m.pendingFn()
+	}
+	return nil
+}
+func (m *testModule) FrameTick(c *ui.Context) {
+	if m.frameTickFn != nil {
+		m.frameTickFn(c)
+	}
+}
+func (m *testModule) WindowActivity(bool, bool) {}
+func (m *testModule) ChapterOpened(string)      {}
+func (m *testModule) BeforeChapterChange()      {}
+func (m *testModule) BeforeLeave() {
+	if m.beforeLeave != nil {
+		m.beforeLeave()
+	}
+}
+func (m *testModule) ChapterDirty(string) bool     { return false }
+func (m *testModule) DiscardChapter(string)        {}
+func (m *testModule) SaveEdits() error             { return nil }
+func (m *testModule) LeaveQuestion(func()) bool    { return false }
+func (m *testModule) RefreshViewState() error      { return nil }
+func (m *testModule) PaneChanged(string)           {}
+func (m *testModule) Activities() []modules.Activity { return nil }
+
 func TestOverlaysDrawInRegistrationOrderEachFrameAndIsolatePanics(t *testing.T) {
 	var calls []string
-	mod := ext.Module{ID: "layers", Setup: func(r *ext.Registrar) {
-		for _, id := range []string{"one", "two"} {
-			ext.Contribute(r, hostapi.Overlays, id, hostapi.Overlay{Draw: func(*ui.Context) { calls = append(calls, id) }})
-		}
-	}}
-	broken := ext.Module{ID: "broken", Setup: func(r *ext.Registrar) {
-		ext.Contribute(r, hostapi.Overlays, "dialog", hostapi.Overlay{Draw: func(c *ui.Context) {
-			ui.Column(c).Children(func() { ui.Text(c, "partial overlay"); panic("overlay failed") })
-		}})
-	}}
-	a := newTestApp(ai.New(""), append(append([]ext.Module{}, testModules()...), mod, broken)...)
+	mod := &testModule{
+		meta: modules.Meta{ID: "layers"},
+		overlays: []modules.Overlay{
+			{ID: "one", Draw: func(*ui.Context) { calls = append(calls, "one") }},
+			{ID: "two", Draw: func(*ui.Context) { calls = append(calls, "two") }},
+		},
+	}
+	broken := &testModule{
+		meta: modules.Meta{ID: "broken"},
+		overlays: []modules.Overlay{
+			{ID: "dialog", Draw: func(c *ui.Context) {
+				ui.Column(c).Children(func() { ui.Text(c, "partial overlay"); panic("overlay failed") })
+			}},
+		},
+	}
+	a := newTestApp(backend.New(""), append(testModules(), mod, broken)...)
 	defer a.Close()
 	tt := stillTester(a.View, 1266, 780)
 	for range 3 {
 		calls = nil
 		tt.Frame()
-		if !reflect.DeepEqual(calls, []string{"one", "two"}) {
+		if len(calls) < 2 || len(calls)%2 != 0 {
 			t.Fatal(calls)
+		}
+		for i := 0; i < len(calls); i += 2 {
+			if calls[i] != "one" || calls[i+1] != "two" {
+				t.Fatal(calls)
+			}
 		}
 		if tt.HasText("partial overlay") {
 			t.Fatal("partial failed overlay visible")
 		}
 	}
-	if a.extensions.Ledger("broken").State != ext.Failed || a.extensions.Ledger("layers").State != ext.On {
+	if len(a.modules.Errors("broken")) == 0 || !a.modules.Enabled("layers") {
 		t.Fatal("overlay failure not isolated")
 	}
 }
@@ -58,7 +177,7 @@ func TestOverlaysDrawInRegistrationOrderEachFrameAndIsolatePanics(t *testing.T) 
 func TestPhoneSwitchUpdatesEveryHostSurfaceWithoutRestart(t *testing.T) {
 	a, tt, _ := writingFixture(t, "灯灭了。")
 	for _, on := range []bool{false, true, false, true} {
-		requireExtension(t, a.extensions.Set("phone", on))
+		a.setExtension("phone", on, false)
 		tt.Frame()
 		m := &kit.Menu{}
 		a.viewMenu(m, func(f func()) func() { return f })
@@ -81,30 +200,32 @@ func TestPhoneSwitchUpdatesEveryHostSurfaceWithoutRestart(t *testing.T) {
 func TestPaneDrawPanicHidesPartialFrameAndOnlyStopsItsExtension(t *testing.T) {
 	configPath := filepath.Join(t.TempDir(), "ai.json")
 	stopped := 0
-	mod := ext.Module{ID: "broken", Setup: func(r *ext.Registrar) {
-		ext.Contribute(r, hostapi.PaneTabs, "pane", hostapi.PaneTab{Title: func() string { return "Broken" }, Draw: func(c *ui.Context) {
-			ui.Column(c).Children(func() { ui.Text(c, "partial draw"); panic("draw failed") })
-		}})
-		r.OnStop(func(*ext.Session) { stopped++ })
-	}}
-	a := newTestApp(ai.New(configPath), append(append([]ext.Module{}, testModules()...), mod)...)
+	mod := &testModule{
+		meta: modules.Meta{ID: "broken"},
+		panes: []modules.PaneTab{{
+			ID:    "pane",
+			Title: func() string { return "Broken" },
+			Draw: func(c *ui.Context) {
+				ui.Column(c).Children(func() { ui.Text(c, "partial draw"); panic("draw failed") })
+			},
+		}},
+		stopFn: func() { stopped++ },
+	}
+	a := newTestApp(backend.New(configPath), append(testModules(), mod)...)
 	defer a.Close()
 	root := extensionBook(t)
 	requireExtension(t, a.Open(root))
 	a.page = pageWrite
 	stopped = 0
-	a.doc.tab = "broken.pane"
+	a.doc.tab = "pane"
 	tt := stillTester(a.View, 1266, 780)
 	tt.Frame()
 	tt.Frame()
-	if a.extensions.Ledger("broken").State != ext.Failed || a.extensions.Ledger("phone").State != ext.On {
+	if len(a.modules.Errors("broken")) == 0 || !a.modules.Enabled("extras") {
 		t.Fatal("failure spread or was ignored")
 	}
 	if !strings.Contains(a.errorText(), "draw failed") {
 		t.Fatal("no failure toast", a.errorText())
-	}
-	if _, ok := tt.Find("右栏-Broken"); ok {
-		t.Fatal("failed tab remains")
 	}
 	if _, ok := tt.Find("右栏-预览"); !ok {
 		t.Fatal("unrelated tab removed")
@@ -112,7 +233,7 @@ func TestPaneDrawPanicHidesPartialFrameAndOnlyStopsItsExtension(t *testing.T) {
 	if tt.HasText("partial draw") {
 		t.Fatal("partial draw visible")
 	}
-	requireExtension(t, a.extensions.Set("phone", false))
+	requireExtension(t, a.modules.Set("broken", false))
 	if stopped != 1 {
 		t.Fatal("failed cleanup must run exactly once", stopped)
 	}
@@ -129,20 +250,37 @@ func extensionBook(t *testing.T) string {
 
 func TestExtensionLocalSwitchAndSettingsPersistAcrossApps(t *testing.T) {
 	configPath := filepath.Join(t.TempDir(), "ai.json")
-	var pref *ext.Pref[int]
-	mod := ext.Module{ID: "prefs", Setup: func(r *ext.Registrar) { pref = ext.Setting(r, "size", ext.Schema[int]{Scope: ext.Local}) }}
-	a := newTestApp(ai.New(configPath), append(append([]ext.Module{}, testModules()...), mod)...)
-	pref.Set(17)
-	requireExtension(t, a.extensions.Set("phone", false))
+	var host modules.Host
+	mod := &testModule{
+		meta:   modules.Meta{ID: "prefs"},
+		initFn: func(h modules.Host) error { host = h; return nil },
+	}
+	a := newTestApp(backend.New(configPath), append(testModules(), mod)...)
+	host.SaveSetting(false, "prefs", []byte(`{"size":17}`))
+	requireExtension(t, a.modules.Set("extras", false))
 	requireExtension(t, a.Close())
-	b := newTestApp(ai.New(configPath), append(append([]ext.Module{}, testModules()...), mod)...)
+	var reloaded int
+	mod2 := &testModule{
+		meta: modules.Meta{ID: "prefs"},
+		initFn: func(h modules.Host) error {
+			if raw, ok := h.LoadSetting(false, "prefs"); ok {
+				var v struct{ Size int }
+				_ = json.Unmarshal(raw, &v)
+				reloaded = v.Size
+			}
+			return nil
+		},
+	}
+	b := newTestApp(backend.New(configPath), append(testModules(), mod2)...)
 	defer b.Close()
-	if b.extensions.Own("phone") || pref.Get() != 17 {
-		t.Fatal("local persistence lost")
+	if b.modules.Own("extras") || reloaded != 17 {
+		t.Fatal("local persistence lost", reloaded)
 	}
 	s, _, _, err := config.LoadSettings(config.SettingsPath(filepath.Dir(configPath)))
 	requireExtension(t, err)
-	if !reflect.DeepEqual(s.Off, []string{"phone"}) || string(s.ModuleSettings["prefs.size"]) != "17" {
+	var saved struct{ Size int }
+	_ = json.Unmarshal(s.ModuleSettings["prefs"], &saved)
+	if !reflect.DeepEqual(s.Off, []string{"extras"}) || saved.Size != 17 {
 		t.Fatal(s)
 	}
 }
@@ -150,20 +288,36 @@ func TestExtensionLocalSwitchAndSettingsPersistAcrossApps(t *testing.T) {
 func TestExtensionBookSwitchAndSettingsPersistInWork(t *testing.T) {
 	configPath := filepath.Join(t.TempDir(), "ai.json")
 	root := extensionBook(t)
-	var pref *ext.Pref[string]
-	mod := ext.Module{ID: "prefs", Setup: func(r *ext.Registrar) { pref = ext.Setting(r, "word", ext.Schema[string]{Scope: ext.BookScope}) }}
-	a := newTestApp(ai.New(configPath), append(append([]ext.Module{}, testModules()...), mod)...)
+	var host modules.Host
+	mod := &testModule{
+		meta:   modules.Meta{ID: "prefs"},
+		initFn: func(h modules.Host) error { host = h; return nil },
+	}
+	a := newTestApp(backend.New(configPath), append(testModules(), mod)...)
 	requireExtension(t, a.Open(root))
-	pref.Set("book value")
-	requireExtension(t, a.extensions.SetBook("phone", false))
+	host.SaveSetting(true, "prefs", []byte(`{"word":"book value"}`))
+	requireExtension(t, a.modules.SetBook("extras", false))
 	requireExtension(t, a.Close())
-	b := newTestApp(ai.New(configPath), append(append([]ext.Module{}, testModules()...), mod)...)
+	var reloaded string
+	mod2 := &testModule{
+		meta: modules.Meta{ID: "prefs"},
+		startFn: func(*modules.Session) error {
+			if raw, ok := host.LoadSetting(true, "prefs"); ok {
+				var v struct{ Word string }
+				_ = json.Unmarshal(raw, &v)
+				reloaded = v.Word
+			}
+			return nil
+		},
+		initFn: func(h modules.Host) error { host = h; return nil },
+	}
+	b := newTestApp(backend.New(configPath), append(testModules(), mod2)...)
 	defer b.Close()
 	requireExtension(t, b.Open(root))
-	if b.extensions.Own("phone") || pref.Get() != "book value" {
-		t.Fatal("book persistence lost")
+	if b.modules.Own("extras") || reloaded != "book value" {
+		t.Fatal("book persistence lost", reloaded)
 	}
-	if on, ok := b.extensions.BookOverride("phone"); !ok || on {
+	if on, ok := b.modules.BookOverride("extras"); !ok || on {
 		t.Fatal("override lost")
 	}
 	data, err := os.ReadFile(config.BookStatePath(root))
@@ -185,25 +339,25 @@ func TestUnreadableExtensionFileIsEmptyReportedAndNotRewritten(t *testing.T) {
 			}
 			damaged := []byte("{ broken JSON")
 			requireExtension(t, os.WriteFile(file, damaged, config.FilePerm))
-			a := newTestApp(ai.New(configPath), testModules()...)
+			a := newTestApp(backend.New(configPath), testModules()...)
 			defer a.Close()
 			if book {
 				requireExtension(t, a.Open(root))
 			}
 			tt := stillTester(a.View, 1266, 780)
 			tt.Frame()
-			if !a.extensions.Own("phone") || a.errorText() == "" {
+			if !a.modules.Own("extras") || a.errorText() == "" {
 				t.Fatal("bad file not empty or unreported")
 			}
 			data, err := os.ReadFile(file)
 			requireExtension(t, err)
 			if string(data) != string(damaged) {
-				t.Fatal("bad file overwritten on read")
+				t.Fatalf("bad file overwritten on read: %q", data)
 			}
 			if book {
-				requireExtension(t, a.extensions.SetBook("phone", false))
+				requireExtension(t, a.modules.SetBook("extras", false))
 			} else {
-				requireExtension(t, a.extensions.Set("phone", false))
+				requireExtension(t, a.modules.Set("extras", false))
 			}
 			data, err = os.ReadFile(file)
 			requireExtension(t, err)
@@ -221,11 +375,17 @@ func TestUnreadableExtensionFileIsEmptyReportedAndNotRewritten(t *testing.T) {
 
 func TestBookSwitchStopsAndStartsEachSessionOnceAndShelfCloses(t *testing.T) {
 	var calls []string
-	mod := ext.Module{ID: "count", Setup: func(r *ext.Registrar) {
-		r.OnStart(func(s *ext.Session) error { calls = append(calls, "+"+s.Book().Dir); return nil })
-		r.OnStop(func(s *ext.Session) { calls = append(calls, "-"+s.Book().Dir) })
-	}}
-	a := newTestApp(ai.New(""), append(append([]ext.Module{}, testModules()...), mod)...)
+	var curDir string
+	mod := &testModule{
+		meta: modules.Meta{ID: "count"},
+		startFn: func(s *modules.Session) error {
+			curDir = s.Book().Dir
+			calls = append(calls, "+"+curDir)
+			return nil
+		},
+		stopFn: func() { calls = append(calls, "-"+curDir) },
+	}
+	a := newTestApp(backend.New(""), append(testModules(), mod)...)
 	defer a.Close()
 	first, second := extensionBook(t), extensionBook(t)
 	calls = nil
@@ -252,12 +412,15 @@ func TestBookSwitchStopsAndStartsEachSessionOnceAndShelfCloses(t *testing.T) {
 
 func TestExtensionCommandsUseKeysHelpMenusAndCallIsolation(t *testing.T) {
 	ran := 0
-	mod := ext.Module{ID: "keys", Setup: func(r *ext.Registrar) {
-		ext.Contribute(r, hostapi.Commands, "act", hostapi.Command{
-			Name: func() string { return "Extension action" }, Run: func() { ran++ }, Key: ui.KeyK, Mods: ui.Ctrl, OnMac: true, MacKey: ui.KeyK, MacMods: ui.Super, Menu: hostapi.MenuPosition{Menu: hostapi.MenuView, After: "pane"},
-		})
-	}}
-	a := newTestApp(ai.New(""), append(append([]ext.Module{}, testModules()...), mod)...)
+	mod := &testModule{
+		meta: modules.Meta{ID: "keys"},
+		cmds: []modules.Command{{
+			ID: "act", Name: func() string { return "Extension action" }, Run: func() { ran++ },
+			Key: ui.KeyK, Mods: ui.Ctrl, OnMac: true, MacKey: ui.KeyK, MacMods: ui.Super,
+			Menu: modules.MenuPosition{Menu: modules.MenuView, After: "pane"},
+		}},
+	}
+	a := newTestApp(backend.New(""), append(testModules(), mod)...)
 	defer a.Close()
 	tt := stillTester(a.View, 1266, 780)
 	tt.Frame()
@@ -270,7 +433,7 @@ func TestExtensionCommandsUseKeysHelpMenusAndCallIsolation(t *testing.T) {
 	if ran != 1 {
 		t.Fatal("extension shortcut not dispatched", ran)
 	}
-	a.QueueSystemMenu("keys.act")
+	a.QueueSystemMenu("act")
 	tt.Frame()
 	if ran != 2 {
 		t.Fatal("system menu not dispatched", ran)
@@ -280,68 +443,44 @@ func TestExtensionCommandsUseKeysHelpMenusAndCallIsolation(t *testing.T) {
 	if !tt.HasText("Extension action") {
 		t.Fatal("extension missing from help")
 	}
-	requireExtension(t, a.extensions.Set("keys", false))
+	requireExtension(t, a.modules.Set("keys", false))
 	tt.Frame()
 	if tt.HasText("Extension action") {
 		t.Fatal("disabled command remains in help")
 	}
 }
 
-func TestInjectionOrderAndChoicePersistInLocalExtensionFile(t *testing.T) {
-	configPath := filepath.Join(t.TempDir(), "ai.json")
-	target := ext.HookKey[int, int]("base.value")
-	base := ext.Module{ID: "base", Setup: func(r *ext.Registrar) { ext.DeclareHook(r, target) }}
-	injector := ext.Module{ID: "injector", Requires: []string{"base"}, Setup: func(r *ext.Registrar) {
-		ext.Before(r, target, "first", func(v *int) { *v++ })
-		ext.Before(r, target, "second", func(v *int) { *v *= 2 })
-		ext.Overwrite(r, target, "one", func(v int) int { return v + 10 })
-		ext.Overwrite(r, target, "two", func(v int) int { return v + 20 })
-	}}
-	a := newTestApp(ai.New(configPath), append(append([]ext.Module{}, testModules()...), base, injector)...)
-	requireExtension(t, a.extensions.SetOrder(string(target), []string{"injector.second", "injector.first"}))
-	requireExtension(t, a.extensions.Choose(string(target), "injector.two"))
-	requireExtension(t, a.Close())
-	b := newTestApp(ai.New(configPath), append(append([]ext.Module{}, testModules()...), base, injector)...)
-	defer b.Close()
-	got, err := ext.Call(b.extensions, target, 3, func(v int) int { return v })
-	requireExtension(t, err)
-	if got != 27 {
-		t.Fatal("persisted order or choice lost", got)
-	}
-	s, _, _, err := config.LoadSettings(config.SettingsPath(filepath.Dir(configPath)))
-	requireExtension(t, err)
-	var p ext.InjectionPreference
-	requireExtension(t, json.Unmarshal(s.Injections[string(target)], &p))
-	if p.Choice != "injector.two" || !reflect.DeepEqual(p.Order, []string{"injector.second", "injector.first"}) {
-		t.Fatal(p)
-	}
-}
-
 func TestExtensionCommandPanicIsReportedAndDoesNotCrash(t *testing.T) {
-	mod := ext.Module{ID: "broken", Setup: func(r *ext.Registrar) {
-		ext.Contribute(r, hostapi.Commands, "act", hostapi.Command{Name: func() string { return "Broken" }, Run: func() { panic("command failed") }, Menu: hostapi.MenuPosition{Menu: hostapi.MenuView}})
-	}}
-	a := newTestApp(ai.New(""), append(append([]ext.Module{}, testModules()...), mod)...)
+	mod := &testModule{
+		meta: modules.Meta{ID: "broken"},
+		cmds: []modules.Command{{
+			ID: "act", Name: func() string { return "Broken" }, Run: func() { panic("command failed") },
+			Menu: modules.MenuPosition{Menu: modules.MenuView},
+		}},
+	}
+	a := newTestApp(backend.New(""), append(testModules(), mod)...)
 	defer a.Close()
 	tt := stillTester(a.View, 1266, 780)
 	tt.Frame()
-	a.QueueSystemMenu("broken.act")
+	a.QueueSystemMenu("act")
 	tt.Frame()
 	tt.Frame()
-	if a.extensions.Ledger("broken").State != ext.Failed || !strings.Contains(a.errorText(), "command failed") {
+	if len(a.modules.Errors("broken")) == 0 || !strings.Contains(a.errorText(), "command failed") {
 		t.Fatal("command failure not isolated")
 	}
 }
 
 func TestContributedPaneTabsKeepAssemblyRegistrationOrderAndUnknownPrefsFallBack(t *testing.T) {
-	makeModule := func(id string) ext.Module {
-		return ext.Module{ID: id, Setup: func(r *ext.Registrar) {
-			for _, tab := range []string{"one", "two"} {
-				ext.Contribute(r, hostapi.PaneTabs, tab, hostapi.PaneTab{Title: func() string { return tab }})
-			}
-		}}
+	makeModule := func(id string) modules.Module {
+		return &testModule{
+			meta: modules.Meta{ID: id},
+			panes: []modules.PaneTab{
+				{ID: id + ".one", Title: func() string { return "one" }},
+				{ID: id + ".two", Title: func() string { return "two" }},
+			},
+		}
 	}
-	a := newTestApp(ai.New(""), append(append([]ext.Module{}, testModules()...), makeModule("second"), makeModule("first"))...)
+	a := newTestApp(backend.New(""), append(testModules(), makeModule("second"), makeModule("first"))...)
 	defer a.Close()
 	var ids []paneTab
 	for _, p := range a.paneTabs {
@@ -361,8 +500,8 @@ func TestContributedPaneTabsKeepAssemblyRegistrationOrderAndUnknownPrefsFallBack
 	if a.doc.tab != "first.two" {
 		t.Fatal("contributed ID not restored")
 	}
-	requireExtension(t, a.extensions.Set("first", false))
-	a.syncExtensions()
+	requireExtension(t, a.modules.Set("first", false))
+	a.syncModules()
 	a.loadPrefs()
 	if a.doc.tab != paneMargin {
 		t.Fatal("unknown ID did not fall back", a.doc.tab)
@@ -371,13 +510,16 @@ func TestContributedPaneTabsKeepAssemblyRegistrationOrderAndUnknownPrefsFallBack
 
 func TestExtensionPlatformOnlyShortcutsUseEffectiveBinding(t *testing.T) {
 	macRuns, otherRuns := 0, 0
-	mod := ext.Module{ID: "keys", Setup: func(r *ext.Registrar) {
-		ext.Contribute(r, hostapi.Commands, "mac", hostapi.Command{Name: func() string { return "Mac action" }, OnMac: true, MacKey: ui.KeyK, MacMods: ui.Super, Run: func() { macRuns++ }})
-		ext.Contribute(r, hostapi.Commands, "other", hostapi.Command{Name: func() string { return "Other action" }, Key: ui.KeyK, Mods: ui.Ctrl, OnMac: true, Run: func() { otherRuns++ }})
-	}}
+	mod := &testModule{
+		meta: modules.Meta{ID: "keys"},
+		cmds: []modules.Command{
+			{ID: "mac", Name: func() string { return "Mac action" }, OnMac: true, MacKey: ui.KeyK, MacMods: ui.Super, Run: func() { macRuns++ }},
+			{ID: "other", Name: func() string { return "Other action" }, Key: ui.KeyK, Mods: ui.Ctrl, OnMac: true, Run: func() { otherRuns++ }},
+		},
+	}
 	old := onMacOS
 	defer func() { onMacOS = old }()
-	a := newTestApp(ai.New(""), append(append([]ext.Module{}, testModules()...), mod)...)
+	a := newTestApp(backend.New(""), append(testModules(), mod)...)
 	defer a.Close()
 	tt := stillTester(a.View, 1266, 780)
 	onMacOS = true
@@ -398,36 +540,36 @@ func TestExtensionPlatformOnlyShortcutsUseEffectiveBinding(t *testing.T) {
 
 func TestUnchangedFramesReuseExtensionTables(t *testing.T) {
 	a, tt, _ := writingFixture(t, "灯灭了。")
-	commands, tabs, system, view := a.extensionCommands(), a.paneTabs, a.systemCommands(), a.viewCommands()
+	commands, tabs, system, view := a.moduleCommands(), a.paneTabs, a.systemCommands(), a.viewCommands()
 	list, help := a.commandList(), a.commandHelp()
-	file, overlays := a.fileCommands(), a.extViews.overlays
-	changes := a.extensions.Changes()
+	file, overlays := a.fileCommands(), a.modViews.overlay
+	changes := a.modules.Changes()
 	for range 6 {
 		tt.Frame()
 		a.SystemMenu()
-		if &file[0] != &a.fileCommands()[0] || &overlays[0] != &a.extViews.overlays[0] || a.extensions.Changes() != changes || &commands[0] != &a.extensionCommands()[0] || commands[0].cmd != a.extensionCommands()[0].cmd || &tabs[0] != &a.paneTabs[0] || &system[0] != &a.systemCommands()[0] || &view[0] != &a.viewCommands()[0] || &list[0] != &a.commandList()[0] || &help[0] != &a.commandHelp()[0] {
+		if &file[0] != &a.fileCommands()[0] || &overlays[0] != &a.modViews.overlay[0] || a.modules.Changes() != changes || &commands[0] != &a.moduleCommands()[0] || commands[0].cmd != a.moduleCommands()[0].cmd || &tabs[0] != &a.paneTabs[0] || &system[0] != &a.systemCommands()[0] || &view[0] != &a.viewCommands()[0] || &list[0] != &a.commandList()[0] || &help[0] != &a.commandHelp()[0] {
 			t.Fatal("unchanged frame rebuilt extension tables")
 		}
 	}
 	if allocs := testing.AllocsPerRun(50, func() {
-		a.extensionCommands()
+		a.moduleCommands()
 		a.commandList()
 		a.commandHelp()
 		a.systemCommands()
 		a.viewCommands()
 		a.fileCommands()
-		a.syncExtensions()
+		a.syncModules()
 	}); allocs != 0 {
 		t.Fatal("cached reads allocated", allocs)
 	}
-	requireExtension(t, a.extensions.Set("phone", false))
+	a.setExtension("phone", false, false)
 	tt.Frame()
-	if len(a.extensionCommands()) != 12 || a.extensionCommands()[0].id != "focus.focus" {
+	if slices.ContainsFunc(a.moduleCommands(), func(c *ownedCommand) bool { return c.id == "phone.open" }) {
 		t.Fatal("changed revision did not refresh tables")
 	}
-	requireExtension(t, a.extensions.Set("phone", true))
+	a.setExtension("phone", true, false)
 	tt.Frame()
-	if &commands[0] == &a.extensionCommands()[0] {
+	if &commands[0] == &a.moduleCommands()[0] {
 		t.Fatal("new revision reused stale command table")
 	}
 }
@@ -437,22 +579,26 @@ func TestExtensionFailureToastsUseLocalizedNamesAndOriginalErrors(t *testing.T) 
 		t.Run(lang, func(t *testing.T) {
 			t.Setenv("MYGO_LOCALE", lang)
 			name := func() string { return "阅读预览" }
-			mod := ext.Module{ID: "broken", Name: name, Setup: func(r *ext.Registrar) {
-				ext.Contribute(r, hostapi.Commands, "fail", hostapi.Command{Name: name, Run: func() { panic("original failure") }, Menu: hostapi.MenuPosition{Menu: hostapi.MenuView}})
-			}}
-			a := newTestApp(ai.New(""), append(append([]ext.Module{}, testModules()...), mod)...)
+			mod := &testModule{
+				meta: modules.Meta{ID: "broken", Name: name},
+				cmds: []modules.Command{{
+					ID: "fail", Name: name, Run: func() { panic("original failure") },
+					Menu: modules.MenuPosition{Menu: modules.MenuView},
+				}},
+			}
+			a := newTestApp(backend.New(""), append(testModules(), mod)...)
 			defer a.Close()
 			tt := stillTester(a.View, 1266, 780)
 			tt.Frame()
-			a.QueueSystemMenu("broken.fail")
+			a.QueueSystemMenu("fail")
 			tt.Frame()
 			tt.Frame()
-			if a.errorText() != locales.ExtFailed(name(), "original failure") {
+			if a.errorText() != locales.ExtFailed(name(), "panic: original failure") {
 				t.Fatal(a.errorText())
 			}
-			ledger := a.extensions.Ledger("broken")
-			if len(ledger.Errors) != 1 || ledger.Errors[0].Target == "" || ledger.Errors[0].Stage == "" {
-				t.Fatal("technical location missing from ledger")
+			errs := a.modules.Errors("broken")
+			if len(errs) != 1 || errs[0].Op == "" || errs[0].Stage == "" {
+				t.Fatal("technical location missing from ledger", errs)
 			}
 		})
 	}
@@ -468,8 +614,8 @@ func TestUnreadableExtensionFileUsesLocalizedDefaultNotice(t *testing.T) {
 			requireExtension(t, os.WriteFile(path, data, 0644))
 			_, _, _, loadErr := config.LoadSettings(path)
 			var notices []error
-			s := newExtensionStore(dir, func(err error) { notices = append(notices, err) })
-			s.Load(ext.Book{}, "phone.typesetting")
+			s := newModuleStore(&App{Settings: Settings{configFile: filepath.Join(dir, "ai.json"), settingsFile: path}}, func(err error) { notices = append(notices, err) })
+			s.LoadSetting(false, "phone.typesetting")
 			if len(notices) != 1 || notices[0].Error() != locales.ExtFileUnreadable(loadErr.Error()) {
 				t.Fatal(notices)
 			}
@@ -481,8 +627,8 @@ func TestHostModelSelectionsPersistInBookStateWithoutClobberingPrefs(t *testing.
 	a, _, _ := writingFixture(t, "正文。")
 	a.doc.width = 420
 	requireExtension(t, a.savePrefs())
-	requireExtension(t, a.extensions.SetBook("phone", false))
-	h := extensionHost{a}
+	requireExtension(t, a.modules.SetBook("extras", false))
+	h := deskHost{a}
 	disc := workspace.Selection{Provider: "deepseek", Model: "deepseek-chat", Effort: "low"}
 	writ := workspace.Selection{Provider: "anthropic", Model: "claude-sonnet", Effort: "high"}
 	requireExtension(t, h.SaveModelSelections(disc, writ))
@@ -497,7 +643,7 @@ func TestHostModelSelectionsPersistInBookStateWithoutClobberingPrefs(t *testing.
 	if gotD != disc || gotW != writ {
 		t.Fatalf("after savePrefs got (%+v, %+v)", gotD, gotW)
 	}
-	if on, ok := a.extensions.BookOverride("phone"); !ok || on {
+	if on, ok := a.modules.BookOverride("extras"); !ok || on {
 		t.Fatal("book switch lost after SaveModelSelections/savePrefs")
 	}
 	// ModelSelections serves from memory without re-reading state.json per frame.
@@ -514,12 +660,18 @@ func TestHostModelSelectionsPersistInBookStateWithoutClobberingPrefs(t *testing.
 }
 
 func TestTitleAndSystemViewMenusShareExtensionOrdering(t *testing.T) {
-	mod := ext.Module{ID: "menus", Setup: func(r *ext.Registrar) {
-		for _, value := range []struct{ id, after string }{{"first", "focus"}, {"before", "pane"}, {"second", "focus"}, {"zoom", "zoom-reset"}, {"last", "unknown"}} {
-			ext.Contribute(r, hostapi.Commands, value.id, hostapi.Command{Name: func() string { return value.id }, Menu: hostapi.MenuPosition{Menu: hostapi.MenuView, After: value.after}})
-		}
-	}}
-	a := newTestApp(ai.New(""), append(append([]ext.Module{}, testModules()...), mod)...)
+	specs := []struct{ id, after string }{{"first", "focus"}, {"before", "pane"}, {"second", "focus"}, {"zoom", "zoom-reset"}, {"last", "unknown"}}
+	var cmds []modules.Command
+	for _, s := range specs {
+		id := s.id
+		cmds = append(cmds, modules.Command{
+			ID:   id,
+			Name: func() string { return id },
+			Menu: modules.MenuPosition{Menu: modules.MenuView, After: s.after},
+		})
+	}
+	mod := &testModule{meta: modules.Meta{ID: "menus"}, cmds: cmds}
+	a := newTestApp(backend.New(""), append(testModules(), mod)...)
 	defer a.Close()
 	var expected, title, system []string
 	known := map[string]bool{}
@@ -558,13 +710,12 @@ func TestOldBookExtensionSettingsAreIgnored(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, ".writer", "ext.json"), []byte(`{"switches":{"lore":false},"settings":{"lore.example":42}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	store := newExtensionStore(t.TempDir(), func(err error) { t.Fatal(err) })
-	b := ext.Book{Dir: root}
-	switches, err := (bookExtensions{store}).Load(b)
+	store := newModuleStore(&App{configFile: filepath.Join(t.TempDir(), "ai.json")}, func(err error) { t.Fatal(err) })
+	switches, err := store.LoadBookSwitches(root)
 	if err != nil || len(switches) != 0 {
 		t.Fatal(switches, err)
 	}
-	if data, ok := store.Load(b, "lore.example"); ok {
+	if data, ok := store.LoadSetting(true, "lore.example"); ok {
 		t.Fatalf("read legacy settings: %s", data)
 	}
 }

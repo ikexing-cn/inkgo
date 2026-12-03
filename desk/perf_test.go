@@ -7,8 +7,7 @@ import (
 	"strings"
 	"testing"
 	"time"
-	talkmod "writer/ext/talk"
-	"writer/ext/talk/talkapi"
+	talkmod "writer/modules/ai/talk"
 
 	"github.com/egoist/mygo/ui"
 	"writer/desk/book"
@@ -66,7 +65,7 @@ func TestPhonePreviewTypingCost(t *testing.T) {
 	if shownEditor(a).Doc.Len() <= 10000 {
 		t.Fatal("fixture must exceed ten thousand characters")
 	}
-	extensionHost{a}.Show("phone.preview")
+	(deskHost{a}).ShowPane("phone.preview")
 	tt.Frame()
 	ed := shownEditor(a)
 	ed.Select(ed.Doc.Len(), ed.Doc.Len())
@@ -144,15 +143,15 @@ func streamingBench(b *testing.B, turns int, reasoning bool) {
 			// Start halfway, as a long reply is most of the time.
 			talkOf(a).Turn.Live = talkmod.Live{}
 			if reasoning {
-				talkOf(a).Turn.Live.Add(talkapi.Progress{Reasoning: string(reply[:len(reply)/2])})
+				talkOf(a).Turn.Live.Add(talkmod.Progress{Reasoning: string(reply[:len(reply)/2])})
 			} else {
-				talkOf(a).Turn.Live.Add(talkapi.Progress{Reasoning: strings.Repeat("先想想雨的来历。", 40), Text: string(reply[:len(reply)/2])})
+				talkOf(a).Turn.Live.Add(talkmod.Progress{Reasoning: strings.Repeat("先想想雨的来历。", 40), Text: string(reply[:len(reply)/2])})
 			}
 		}
 		if reasoning {
-			talkOf(a).Turn.Live.Add(talkapi.Progress{Reasoning: string(reply[at : at+1])})
+			talkOf(a).Turn.Live.Add(talkmod.Progress{Reasoning: string(reply[at : at+1])})
 		} else {
-			talkOf(a).Turn.Live.Add(talkapi.Progress{Text: string(reply[len(reply)/2+at : len(reply)/2+at+1])})
+			talkOf(a).Turn.Live.Add(talkmod.Progress{Text: string(reply[len(reply)/2+at : len(reply)/2+at+1])})
 		}
 		// One refresh, as a window draws: what fades in asks for the next
 		// frame, which a Frame on a clock standing still would run at once,

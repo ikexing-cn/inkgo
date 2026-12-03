@@ -1,0 +1,1775 @@
+{
+	"editorWhyPickModel": "请在设置中「AI」配置里选择续写和检查模型",
+	"@editorWhyPickModel": {
+		"description": "检查失败的原因，显示用；状态里记的仍是这句中文。"
+	},
+	"settingsBookModels": "选用模型",
+	"settingsServices": "AI 服务",
+	"settingsServicesNote": "所有作品共用",
+	"settingsOpenConfig": "打开配置文件",
+	"settingsReload": "重新读取",
+	"settingsReloaded": "已重新读取",
+	"settingsModelData": "模型资料",
+	"settingsModelDataNote": "上下文上限和最大输出从 models.dev 取，所有作品共用",
+	"settingsModelsAuto": "后台自动同步",
+	"settingsModelsAutoNote": "开着时，每次启动后在后台向 models.dev 请求一次，一天最多一次。只取公开的模型资料，不发送作品和设置。",
+	"settingsModelsLast": "上次同步：{when}",
+	"@settingsModelsLast": {
+		"description": "AI 设置「模型资料」里上次同步的时间。",
+		"placeholders": {
+			"when": {
+				"type": "String",
+				"example": "今天 09:12"
+			}
+		}
+	},
+	"settingsModelsNever": "还没同步过，用的是软件自带的资料",
+	"settingsModelsFailed": "上次同步没成功：{why}",
+	"@settingsModelsFailed": {
+		"description": "AI 设置「模型资料」里上次同步失败的原因，why 是底层错误原文。",
+		"placeholders": {
+			"why": {
+				"type": "String",
+				"example": "无法连接 models.dev"
+			}
+		}
+	},
+	"settingsModelsSyncNote": "立即同步会马上向 models.dev 请求一次。",
+	"settingsModelsSyncNow": "立即同步",
+	"settingsModelsSyncing": "正在同步模型资料…",
+	"settingsModelsSynced": "模型资料已同步",
+	"settingsAddService": "添加服务",
+	"settingsModelHint": "输入或选择模型",
+	"settingsModelID": "模型 ID",
+	"settingsContextLimit": "上下文上限",
+	"settingsMaxOutput": "最大输出",
+	"settingsCompressPct": "压缩阈值 %",
+	"settingsRemoveModel": "移除",
+	"settingsSameAsTalk": "和讨论相同",
+	"settingsProtoChat": "OpenAI Chat Completions（多数兼容服务）",
+	"settingsProtocol": "接口协议",
+	"settingsProtocolAPI": "API 协议",
+	"settingsProviderID": "Provider ID（小写）",
+	"settingsIDLabel": "ID（小写字母、数字、- _）",
+	"settingsDisplayName": "名称",
+	"settingsAPIURL": "服务地址",
+	"settingsLocalNote": "本机服务：确认它不转发到网上",
+	"settingsRemoteNote": "内容会发到这个地址",
+	"settingsKeyEmptyNew": "不填就不用 key",
+	"settingsKeyEmptySaved": "不填就沿用已存的 key",
+	"settingsEnvOr": "或读取环境变量",
+	"settingsEnvExample": "例如 DEEPSEEK_API_KEY",
+	"settingsEnvName": "环境变量名称",
+	"settingsEnvDetected": "已检测到环境变量 {name}。",
+	"@settingsEnvDetected": {
+		"description": "服务表单里，填的环境变量确实存在时的提示。",
+		"placeholders": {
+			"name": {
+				"type": "String",
+				"example": "DEEPSEEK_API_KEY"
+			}
+		}
+	},
+	"settingsKeyNote": "key 存在系统钥匙串里，不进作品。",
+	"settingsModels": "模型",
+	"settingsNoModels": "尚无模型，可获取可用模型或手动添加。",
+	"settingsCompressNote": "讨论超过压缩阈值时，较早的对话会整理成摘要。",
+	"settingsClearKey": "清除 key",
+	"settingsKeyCleared": "key 已清除",
+	"settingsAddModel": "添加模型",
+	"settingsFetchModels": "获取可用模型",
+	"settingsSaveProvider": "保存",
+	"settingsSaved": "已保存",
+	"settingsFetching": "正在读取可用模型…",
+	"settingsModelsFetched": "已获取，保存后生效",
+	"settingsCollapse": "收起",
+	"settingsServiceMeta": "{host} · {count} 个模型",
+	"@settingsServiceMeta": {
+		"description": "服务卡片上的域名和模型个数。",
+		"placeholders": {
+			"host": {
+				"type": "String",
+				"example": "api.deepseek.com"
+			},
+			"count": {
+				"type": "int",
+				"example": "2"
+			}
+		}
+	},
+	"settingsInUse": "本作品在用",
+	"settingsIDRule": "提供商 ID 只能用小写字母、数字、- 和 _，并以字母开头",
+	"settingsURLScheme": "地址要以 http:// 或 https:// 开头",
+	"settingsURLNoHost": "地址不完整",
+	"settingsURLExtra": "地址里不要带账号，也不要带 ? 或 # 后面的部分",
+	"settingsEnvRule": "环境变量名只能用字母、数字和 _，不能以数字开头",
+	"settingsModelDup": "模型 {id} 重复",
+	"@settingsModelDup": {
+		"description": "同一服务里模型 ID 重复了。",
+		"placeholders": {
+			"id": {
+				"type": "String",
+				"example": "deepseek-flash"
+			}
+		}
+	},
+	"settingsJobCheck": "续写检查",
+	"@settingsJobCheck": {
+		"description": "AI 设置里「续写和检查」这件事的名字。"
+	},
+	"settingsJobCheckAbout": "续写和检查时用",
+	"@settingsJobCheckAbout": {
+		"description": "AI 设置里「续写和检查」这件事下面的说明。"
+	},
+	"modAI": "AI",
+	"@modAI": {
+		"description": "「功能」里一个前置扩展的名字。"
+	},
+	"modAIAbout": "连接 AI 模型",
+	"@modAIAbout": {
+		"description": "「扩展」里：这个扩展是做什么的，一句话。"
+	},
+	"statusRequestTooLarge": "模型请求超过 8 MiB",
+	"@statusRequestTooLarge": {
+		"description": "model.ErrRequestTooLarge failure. Translated by desk for the AI toast."
+	},
+	"statusTruncated": "模型回复被截断",
+	"@statusTruncated": {
+		"description": "model.ErrTruncated failure. Translated by desk for the AI toast."
+	},
+	"statusRedirect": "模型服务的重定向已禁用",
+	"@statusRedirect": {
+		"description": "model.ErrRedirect failure. Translated by desk for the AI toast."
+	},
+	"settingsModelRequired": "请填写模型 ID",
+	"@settingsModelRequired": {
+		"description": "model.ErrModelRequired failure. Translated by desk for the AI settings form or toast."
+	},
+	"statusNegativeTokens": "max tokens 不能为负数",
+	"@statusNegativeTokens": {
+		"description": "model.ErrNegativeTokens failure. Translated by desk for the AI toast."
+	},
+	"statusMessagesRequired": "请求至少要有一条消息",
+	"@statusMessagesRequired": {
+		"description": "model.ErrMessagesRequired failure. Translated by desk for the AI toast."
+	},
+	"statusToolJSON": "模型调用工具时写的参数不是 JSON",
+	"@statusToolJSON": {
+		"description": "model.ErrToolJSON failure. Translated by desk for the AI toast."
+	},
+	"statusDisconnected": "模型回复中途断开，没有完成",
+	"@statusDisconnected": {
+		"description": "model.ErrDisconnected failure. Translated by desk for the AI toast."
+	},
+	"statusFiltered": "模型回复被内容过滤",
+	"@statusFiltered": {
+		"description": "model.ErrFiltered failure. Translated by desk for the AI toast."
+	},
+	"statusIncomplete": "模型回复没有完成",
+	"@statusIncomplete": {
+		"description": "model.ErrIncomplete failure. Translated by desk for the AI toast."
+	},
+	"statusReplyTooLarge": "模型回复超过 8 MiB",
+	"@statusReplyTooLarge": {
+		"description": "model.ErrReplyTooLarge failure. Translated by desk for the AI toast."
+	},
+	"statusNoText": "模型服务没有返回文字",
+	"@statusNoText": {
+		"description": "model.ErrNoText failure. Translated by desk for the AI toast."
+	},
+	"statusToolCallMissing": "工具结果没有对应的调用",
+	"@statusToolCallMissing": {
+		"description": "model.ErrToolCallMissing failure. Translated by desk for the AI toast."
+	},
+	"statusRole": "消息角色只能是 user、assistant 或 tool；系统指令放在 Request.System",
+	"@statusRole": {
+		"description": "model.ErrRole failure. Translated by desk for the AI toast."
+	},
+	"statusService": "模型服务返回了错误（为保护密钥和内容，不显示原文）",
+	"@statusService": {
+		"description": "model.ErrService failure. Translated by desk for the AI toast."
+	},
+	"statusConnection": "连不上 AI：检查网络和服务地址",
+	"@statusConnection": {
+		"description": "model.ErrConnection failure. Translated by desk for the AI toast."
+	},
+	"statusDestination": "模型请求的目的地址与配置不符",
+	"@statusDestination": {
+		"description": "model.ErrDestination failure. Translated by desk for the AI toast."
+	},
+	"settingsConfigTooLarge": "模型配置超过 1 MiB",
+	"@settingsConfigTooLarge": {
+		"description": "model.ErrConfigTooLarge failure. Translated by desk for the AI settings form or toast."
+	},
+	"settingsConfigJSON": "模型配置不是合法的 JSON：请检查语法、字段名和字段类型",
+	"@settingsConfigJSON": {
+		"description": "model.ErrConfigJSON failure. Translated by desk for the AI settings form or toast."
+	},
+	"settingsConfigEncode": "无法编码模型配置",
+	"@settingsConfigEncode": {
+		"description": "model.ErrConfigEncode failure. Translated by desk for the AI settings form or toast."
+	},
+	"settingsConfigVersion": "不支持的模型配置版本（应为 1）",
+	"@settingsConfigVersion": {
+		"description": "model.ErrConfigVersion failure. Translated by desk for the AI settings form or toast."
+	},
+	"settingsProviderDuplicate": "提供商 ID 重复",
+	"@settingsProviderDuplicate": {
+		"description": "model.ErrProviderDuplicate failure. Translated by desk for the AI settings form or toast."
+	},
+	"settingsNameRequired": "请填写显示名称",
+	"@settingsNameRequired": {
+		"description": "model.ErrNameRequired failure. Translated by desk for the AI settings form or toast."
+	},
+	"settingsCatalogTotal": "模型目录总计超过 8 MiB",
+	"@settingsCatalogTotal": {
+		"description": "model.ErrCatalogTotal failure. Translated by desk for the AI settings form or toast."
+	},
+	"settingsCatalogJSON": "模型目录不是合法 JSON",
+	"@settingsCatalogJSON": {
+		"description": "model.ErrCatalogJSON failure. Translated by desk for the AI settings form or toast."
+	},
+	"settingsCatalogService": "模型目录接口返回了错误",
+	"@settingsCatalogService": {
+		"description": "model.ErrCatalogService failure. Translated by desk for the AI settings form or toast."
+	},
+	"settingsCatalogData": "模型目录缺少 data 字段",
+	"@settingsCatalogData": {
+		"description": "model.ErrCatalogData failure. Translated by desk for the AI settings form or toast."
+	},
+	"settingsCatalogPagination": "模型目录的分页方式不受支持或无效",
+	"@settingsCatalogPagination": {
+		"description": "model.ErrCatalogPagination failure. Translated by desk for the AI settings form or toast."
+	},
+	"settingsCatalogPages": "模型目录超过 100 页",
+	"@settingsCatalogPages": {
+		"description": "model.ErrCatalogPages failure. Translated by desk for the AI settings form or toast."
+	},
+	"statusRequestCreate": "无法创建模型请求",
+	"@statusRequestCreate": {
+		"description": "model.ErrRequestCreate failure. Translated by desk for the AI toast."
+	},
+	"settingsCatalogPageSize": "模型目录超过 8 MiB",
+	"@settingsCatalogPageSize": {
+		"description": "model.ErrCatalogPageSize failure. Translated by desk for the AI settings form or toast."
+	},
+	"settingsKeyDelete": "系统钥匙串无法删除 API key",
+	"@settingsKeyDelete": {
+		"description": "model.ErrKeyDelete failure. Translated by desk for the AI settings form or toast."
+	},
+	"settingsKeySave": "系统钥匙串无法保存 API key；不会改用明文保存",
+	"@settingsKeySave": {
+		"description": "model.ErrKeySave failure. Translated by desk for the AI settings form or toast."
+	},
+	"settingsKeychain": "系统钥匙串不可用：请解锁钥匙串，或设置这个提供商的 API key 环境变量",
+	"@settingsKeychain": {
+		"description": "model.ErrKeychain failure. Translated by desk for the AI settings form or toast."
+	},
+	"chatOff": "AI 已关闭",
+	"@chatOff": {
+		"description": "ai.ErrOff failure. Translated by desk for the AI toast."
+	},
+	"statusTrailingJSON": "返回了多个 JSON 值或尾随内容",
+	"@statusTrailingJSON": {
+		"description": "inference.ErrTrailingJSON failure. Translated by desk for the AI toast."
+	},
+	"statusChapterMissing": "找不到这一章",
+	"@statusChapterMissing": {
+		"description": "writing.ErrChapterMissing failure. Translated by desk for the AI toast."
+	},
+	"checkNoSetting": "设定还是空的，没有可以对照的",
+	"@checkNoSetting": {
+		"description": "writing.ErrNoSetting failure. Translated by desk for the AI toast."
+	},
+	"settingsModelFields": "模型只能写 id、context、max_output、compact_at 几项",
+	"@settingsModelFields": {
+		"description": "model.ErrModelFields failure. Translated by desk for the AI settings form or toast."
+	},
+	"statusContextOutline": "纲和要求超出了模型的上下文上限：请缩短，或在设置中「AI」配置里调大上下文上限",
+	"@statusContextOutline": {
+		"description": "model.ContextLimitError.outline failure. Translated by desk for the AI toast."
+	},
+	"statusContextChapter": "模型的上下文上限放不下这一章：请在设置中「AI」配置里调大上下文上限",
+	"@statusContextChapter": {
+		"description": "model.ContextLimitError.chapter failure. Translated by desk for the AI toast."
+	},
+	"statusContextLore": "模型的上下文上限放不下设定：请在设置中「AI」配置里调大上下文上限",
+	"@statusContextLore": {
+		"description": "model.ContextLimitError.lore failure. Translated by desk for the AI toast."
+	},
+	"statusContextTurn": "有一轮讨论太长，超出模型的上下文上限，请在设置中「AI」配置里调大上下文上限",
+	"@statusContextTurn": {
+		"description": "model.ContextLimitError.turn failure. Translated by desk for the AI toast."
+	},
+	"statusContextMessage": "当前发言超出模型的上下文上限；请缩短，或在设置中「AI」配置里调大上下文上限",
+	"@statusContextMessage": {
+		"description": "model.ContextLimitError.message failure. Translated by desk for the AI toast."
+	},
+	"statusContextIndex": "设定的目录超出模型的上下文上限，请在设置中「AI」配置里调大上下文上限",
+	"@statusContextIndex": {
+		"description": "model.ContextLimitError.index failure. Translated by desk for the AI toast."
+	},
+	"statusContextSummary": "之前讨论的摘要超出模型的上下文上限，请在设置中「AI」配置里调大上下文上限",
+	"@statusContextSummary": {
+		"description": "model.ContextLimitError.summary failure. Translated by desk for the AI toast."
+	},
+	"statusContextAttachments": "这一章要带上的内容超出模型的上下文上限，请在设置中「AI」配置里调大上下文上限",
+	"@statusContextAttachments": {
+		"description": "model.ContextLimitError.attachments failure. Translated by desk for the AI toast."
+	},
+	"settingsConfigLocate": "找不到用户配置目录：{reason}",
+	"@settingsConfigLocate": {
+		"description": "model.ConfigError.locate failure. Translated by desk for the AI settings form or toast.",
+		"placeholders": {
+			"reason": {
+				"type": "String"
+			}
+		}
+	},
+	"settingsConfigOpen": "无法打开模型配置：{reason}",
+	"@settingsConfigOpen": {
+		"description": "model.ConfigError.open failure. Translated by desk for the AI settings form or toast.",
+		"placeholders": {
+			"reason": {
+				"type": "String"
+			}
+		}
+	},
+	"settingsConfigMkdir": "无法创建配置目录：{reason}",
+	"@settingsConfigMkdir": {
+		"description": "model.ConfigError.mkdir failure. Translated by desk for the AI settings form or toast.",
+		"placeholders": {
+			"reason": {
+				"type": "String"
+			}
+		}
+	},
+	"settingsConfigCreate": "无法创建临时配置文件：{reason}",
+	"@settingsConfigCreate": {
+		"description": "model.ConfigError.create failure. Translated by desk for the AI settings form or toast.",
+		"placeholders": {
+			"reason": {
+				"type": "String"
+			}
+		}
+	},
+	"settingsConfigReplace": "无法替换模型配置：{reason}",
+	"@settingsConfigReplace": {
+		"description": "model.ConfigError.replace failure. Translated by desk for the AI settings form or toast.",
+		"placeholders": {
+			"reason": {
+				"type": "String"
+			}
+		}
+	},
+	"settingsConfigWrite": "无法写入模型配置：{reason}",
+	"@settingsConfigWrite": {
+		"description": "model.ConfigError.write failure. Translated by desk for the AI settings form or toast.",
+		"placeholders": {
+			"reason": {
+				"type": "String"
+			}
+		}
+	},
+	"settingsProviderError": "第 {count, plural, other {#}} 个提供商：{reason}",
+	"@settingsProviderError": {
+		"description": "model.ProviderError failure. Translated by desk for the AI settings form or toast.",
+		"placeholders": {
+			"count": {
+				"type": "int"
+			},
+			"reason": {
+				"type": "String"
+			}
+		}
+	},
+	"settingsProviderMissing": "本机没有配置提供商 \"{id}\"，请在设置中「AI」配置里重新选择",
+	"@settingsProviderMissing": {
+		"description": "model.ProviderMissingError failure. Translated by desk for the AI settings form or toast.",
+		"placeholders": {
+			"id": {
+				"type": "String"
+			}
+		}
+	},
+	"settingsEffortError": "不支持的推理等级 \"{effort}\"",
+	"@settingsEffortError": {
+		"description": "model.EffortError failure. Translated by desk for the AI settings form or toast.",
+		"placeholders": {
+			"effort": {
+				"type": "String"
+			}
+		}
+	},
+	"chatToolError": "工具 \"{name}\" 没有名字或参数说明不是 JSON",
+	"@chatToolError": {
+		"description": "model.ToolError failure. Translated by desk for the AI toast.",
+		"placeholders": {
+			"name": {
+				"type": "String"
+			}
+		}
+	},
+	"statusModelTimeout": "模型请求超时：{reason}",
+	"@statusModelTimeout": {
+		"description": "model.TimeoutError failure. Translated by desk for the AI toast.",
+		"placeholders": {
+			"reason": {
+				"type": "String"
+			}
+		}
+	},
+	"statusModelAborted": "模型请求已中止：{reason}",
+	"@statusModelAborted": {
+		"description": "model.AbortedError failure. Translated by desk for the AI toast.",
+		"placeholders": {
+			"reason": {
+				"type": "String"
+			}
+		}
+	},
+	"statusJSONError": "JSON 不符合约定：{reason}",
+	"@statusJSONError": {
+		"description": "inference.JSONError failure. Translated by desk for the AI toast.",
+		"placeholders": {
+			"reason": {
+				"type": "String"
+			}
+		}
+	},
+	"statusOutputLimit": "回复超出模型的最大输出 {limit}（含思考）；请在设置中「AI」配置里调大",
+	"@statusOutputLimit": {
+		"description": "inference.OutputLimitError failure. Translated by desk for the AI toast.",
+		"placeholders": {
+			"limit": {
+				"type": "String"
+			}
+		}
+	},
+	"checkShortChapter": "{unit, select, word {这一章还不到 {count, plural, other {#}} 词，不用检查} other {这一章还不到 {count, plural, other {#}} 字，不用检查}}",
+	"@checkShortChapter": {
+		"description": "writing.ShortChapterError failure. Translated by desk for the AI toast.",
+		"placeholders": {
+			"count": {
+				"type": "int"
+			},
+			"unit": {
+				"type": "String",
+				"example": "character"
+			}
+		}
+	},
+	"checkResultError": "模型给的检查结果读不了，可以再查一次：{reason}",
+	"@checkResultError": {
+		"description": "writing.CheckResultError failure. Translated by desk for the AI toast.",
+		"placeholders": {
+			"reason": {
+				"type": "String"
+			}
+		}
+	},
+	"statusHTTPAuth": "模型服务返回 HTTP {code}：API key 无效、缺失或没有权限",
+	"@statusHTTPAuth": {
+		"description": "model.HTTPError.Auth failure. Translated by desk for the AI toast.",
+		"placeholders": {
+			"code": {
+				"type": "int"
+			}
+		}
+	},
+	"statusHTTPMissing": "模型服务返回 HTTP {code}：API 地址或模型 ID 不对",
+	"@statusHTTPMissing": {
+		"description": "model.HTTPError.Missing failure. Translated by desk for the AI toast.",
+		"placeholders": {
+			"code": {
+				"type": "int"
+			}
+		}
+	},
+	"statusHTTPRate": "模型服务返回 HTTP {code}：请求太频繁或额度不足",
+	"@statusHTTPRate": {
+		"description": "model.HTTPError.Rate failure. Translated by desk for the AI toast.",
+		"placeholders": {
+			"code": {
+				"type": "int"
+			}
+		}
+	},
+	"statusHTTPRejected": "模型服务返回 HTTP {code}：请求被拒绝，常见原因是模型 ID、推理等级或参数不受支持",
+	"@statusHTTPRejected": {
+		"description": "model.HTTPError.Rejected failure. Translated by desk for the AI toast.",
+		"placeholders": {
+			"code": {
+				"type": "int"
+			}
+		}
+	},
+	"statusHTTPServer": "模型服务返回 HTTP {code}：服务端出错，稍后重试",
+	"@statusHTTPServer": {
+		"description": "model.HTTPError.Server failure. Translated by desk for the AI toast.",
+		"placeholders": {
+			"code": {
+				"type": "int"
+			}
+		}
+	},
+	"statusHTTPOther": "模型服务返回 HTTP {code}",
+	"@statusHTTPOther": {
+		"description": "model.HTTPError.Other failure. Translated by desk for the AI toast.",
+		"placeholders": {
+			"code": {
+				"type": "int"
+			}
+		}
+	},
+	"@settingsIDRule": {
+		"description": "Typed AI validation failure displayed by desk."
+	},
+	"@settingsURLScheme": {
+		"description": "Typed AI validation failure displayed by desk."
+	},
+	"@settingsURLNoHost": {
+		"description": "Typed AI validation failure displayed by desk."
+	},
+	"@settingsURLExtra": {
+		"description": "Typed AI validation failure displayed by desk."
+	},
+	"@settingsEnvRule": {
+		"description": "Typed AI validation failure displayed by desk."
+	},
+	"settingsProtocolInvalid": "协议必须是 chat、responses 或 anthropic",
+	"@settingsProtocolInvalid": {
+		"description": "AI service form validation: Protocol must be chat, responses or anthropic."
+	},
+	"settingsModelIDInvalid": "模型 ID 不能为空，前后不能有空格",
+	"@settingsModelIDInvalid": {
+		"description": "AI service form validation: Model ID cannot be empty or have surrounding spaces."
+	},
+	"settingsIDTaken": "和「{name}」重名了，换一个",
+	"@settingsIDTaken": {
+		"description": "服务的 ID 已被另一个服务用了。",
+		"placeholders": {
+			"name": {
+				"type": "String",
+				"example": "DeepSeek"
+			}
+		}
+	},
+	"settingsModelNumbers": "{id} 的上下文上限和最大输出须为正整数，可写成 128K、1M",
+	"@settingsModelNumbers": {
+		"description": "模型的上下文上限或最大输出填错了。",
+		"placeholders": {
+			"id": {
+				"type": "String",
+				"example": "deepseek-flash"
+			}
+		}
+	},
+	"settingsModelAtInt": "{id} 的压缩阈值须为整数",
+	"@settingsModelAtInt": {
+		"description": "模型的压缩阈值不是整数。",
+		"placeholders": {
+			"id": {
+				"type": "String",
+				"example": "deepseek-flash"
+			}
+		}
+	},
+	"settingsModelOutMax": "{id} 的最大输出须小于上下文上限",
+	"@settingsModelOutMax": {
+		"description": "模型的最大输出不小于上下文上限。",
+		"placeholders": {
+			"id": {
+				"type": "String",
+				"example": "deepseek-flash"
+			}
+		}
+	},
+	"settingsModelAtRange": "{id} 的压缩阈值须在 50% 到 95% 之间",
+	"@settingsModelAtRange": {
+		"description": "模型的压缩阈值超出范围。",
+		"placeholders": {
+			"id": {
+				"type": "String",
+				"example": "deepseek-flash"
+			}
+		}
+	},
+	"settingsKeyNewline": "API key 不能包含换行",
+	"@settingsKeyNewline": {
+		"description": "model.ErrKeyNewline failure. Translated by desk for the AI settings form or toast."
+	},
+	"settingsConfigRead": "无法读取模型配置：{reason}",
+	"@settingsConfigRead": {
+		"description": "model.ConfigError.read failure. Translated by desk for the AI settings form or toast.",
+		"placeholders": {
+			"reason": {
+				"type": "String"
+			}
+		}
+	},
+	"settingsModelsConnect": "无法连接 models.dev",
+	"@settingsModelsConnect": {
+		"description": "模型资料同步失败的简短原因。"
+	},
+	"settingsModelsHTTP": "models.dev 暂时无法提供资料",
+	"@settingsModelsHTTP": {
+		"description": "模型资料同步失败的简短原因。"
+	},
+	"settingsModelsData": "无法读取模型资料",
+	"@settingsModelsData": {
+		"description": "模型资料同步失败的简短原因。"
+	},
+	"settingsModelsCache": "无法保存模型资料缓存",
+	"@settingsModelsCache": {
+		"description": "模型资料同步失败的简短原因。"
+	},
+	"modTalk": "讨论",
+	"@modTalk": {
+		"description": "「功能」里一个模块的名字。"
+	},
+	"modTalkAbout": "和 AI 聊故事",
+	"@modTalkAbout": {
+		"description": "「扩展」里：这个扩展是做什么的，一句话。"
+	},
+	"settingsJobChatAbout": "聊故事时用",
+	"@settingsJobChatAbout": {
+		"description": "AI 设置里「讨论」这件事下面的说明。"
+	},
+	"talkModelHint": "输入或选择模型",
+	"chatAlreadyReplied": "这条发言已有回复",
+	"@chatAlreadyReplied": {
+		"description": "discussion.ErrAlreadyReplied failure. Translated by desk for the AI toast."
+	},
+	"chatSourceMissing": "找不到来源消息",
+	"@chatSourceMissing": {
+		"description": "discussion.ErrSourceMissing failure. Translated by desk for the AI toast."
+	},
+	"chatCompactError": "整理之前的讨论失败，原文已保存：{reason}",
+	"@chatCompactError": {
+		"description": "discussion.CompactError failure. Translated by desk for the AI toast.",
+		"placeholders": {
+			"reason": {
+				"type": "String"
+			}
+		}
+	},
+	"chatSelectionInvalid": "原文选区无效",
+	"@chatSelectionInvalid": {
+		"description": "discussion.ErrSelectionInvalid failure. Translated by desk for the AI toast."
+	},
+	"chatEmptyDigest": "模型返回空摘要",
+	"@chatEmptyDigest": {
+		"description": "discussion.ErrEmptyDigest failure. Translated by desk for the AI toast."
+	},
+	"chatInputRequired": "请输入要讨论的内容",
+	"@chatInputRequired": {
+		"description": "discussion.ErrInputRequired failure. Translated by desk for the AI toast."
+	},
+	"chatNewChatRequired": "起草、改写要新开一段讨论",
+	"@chatNewChatRequired": {
+		"description": "discussion.ErrNewChatRequired failure. Translated by desk for the AI toast."
+	},
+	"chatReplyError": "讨论失败，原文已保存：{reason}",
+	"@chatReplyError": {
+		"description": "discussion.ReplyError failure. Translated by desk for the AI toast.",
+		"placeholders": {
+			"reason": {
+				"type": "String"
+			}
+		}
+	},
+	"chatSelectionBlank": "选中的只有空白",
+	"@chatSelectionBlank": {
+		"description": "discussion.ErrSelectionBlank failure. Translated by desk for the AI toast."
+	},
+	"chatEmptyReply": "模型返回空回复，原文已保存",
+	"@chatEmptyReply": {
+		"description": "discussion.ErrEmptyReply failure. Translated by desk for the AI toast."
+	},
+	"chatRetryMissing": "找不到待重试的发言",
+	"@chatRetryMissing": {
+		"description": "discussion.ErrRetryMissing failure. Translated by desk for the AI toast."
+	},
+	"chatAiConfig": "AI 配置…",
+	"chatAll": "全部讨论",
+	"chatAskChapterPace": "这一章的节奏怎么样",
+	"@chatAskChapterPace": {
+		"description": "写作页讨论输入框上方可点击的章节示例问题。"
+	},
+	"chatAskMotives": "人物的动机说得通吗",
+	"@chatAskMotives": {
+		"description": "写作页讨论输入框上方可点击的示例问题。"
+	},
+	"chatAskNext": "接下来可以怎么写",
+	"@chatAskNext": {
+		"description": "写作页讨论输入框上方可点击的示例问题。"
+	},
+	"chatAskVolumePace": "这一卷的节奏怎么样",
+	"@chatAskVolumePace": {
+		"description": "写作页讨论输入框上方可点击的卷示例问题。"
+	},
+	"chatAttachChapter": "附上本章内容",
+	"chatAttachChapterTip": "{unit, select, word {将章纲和光标前约 2000 词一并发送给 AI} other {将章纲和光标前约 2000 字一并发送给 AI}}",
+	"@chatAttachChapterTip": {
+		"placeholders": {
+			"unit": {
+				"type": "String"
+			}
+		}
+	},
+	"chatAttachVolume": "附上本卷内容",
+	"chatAttachVolumeTip": "将卷纲一并发送给 AI",
+	"chatAttachedAll": "附带全部 {count} 条设定",
+	"@chatAttachedAll": {
+		"description": "普通讨论附带全部设定时的说明。",
+		"placeholders": {
+			"count": {
+				"type": "int",
+				"example": "7"
+			}
+		}
+	},
+	"chatAttachedAt": "附带 {count} 条设定，按「{chapter}」时的样子",
+	"@chatAttachedAt": {
+		"description": "起草、改写的讨论附带设定时的说明。",
+		"placeholders": {
+			"count": {
+				"type": "int",
+				"example": "7"
+			},
+			"chapter": {
+				"type": "String",
+				"example": "第86章：档案室"
+			}
+		}
+	},
+	"chatAttachedOmitted": "{count, plural, other {回复时附带 # 条设定，因上下文上限省略 {omitted} 条}}",
+	"@chatAttachedOmitted": {
+		"description": "旧版讨论记录：附带的设定条数和因上下文上限省略的条数。",
+		"placeholders": {
+			"count": {
+				"type": "int",
+				"example": "7"
+			},
+			"omitted": {
+				"type": "int",
+				"example": "2"
+			}
+		}
+	},
+	"chatCapped": "已达到本次查阅上限，以上回答仅依据已查到的内容。",
+	"chatCatalogNote": "目录只有分类、名字和第一句；需要时 AI 会查全文。",
+	"chatContextSent": "AI 参考内容",
+	"chatCopyAll": "复制全文",
+	"chatCrowded": "设定较多，本次只附目录",
+	"chatCurrentModel": "当前模型",
+	"chatDigestNote": "摘要由 AI 写成，有误可在对话中指出。",
+	"chatDigestRounds": "以上 {count} 轮已整理成摘要",
+	"@chatDigestRounds": {
+		"description": "讨论压缩后，摘要盖住了前面几轮。",
+		"placeholders": {
+			"count": {
+				"type": "int",
+				"example": "6"
+			}
+		}
+	},
+	"chatEffort": "思考程度",
+	"chatExamples": "示例问题",
+	"chatFateAdopted": "已采纳",
+	"@chatFateAdopted": {
+		"description": "讨论里 改稿建议的修改：作者已经采纳。"
+	},
+	"chatFateAiOff": "关闭 AI 时已丢弃",
+	"chatFateBookClosed": "作品关闭时已丢弃",
+	"chatFateChanged": "正文已改动，建议已作废",
+	"chatFateGone": "已丢弃",
+	"chatFateReplaced": "已被新的建议替换",
+	"chatFateWaiting": "等你决定",
+	"chatFixedTip": "这段讨论附上的正文和设定都按这一章",
+	"chatFollows": "跟着「{chapter}」",
+	"@chatFollows": {
+		"description": "起草、改写的讨论跟着哪一章。",
+		"placeholders": {
+			"chapter": {
+				"type": "String",
+				"example": "第86章：档案室"
+			}
+		}
+	},
+	"chatFound": "找到的",
+	"@chatFound": {
+		"description": "应用讨论列表搜索结果的组标题；这里不显示条数。"
+	},
+	"chatLocate": "在正文中定位此段",
+	"chatLooking": "正在查阅",
+	"chatLookingMore": "正在查阅…",
+	"chatLoreEmpty": "设定文档暂无内容。",
+	"chatModel": "模型",
+	"chatMoreChanges": "后面还有 {count} 处变化，未列出。",
+	"@chatMoreChanges": {
+		"description": "AI 参考内容里后面还有几处设定变化没列出。",
+		"placeholders": {
+			"count": {
+				"type": "int",
+				"example": "2"
+			}
+		}
+	},
+	"chatNew": "新讨论",
+	"chatPacking": "正在压缩上下文…",
+	"chatPartLoreCount": "设定 {count} 条",
+	"@chatPartLoreCount": {
+		"description": "AI 参考内容里设定的一项，写附了几条。",
+		"placeholders": {
+			"count": {
+				"type": "int",
+				"example": "7"
+			}
+		}
+	},
+	"chatPickModel": "选择讨论模型",
+	"chatProposalMeta": "{unit, select, word {{where} · {count, plural, other {# 词}} · {state}} other {{where} · {count, plural, other {# 字}} · {state}}}",
+	"@chatProposalMeta": {
+		"description": "提议卡片的整行：位置、字数和处理状态。",
+		"placeholders": {
+			"where": {
+				"type": "String",
+				"example": "接在章末"
+			},
+			"count": {
+				"type": "int",
+				"example": "312"
+			},
+			"state": {
+				"type": "String",
+				"example": "已采纳"
+			},
+			"unit": {
+				"type": "String",
+				"example": "character"
+			}
+		}
+	},
+	"chatProposeEdit": "建议修改「{chapter}」",
+	"@chatProposeEdit": {
+		"description": "AI 在正文里提议修改的那一章。",
+		"placeholders": {
+			"chapter": {
+				"type": "String",
+				"example": "第86章：档案室"
+			}
+		}
+	},
+	"chatProposing": "正在正文中写改稿建议…",
+	"chatPull": "摘取原文",
+	"chatRecent": "最近",
+	"chatRemoveCite": "移除此段引用",
+	"chatReplying": "正在回复…",
+	"chatRetry": "重试回复",
+	"chatRetrying": "正在重新请求回复…",
+	"@chatRetrying": {
+		"description": "重新请求未收到回复的讨论时的忙碌提示。"
+	},
+	"chatRoundRequests": "这一轮共 {count} 次请求，这是最后一次。",
+	"@chatRoundRequests": {
+		"description": "一轮回复里发了几次请求。",
+		"placeholders": {
+			"count": {
+				"type": "int",
+				"example": "2"
+			}
+		}
+	},
+	"chatSearch": "搜索讨论",
+	"chatSendHint": "{hint}，{key} 发送",
+	"@chatSendHint": {
+		"description": "讨论输入框的占位字，末尾写发送的快捷键。",
+		"placeholders": {
+			"hint": {
+				"type": "String",
+				"example": "输入消息"
+			},
+			"key": {
+				"type": "String",
+				"example": "Ctrl+Enter"
+			}
+		}
+	},
+	"chatSentAbout": "本次发送约 {tokens} token",
+	"@chatSentAbout": {
+		"description": "AI 参考内容顶上：这次发送的 token 数。",
+		"placeholders": {
+			"tokens": {
+				"type": "String",
+				"example": "18.4K"
+			}
+		}
+	},
+	"chatThinking": "正在思考",
+	"chatThinkingMore": "正在思考…",
+	"chatThought": "思考过程",
+	"chatTypeMessage": "输入消息",
+	"chatTypeTopic": "输入想讨论的内容",
+	"chatUnanswered": "该消息尚未收到回复",
+	"chatUsage": "实际用量：输入 {input}；输出 {output}",
+	"@chatUsage": {
+		"description": "AI 参考内容里服务商算的实际用量。",
+		"placeholders": {
+			"input": {
+				"type": "String",
+				"example": "18.4K"
+			},
+			"output": {
+				"type": "String",
+				"example": "70"
+			}
+		}
+	},
+	"chatUsageCached": "实际用量：输入 {input}，其中缓存命中 {cached}；输出 {output}",
+	"@chatUsageCached": {
+		"description": "AI 参考内容里服务商算的实际用量，带缓存命中。",
+		"placeholders": {
+			"input": {
+				"type": "String",
+				"example": "18.4K"
+			},
+			"cached": {
+				"type": "String",
+				"example": "18.4K"
+			},
+			"output": {
+				"type": "String",
+				"example": "70"
+			}
+		}
+	},
+	"chatViewInText": "在正文中查看",
+	"chatViewLore": "查看设定",
+	"chatWhereAfter": "接在一句之后",
+	"@chatWhereAfter": {
+		"description": "提议修改卡片里接在指定句子之后的位置名。"
+	},
+	"chatWhereAll": "换掉全章",
+	"chatWhereEnd": "接在章末",
+	"chatWhereSwap": "换掉一句",
+	"dialogNotPicked": "尚未选中文字",
+	"dialogPicked": "{unit, select, word {已选 {count} 词} other {已选 {count} 字}}",
+	"@dialogPicked": {
+		"description": "摘取原文时选中了几个字。",
+		"placeholders": {
+			"count": {
+				"type": "int",
+				"example": "12"
+			},
+			"unit": {
+				"type": "String",
+				"example": "character"
+			}
+		}
+	},
+	"dialogSourceAbout": "拖选一段原文，作为已确定的设定加入正文。原文不会被修改。",
+	"dialogSourceCat": "摘取分类",
+	"dialogSourceCollapse": "收起原文",
+	"draftBusyOther": "AI 正在回复别的讨论；等它回完或取消后再{action}",
+	"@draftBusyOther": {
+		"description": "应用界面提示。",
+		"placeholders": {
+			"action": {
+				"type": "String",
+				"example": "起草"
+			}
+		}
+	},
+	"editorQuote": "引用到讨论",
+	"helpCite": "将选中的原文引用到讨论",
+	"paneTabChat": "讨论",
+	"@paneTabChat": {
+		"description": "右栏标签和修改记录里「讨论」的来源：和 AI 的讨论。"
+	},
+	"sideCollapseTalk": "收起这段对话",
+	"sideFoldedCount": "已收起 {count} 段对话",
+	"@sideFoldedCount": {
+		"description": "讨论列表底下一行，收起的讨论有几段。",
+		"placeholders": {
+			"count": {
+				"type": "int",
+				"example": "2"
+			}
+		}
+	},
+	"sideHideFolded": "不显示收起的对话",
+	"sideMoveBack": "移回列表",
+	"talkAll": "总讨论",
+	"talkContinueAbout": "AI 会参考已有的设定和正文。",
+	"talkContinueTitle": "接着聊这部作品",
+	"talkCount": "{count, plural, other {# 条发言}}",
+	"@talkCount": {
+		"description": "讨论标题右边的发言条数。",
+		"placeholders": {
+			"count": {
+				"type": "int",
+				"example": "3"
+			}
+		}
+	},
+	"talkInputHint": "输入想法，或向 AI 提问…",
+	"talkInputLabel": "讨论输入",
+	"talkLoreSuggest": "推荐去开启「{name}」功能，使用更佳",
+	"@talkLoreSuggest": {
+		"description": "设定关着时空白讨论页上的一句；名字可点，打开设置里那个扩展的页。",
+		"placeholders": {
+			"name": {
+				"type": "String",
+				"example": "设定"
+			}
+		}
+	},
+	"talkNext1": "接下来的情节怎么走",
+	"talkNext2": "哪些设定还没想清楚",
+	"talkNext3": "梳理一下人物关系",
+	"talkSend": "发送（{shortcut}）",
+	"@talkSend": {
+		"description": "发送按钮的提示，带快捷键。",
+		"placeholders": {
+			"shortcut": {
+				"type": "String",
+				"example": "Ctrl+Enter"
+			}
+		}
+	},
+	"talkStart1": "我想写一个总在下雨的城市",
+	"@talkStart1": {
+		"description": "空白讨论页的几句起头语，点了就填进输入框，由作者自己发出去。"
+	},
+	"talkStart2": "主角有个说不出口的秘密",
+	"talkStart3": "这个故事的冲突在哪",
+	"talkStartAbout": "写下初步的想法。讨论中定下的内容，AI 会当场记进右侧的设定文档；已确定的设定将作为后续讨论的依据，已放弃的不再提及。",
+	"talkStartAboutNoLore": "写下初步的想法，和 AI 一起理清。",
+	"@talkStartAboutNoLore": {
+		"description": "设定关着时空白讨论页的说明：没有设定文档可记，不提设定。"
+	},
+	"talkStartTitle": "从一个初步的想法开始",
+	"@helpGroupChat": {
+		"description": "快捷键表里「讨论」那一组的名字。"
+	},
+	"helpGroupChat": "讨论",
+	"helpSend": "发送",
+	"continueSettingsSameAsTalk": "和讨论相同",
+	"continueSettingsJobCheckAbout": "续写和检查时用",
+	"@continueSettingsJobCheckAbout": {
+		"description": "AI 设置里「续写和检查」这件事下面的说明。"
+	},
+	"continueSettingsJobCheck": "续写检查",
+	"@continueSettingsJobCheck": {
+		"description": "AI 设置里「续写和检查」这件事的名字。"
+	},
+	"helpContinue": "在光标处续写一句",
+	"modContinue": "续写",
+	"@modContinue": {
+		"description": "「功能」里一个模块的名字。"
+	},
+	"modContinueAbout": "停笔时 AI 接着写一句",
+	"@modContinueAbout": {
+		"description": "「扩展」里：这个扩展是做什么的，一句话。"
+	},
+	"settingsAutoContinue": "停笔后自动续写",
+	"settingsAutoNote": "每次停笔都会用一次 AI。",
+	"settingsWriting": "写作时",
+	"continueModelHint": "输入或选择模型",
+	"cmdContinue": "续写一句",
+	"cmdDraft": "起草本章",
+	"draftGoal": "{unit, select, word {目标词数（选填）} other {目标字数（选填）}}",
+	"draftGoalLabel": "{unit, select, word {目标词数} other {目标字数}}",
+	"draftGoalHint": "由 AI 按章纲判断",
+	"draftGoalInvalid": "{unit, select, word {目标词数须为正整数，或留空} other {目标字数须为正整数，或留空}}",
+	"draftExisting": "本章已有内容",
+	"draftExistingHow": "已有内容的处理方式",
+	"draftAppend": "接在已有内容之后",
+	"draftOverwrite": "覆盖已有内容",
+	"draftAboutCards": "AI 仅将章纲和本章的卡片扩写为正文，不添加这些之外的重大情节。",
+	"draftAboutOutline": "AI 仅将章纲扩写为正文，不添加章纲之外的重大情节。",
+	"draftAboutFlow": "起草在一段新的讨论里进行：写好的先在正文里显示为改稿建议，采纳后才写入，写入前保存历史版本；想改哪里，在讨论里接着说。",
+	"draftAbout": "{scope}{flow}",
+	"@draftAbout": {
+		"description": "起草对话框的说明：先写 AI 只扩写什么，再写起草怎么进行。中文两句直接相连，英文中间有空格。",
+		"placeholders": {
+			"scope": {
+				"type": "String"
+			},
+			"flow": {
+				"type": "String"
+			}
+		}
+	},
+	"draftUsing": "用讨论模型 {model} · {effort}；可在设置中「AI」配置里更换。",
+	"@draftUsing": {
+		"description": "起草用的模型和思考程度。",
+		"placeholders": {
+			"model": {
+				"type": "String",
+				"example": "claude-opus-5-5"
+			},
+			"effort": {
+				"type": "String",
+				"example": "Default"
+			}
+		}
+	},
+	"draftStart": "开始起草",
+	"@draftGoal": {
+		"placeholders": {
+			"unit": {
+				"type": "String"
+			}
+		}
+	},
+	"@draftGoalLabel": {
+		"placeholders": {
+			"unit": {
+				"type": "String"
+			}
+		}
+	},
+	"@draftGoalInvalid": {
+		"placeholders": {
+			"unit": {
+				"type": "String"
+			}
+		}
+	},
+	"cmdDraftNeedsOutline": "请先填写章纲",
+	"@cmdDraftNeedsOutline": {
+		"description": "「起草本章」灰着时，菜单行右边说为什么。"
+	},
+	"modDraft": "起草",
+	"@modDraft": {
+		"description": "「功能」里一个模块的名字。"
+	},
+	"modDraftAbout": "照提纲让 AI 写初稿",
+	"@modDraftAbout": {
+		"description": "「扩展」里：这个扩展是做什么的，一句话。"
+	},
+	"draftItemCards": "本章的 {count} 张卡片",
+	"@draftItemCards": {
+		"description": "起草时带上的本章卡片数，是「将带上……」列表里的一项。",
+		"placeholders": {
+			"count": {
+				"type": "int",
+				"example": "4"
+			}
+		}
+	},
+	"draftItemPrev": "上一章全文",
+	"draftItemVolume": "本卷各章章纲",
+	"draftItemBooks": "各卷卷纲",
+	"draftSends": "将带上{items}等，约 {tokens} token；AI 需要时会自己再查。",
+	"@draftSends": {
+		"description": "起草前说明会带上哪些内容、大约多少 token。",
+		"placeholders": {
+			"items": {
+				"type": "String",
+				"example": "本章的 4 张卡片、上一章全文、本卷各章章纲"
+			},
+			"tokens": {
+				"type": "String",
+				"example": "9.6K"
+			}
+		}
+	},
+	"editorStopDrop": "让 AI 停下，放弃这一处",
+	"editorDropOne": "放弃这一处建议",
+	"editorAcceptOne": "采纳这一处建议",
+	"editorDropAll": "全部放弃",
+	"editorAcceptAll": "全部采纳",
+	"editorRewriteHint": "改写要求，例如：放慢节奏，多写她的犹豫",
+	"@editorRewriteHint": {
+		"description": "改写要求输入框的占位字。"
+	},
+	"editorRewriteLabel": "改写要求",
+	"editorRewrite": "改写",
+	"editorCloseRewrite": "关闭改写",
+	"editorLooking": "AI 正在查阅…",
+	"editorSeeTalk": "查看讨论",
+	"editorWritingSuggestions": "AI 正在写改稿建议…",
+	"editorSuggestionsHere": "本章有 {count} 处改稿建议",
+	"@editorSuggestionsHere": {
+		"description": "正文上面一行：本章有几处改稿建议。",
+		"placeholders": {
+			"count": {
+				"type": "int",
+				"example": "2"
+			}
+		}
+	},
+	"editorHowReplace": "绿字是 AI 新写的，划掉的是会被换掉的原文；采纳后才写入正文",
+	"@editorHowReplace": {
+		"description": "改稿建议里有换掉原文的，悬停时的说明。"
+	},
+	"editorHowAppend": "绿字是 AI 新写的；采纳后才写入正文",
+	"@editorHowAppend": {
+		"description": "改稿建议都是接在后面的，悬停时的说明。"
+	},
+	"editorAIRewriteMore": "AI 改写…",
+	"editorProposalAccepted": "已采纳改稿建议；可撤销恢复原文，原版本已存入历史版本",
+	"@editorProposalAccepted": {
+		"description": "应用单行提示条：采纳提议成功，同时说明撤销和快照。"
+	},
+	"editorProposalVoid": "改稿建议已作废；写的时候，它要换掉的原文改动了",
+	"@editorProposalVoid": {
+		"description": "应用单行提示条：一处流式提议因作者修改原文而作废。"
+	},
+	"editorProposalsVoid": "{count, plural, other {# 处改稿建议已作废；它要换掉的原文改动了}}",
+	"@editorProposalsVoid": {
+		"description": "应用单行提示条：原文变化导致多处提议作废。",
+		"placeholders": {
+			"count": {
+				"type": "int",
+				"example": "2"
+			}
+		}
+	},
+	"commonDiscard": "放弃",
+	"dialogLeaveTitle": "还有 {count} 处改稿建议没有处理",
+	"@dialogLeaveTitle": {
+		"description": "关闭作品时还有没处理的 改稿建议。",
+		"placeholders": {
+			"count": {
+				"type": "int",
+				"example": "2"
+			}
+		}
+	},
+	"dialogLeaveAbout": "关闭后将丢弃。",
+	"dialogLeaveDiscard": "丢弃并关闭",
+	"modPropose": "改稿建议",
+	"@modPropose": {
+		"description": "「功能」里一个模块的名字。"
+	},
+	"modProposeAbout": "AI 提的修改，同意才写入",
+	"@modProposeAbout": {
+		"description": "「扩展」里：这个扩展是做什么的，一句话。"
+	},
+	"editorAIRewrite": "AI 改写",
+	"editorRewriteSel": "由 AI 改写选中内容",
+	"statusChecked": "本章检查完成，未发现不一致",
+	"statusChecking": "正在检查本章…",
+	"statusQueued": "本章等待检查",
+	"statusFailed": "检查失败：{why}",
+	"@statusFailed": {
+		"description": "正文底下说明检查失败的原因。",
+		"placeholders": {
+			"why": {
+				"type": "String",
+				"example": "无法连接模型服务"
+			}
+		}
+	},
+	"statusNever": "本章尚未检查",
+	"statusDirtyIssues": "本章有 {count} 处待处理，正文已再次修改",
+	"@statusDirtyIssues": {
+		"description": "正文底下，检查过的章节又改过了。",
+		"placeholders": {
+			"count": {
+				"type": "int",
+				"example": "2"
+			}
+		}
+	},
+	"statusPartIssues": "{unit, select, word {本章仅检查前 {part} 词，有 {count} 处待处理} other {本章仅检查前 {part} 字，有 {count} 处待处理}}",
+	"@statusPartIssues": {
+		"description": "太长的章节只检查了前面一段，part 是检查读了前多少字。",
+		"placeholders": {
+			"part": {
+				"type": "int",
+				"example": "5000"
+			},
+			"count": {
+				"type": "int",
+				"example": "2"
+			},
+			"unit": {
+				"type": "String",
+				"example": "character"
+			}
+		}
+	},
+	"statusIssues": "本章检查完成，有 {count} 处待处理",
+	"@statusIssues": {
+		"description": "正文底下，检查完成且有待处理的条目。",
+		"placeholders": {
+			"count": {
+				"type": "int",
+				"example": "2"
+			}
+		}
+	},
+	"statusEdited": "本章已修改，尚未重新检查",
+	"statusPartOK": "{unit, select, word {本章仅检查前 {part} 词，未发现不一致} other {本章仅检查前 {part} 字，未发现不一致}}",
+	"@statusPartOK": {
+		"description": "太长的章节只检查了前面一段，且没发现问题。",
+		"placeholders": {
+			"part": {
+				"type": "int",
+				"example": "5000"
+			},
+			"unit": {
+				"type": "String",
+				"example": "character"
+			}
+		}
+	},
+	"statusPartLong": "后文超出模型的上下文上限，可在设置中「AI」配置里调整",
+	"@statusPartLong": {
+		"description": "章节太长、AI 只读了前一段时，提示上的说明。"
+	},
+	"statusGoCheck": "前往「检查」页逐条查看",
+	"statusCheckNow": "立即检查",
+	"statusCheckTip": "调用一次 AI，对照设定检查本章",
+	"statusWhenTitle": "检查时机",
+	"statusWhenAfter": "写完一章后检查",
+	"statusWhenAfterAbout": "推荐，每章用一次 AI",
+	"statusWhenManual": "手动检查",
+	"statusWhenManualAbout": "平时不用 AI",
+	"statusWhenWriting": "边写边检查",
+	"statusWhenWritingAbout": "一停笔就查，最费用量",
+	"statusNotInLore": "「{title}」尚未加入设定",
+	"@statusNotInLore": {
+		"description": "待处理里检查出来的新名字。",
+		"placeholders": {
+			"title": {
+				"type": "String",
+				"example": "何主任"
+			}
+		}
+	},
+	"notesSays": "设定里写的是“{says}”",
+	"@notesSays": {
+		"description": "批注里说明设定原文的一行。",
+		"placeholders": {
+			"says": {
+				"type": "String",
+				"example": "林晚，二十八岁"
+			}
+		}
+	},
+	"notesKindInconsistent": "与设定不一致",
+	"checkMinimum": "{unit, select, word {{count, plural, other {满 # 词后可检查}}} other {{count, plural, other {满 # 字后可检查}}}}",
+	"@checkMinimum": {
+		"description": "应用现有界面的检查文案；原型没有同等的动态消息。",
+		"placeholders": {
+			"count": {
+				"type": "int",
+				"example": "3"
+			},
+			"unit": {
+				"type": "String",
+				"example": "character"
+			}
+		}
+	},
+	"checkTextChapter": "正文 · {chapter}",
+	"@checkTextChapter": {
+		"description": "应用现有界面的检查文案；原型没有同等的动态消息。",
+		"placeholders": {
+			"chapter": {
+				"type": "String",
+				"example": "chapter"
+			}
+		}
+	},
+	"checkLoreHeading": "设定 · {entry}",
+	"@checkLoreHeading": {
+		"description": "应用现有界面的检查文案；原型没有同等的动态消息。",
+		"placeholders": {
+			"entry": {
+				"type": "String",
+				"example": "entry"
+			}
+		}
+	},
+	"checkKindCount": "{kind} {count, number}",
+	"@checkKindCount": {
+		"description": "检查分类标签和该类数量。",
+		"placeholders": {
+			"kind": {
+				"type": "String",
+				"example": "全部"
+			},
+			"count": {
+				"type": "int",
+				"example": "3"
+			}
+		}
+	},
+	"checkKindAll": "全部",
+	"checkKindMismatch": "不一致",
+	"checkKindName": "名字有误",
+	"checkKindNew": "新出现",
+	"checkKindAria": "检查分类",
+	"checkMarkedNoChange": "已标为「无需修改」",
+	"checkAddedSetting": "已加入设定",
+	"checkNoChange": "无需修改",
+	"checkAddToSettings": "加入设定",
+	"checkEditSetting": "修改设定",
+	"checkEditText": "修改正文",
+	"checkMismatchAbout": "{at} ↔ 设定「{what}」",
+	"@checkMismatchAbout": {
+		"description": "检查列表一行的副标题：章节和它对上的设定。",
+		"placeholders": {
+			"at": {
+				"type": "String",
+				"example": "第一章"
+			},
+			"what": {
+				"type": "String",
+				"example": "人物 · 林晚"
+			}
+		}
+	},
+	"checkNameAbout": "{at} · 应为「{right}」",
+	"@checkNameAbout": {
+		"description": "名字有误的副标题：章节和应当写成的名字。",
+		"placeholders": {
+			"at": {
+				"type": "String",
+				"example": "第一章"
+			},
+			"right": {
+				"type": "String",
+				"example": "林晚"
+			}
+		}
+	},
+	"checkFirstSeen": "{cat} · 「{at}」起出现",
+	"@checkFirstSeen": {
+		"description": "新出现的副标题：分类和第一次出现的章。",
+		"placeholders": {
+			"cat": {
+				"type": "String",
+				"example": "地点"
+			},
+			"at": {
+				"type": "String",
+				"example": "第一章"
+			}
+		}
+	},
+	"checkFirstSeenMore": "{cat} · 「{at}」起出现，共 {count, plural, other {# 章}}",
+	"@checkFirstSeenMore": {
+		"description": "新出现的副标题，其他章也出现过。",
+		"placeholders": {
+			"cat": {
+				"type": "String",
+				"example": "地点"
+			},
+			"at": {
+				"type": "String",
+				"example": "第一章"
+			},
+			"count": {
+				"type": "int",
+				"example": "3"
+			}
+		}
+	},
+	"checkNoSettings": "设定为空，无可对照内容",
+	"checkAllDone": "各章均已检查，正文无新改动",
+	"checkOwedTitle": "{count, plural, other {# 章未检查或有改动}}",
+	"@checkOwedTitle": {
+		"description": "「检查全书」弹出框的标题：要查几章。",
+		"placeholders": {
+			"count": {
+				"type": "int",
+				"example": "3"
+			}
+		}
+	},
+	"checkOwedNote": "每章调用一次 AI，共 {count} 次。",
+	"@checkOwedNote": {
+		"description": "「检查全书」弹出框的说明：会调用几次 AI。",
+		"placeholders": {
+			"count": {
+				"type": "int",
+				"example": "3"
+			}
+		}
+	},
+	"checkStart": "开始检查",
+	"checkRunning": "正在检查「{title}」",
+	"@checkRunning": {
+		"description": "正在检查哪一章。",
+		"placeholders": {
+			"title": {
+				"type": "String",
+				"example": "第一章"
+			}
+		}
+	},
+	"checkRunningMore": "正在检查「{title}」，还有 {count, plural, other {# 章}}",
+	"@checkRunningMore": {
+		"description": "正在检查哪一章，后面还有几章。",
+		"placeholders": {
+			"title": {
+				"type": "String",
+				"example": "第一章"
+			},
+			"count": {
+				"type": "int",
+				"example": "2"
+			}
+		}
+	},
+	"checkStop": "停止",
+	"checkProgress": "已检查 {checked, plural, other {# 章}}，{failed, plural, other {# 章失败}}",
+	"@checkProgress": {
+		"description": "检查没完成时，已检查几章、几章失败。",
+		"placeholders": {
+			"checked": {
+				"type": "int",
+				"example": "12"
+			},
+			"failed": {
+				"type": "int",
+				"example": "1"
+			}
+		}
+	},
+	"checkRecheck": "重新检查",
+	"checkAllBook": "检查全书",
+	"checkCheckedUpTo": "已检查至「{title}」",
+	"@checkCheckedUpTo": {
+		"description": "检查页顶上：检查到了哪一章。",
+		"placeholders": {
+			"title": {
+				"type": "String",
+				"example": "第十五章"
+			}
+		}
+	},
+	"checkIncomplete": "检查未完成",
+	"checkFailedAt": "「{title}」检查失败：{reason}",
+	"@checkFailedAt": {
+		"description": "检查失败的那一章和原因。",
+		"placeholders": {
+			"title": {
+				"type": "String",
+				"example": "第三章"
+			},
+			"reason": {
+				"type": "String",
+				"example": "网络中断"
+			}
+		}
+	},
+	"checkRunningTitle": "正在检查…",
+	"checkRunningAbout": "检查结果将显示在左侧。",
+	"checkNoSettingsTitle": "设定为空",
+	"checkNoSettingsAbout": "请先在讨论中确定设定，才能对照检查。",
+	"checkNoneInKind": "这一类没有待处理的",
+	"checkNotYet": "尚未检查",
+	"checkNotYetAbout": "点击左上角「{button}」，或写完一章后自动检查。",
+	"@checkNotYetAbout": {
+		"description": "还没检查过时的说明，{button} 是「检查全书」。",
+		"placeholders": {
+			"button": {
+				"type": "String",
+				"example": "检查全书"
+			}
+		}
+	},
+	"checkNoneFound": "没有发现不一致",
+	"checkManualNote": "当前为「{mode}」，需要时点击「{again}」。",
+	"@checkManualNote": {
+		"description": "检查方式是手动时的说明。",
+		"placeholders": {
+			"mode": {
+				"type": "String",
+				"example": "手动检查"
+			},
+			"again": {
+				"type": "String",
+				"example": "重新检查"
+			}
+		}
+	},
+	"checkModeManual": "手动检查",
+	"checkAutoNote": "写完一章后自动检查，结果显示在此处。",
+	"checkTextPara": "正文 · {chapter} · 第 {para} 段",
+	"@checkTextPara": {
+		"description": "检查详情左上：哪一章第几段。",
+		"placeholders": {
+			"chapter": {
+				"type": "String",
+				"example": "第一章"
+			},
+			"para": {
+				"type": "int",
+				"example": "3"
+			}
+		}
+	},
+	"checkSeeSetting": "查看设定",
+	"checkCanAdd": "可加入设定 · {cat}",
+	"@checkCanAdd": {
+		"description": "检查详情右侧：这条可以加入设定，以及它的分类。",
+		"placeholders": {
+			"cat": {
+				"type": "String",
+				"example": "人物"
+			}
+		}
+	},
+	"checkAlsoNew": "其他章节中也出现",
+	"checkAlsoSimilar": "其他章节的类似情况",
+	"checkNext": "下一条",
+	"checkLater": "稍后再说",
+	"settingsCheckText": "何时检查",
+	"modCheck": "检查",
+	"@modCheck": {
+		"description": "「功能」里一个模块的名字。"
+	},
+	"modCheckAbout": "找出和设定矛盾的地方",
+	"@modCheckAbout": {
+		"description": "「扩展」里：这个扩展是做什么的，一句话。"
+	},
+	"checkAlsoOpen": "尚未处理",
+	"@checkAlsoOpen": {
+		"description": "检查页「其他章节里的类似情况」：那一处还没处理。"
+	},
+	"modUsage": "用量记录",
+	"@modUsage": {
+		"description": "「功能」里一个模块的名字。"
+	},
+	"modUsageAbout": "记下 AI 用了多少",
+	"@modUsageAbout": {
+		"description": "「扩展」里：这个扩展是做什么的，一句话。"
+	},
+	"recordsChapterText": "本章正文",
+	"@recordsChapterText": {
+		"description": "AI 记录里一次请求发了哪几部分的名字。"
+	},
+	"settingsFeatureContinue": "续写",
+	"settingsFilterByFeature": "按功能看",
+	"settingsNoRecords": "没有记录。",
+	"settingsNoUsage": "还没用过 AI。",
+	"settingsRecordActual": "实际用量：输入 {input}；输出 {output}",
+	"@settingsRecordActual": {
+		"description": "AI 记录里服务商算的实际用量，没有缓存命中时。",
+		"placeholders": {
+			"input": {
+				"type": "String",
+				"example": "7.5K"
+			},
+			"output": {
+				"type": "String",
+				"example": "1.5K"
+			}
+		}
+	},
+	"settingsRecordActualCached": "实际用量：输入 {input}，其中缓存命中 {cached}；输出 {output}",
+	"@settingsRecordActualCached": {
+		"description": "AI 记录里服务商算的实际用量，有缓存命中时。",
+		"placeholders": {
+			"input": {
+				"type": "String",
+				"example": "19.1K"
+			},
+			"cached": {
+				"type": "String",
+				"example": "18.9K"
+			},
+			"output": {
+				"type": "String",
+				"example": "52"
+			}
+		}
+	},
+	"settingsRecordCancelled": "已取消",
+	"settingsRecordChapterGone": "已删除的章节",
+	"@settingsRecordChapterGone": {
+		"description": "请求记录对应章节已经删除时的标题。"
+	},
+	"settingsRecordDone": "完成",
+	"settingsRecordFailed": "失败：{why}",
+	"@settingsRecordFailed": {
+		"description": "请求记录里失败结果的前缀；why 是底层错误原文。",
+		"placeholders": {
+			"why": {
+				"type": "String",
+				"example": "无法连接模型服务"
+			}
+		}
+	},
+	"settingsRecordNoThinking": "{model} · 不思考",
+	"@settingsRecordNoThinking": {
+		"description": "请求记录里模型名和关闭思考的状态整行。",
+		"placeholders": {
+			"model": {
+				"type": "String",
+				"example": "qwen3"
+			}
+		}
+	},
+	"settingsRecordSent": "发了：{parts}",
+	"@settingsRecordSent": {
+		"description": "AI 记录里一次请求发了哪几部分、各多大。",
+		"placeholders": {
+			"parts": {
+				"type": "String",
+				"example": "规则 1.1K · 设定 7 条 1.8K"
+			}
+		}
+	},
+	"settingsRecordsAll": "全部",
+	"settingsRecordsNote": "只记发了什么、多少字，不存原文。",
+	"settingsRecordsTitle": "AI 记录",
+	"settingsSpentRow": "{count} 次请求 · 输入 {input}，缓存命中 {cached}% · 输出 {output}",
+	"@settingsSpentRow": {
+		"description": "本作品用量表里一行：请求数、输入、缓存命中比例、输出。",
+		"placeholders": {
+			"count": {
+				"type": "int",
+				"example": "12"
+			},
+			"input": {
+				"type": "String",
+				"example": "9.6K"
+			},
+			"cached": {
+				"type": "int",
+				"example": "60"
+			},
+			"output": {
+				"type": "String",
+				"example": "1.7K"
+			}
+		}
+	},
+	"settingsUsage": "用量",
+	"settingsUsageBack": "‹ 用量",
+	"@settingsUsageBack": {
+		"description": "AI 记录页返回本作品用量的按钮，含返回箭头。"
+	},
+	"settingsViewAll": "查看全部 {count} 次",
+	"@settingsViewAll": {
+		"description": "用量下面的链接，后面写共几次请求。",
+		"placeholders": {
+			"count": {
+				"type": "int",
+				"example": "12"
+			}
+		}
+	},
+	"usageLogFailed": "用量记录没能保存：{error}",
+	"@usageLogFailed": {
+		"placeholders": {
+			"error": {
+				"type": "String"
+			}
+		}
+	},
+	"modStoryName": "故事",
+	"modAIFeaturesTitle": "功能"
+}

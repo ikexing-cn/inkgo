@@ -3,15 +3,13 @@ package desk
 import (
 	"fmt"
 
-	"writer/config"
-	"writer/locales"
 	"writer/prefs"
 )
 
 func (a *App) loadPrefs() {
 	path := a.Store.StatePath()
 	a.stateMu.Lock()
-	p := a.readPrefsLocked(path, a.extensionError)
+	p := a.readPrefsLocked(path, a.moduleError)
 	a.discussionSel, a.writingSel, a.selectionsLoaded = p.Discussion, p.WritingModel, true
 	a.stateMu.Unlock()
 	if p.Unreadable() {
@@ -41,10 +39,12 @@ func (a *App) loadPrefs() {
 }
 
 func (a *App) savePrefs() error {
-	a.extensions.SaveStates()
+	if a.modules != nil {
+		a.modules.SaveStates()
+	}
 	path := a.Store.StatePath()
 	a.stateMu.Lock()
-	old := a.readPrefsLocked(path, a.extensionError)
+	old := a.readPrefsLocked(path, a.moduleError)
 	disc, writ := old.Discussion, old.WritingModel
 	if a.selectionsLoaded {
 		disc, writ = a.discussionSel, a.writingSel
@@ -76,92 +76,5 @@ func (a *App) savePrefs() error {
 func (a *App) readPrefs(path string) prefs.Prefs {
 	a.stateMu.Lock()
 	defer a.stateMu.Unlock()
-	return a.readPrefsLocked(path, a.extensionError)
-}
-
-func (a *App) readPrefsLocked(path string, report func(error)) prefs.Prefs {
-	p := prefs.Load(path)
-	if p.Unreadable() {
-		if a.prefsRecovery == nil {
-			a.prefsRecovery = map[string]*config.Recovery{}
-		}
-		if _, exists := a.prefsRecovery[path]; !exists {
-			a.prefsRecovery[path] = p.Recovery()
-		}
-		if a.stateUnreadable == nil {
-			a.stateUnreadable = map[string]bool{}
-		}
-		if !a.stateUnreadable[path] {
-			a.stateUnreadable[path] = true
-			if report != nil {
-				report(fmt.Errorf("%s", locales.ExtFileUnreadable(path)))
-			}
-		}
-	}
-	return p
-}
-
-func (a *App) writePrefs(p prefs.Prefs, path string) error {
-	a.stateMu.Lock()
-	defer a.stateMu.Unlock()
-	return a.writePrefsLocked(p, path)
-}
-
-func (a *App) writePrefsLocked(p prefs.Prefs, path string) error {
-	if rec := a.prefsRecovery[path]; rec != nil {
-		if err := rec.Preserve(); err != nil {
-			return err
-		}
-		delete(a.prefsRecovery, path)
-	}
-	err := p.Save(path)
-	if err == nil && a.stateUnreadable != nil {
-		delete(a.stateUnreadable, path)
-	}
-	return err
-}
-
-func (a *App) loadMachineSettings(report func(error)) {
-	a.settingsMu.Lock()
-	defer a.settingsMu.Unlock()
-	a.loadMachineSettingsLocked(report)
-}
-
-func (a *App) loadMachineSettingsLocked(report func(error)) {
-	if a.settingsLoaded {
-		return
-	}
-	a.settingsLoaded = true
-	if a.settingsFile == "" {
-		a.machineSettings = config.DefaultSettings()
-		return
-	}
-	s, _, rec, err := config.LoadSettings(a.settingsFile)
-	if err != nil {
-		a.machineSettings = s
-		a.settingsRecovery = rec
-		if report != nil {
-			report(fmt.Errorf("%s", locales.ExtFileUnreadable(err.Error())))
-		}
-		return
-	}
-	a.machineSettings = s
-	a.settingsRecovery = nil
-}
-
-func (a *App) saveMachineSettings() error {
-	a.settingsMu.Lock()
-	defer a.settingsMu.Unlock()
-	return a.saveMachineSettingsLocked()
-}
-
-func (a *App) saveMachineSettingsLocked() error {
-	if a.settingsFile == "" {
-		return nil
-	}
-	err := a.machineSettings.Save(a.settingsFile, a.settingsRecovery)
-	if err == nil {
-		a.settingsRecovery = nil
-	}
-	return err
+	return a.readPrefsLocked(path, a.moduleError)
 }

@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-	"writer/ext/ai/aiapi"
+	"writer/modules/ai/backend"
 	"writer/workspace"
 )
 
@@ -38,20 +38,20 @@ func TestCachedContinuePenCapturesUsageAtEachRequest(t *testing.T) {
 			http.DefaultTransport = transport
 			defer func() { http.DefaultTransport = old }()
 			t.Setenv("INKGO_USAGE_TEST_KEY", "test")
-			backend := aiOf(a)
-			requireExtension(t, backend.SaveProvider(aiapi.Provider{ID: "usage-test", Name: "Test", BaseURL: "https://usage.example/v1", Protocol: "chat", Env: "INKGO_USAGE_TEST_KEY"}))
-			disc, _ := (extensionHost{a}).ModelSelections()
-			requireExtension(t, (extensionHost{a}).SaveModelSelections(disc, workspace.Selection{Provider: "usage-test", Model: "deepseek-flash"}))
+			backendSvc := aiOf(a)
+			requireExtension(t, backendSvc.SaveProvider(backend.Provider{ID: "usage-test", Name: "Test", BaseURL: "https://usage.example/v1", Protocol: "chat", Env: "INKGO_USAGE_TEST_KEY"}))
+			disc, _ := (deskHost{a}).ModelSelections()
+			requireExtension(t, (deskHost{a}).SaveModelSelections(disc, workspace.Selection{Provider: "usage-test", Model: "deepseek-flash"}))
 			a.setExtension("usage", initiallyOn, false)
-			continueViews[a].Invalidate()
+			predictOf(a).Invalidate()
 			tt.Frame()
 			tt.Frame()
-			cached := continueViews[a].Writer.Load()
+			cached := predictOf(a).Writer.Load()
 			if cached == nil {
-				t.Fatal(continueViews[a].Err)
+				t.Fatal(predictOf(a).Err)
 			}
 			predict := func() {
-				_, err := continueViews[a].Predict(context.Background(), chapter, "正文。")
+				_, err := predictOf(a).Predict(context.Background(), chapter, "正文。")
 				requireExtension(t, err)
 			}
 			records := func(want int) {
@@ -72,22 +72,22 @@ func TestCachedContinuePenCapturesUsageAtEachRequest(t *testing.T) {
 			a.setExtension("usage", true, false)
 			tt.Frame()
 			tt.Frame()
-			if continueViews[a].Writer.Load() != cached {
+			if predictOf(a).Writer.Load() != cached {
 				t.Fatal("pen rebuilt on usage toggle")
 			}
 			predict()
 			n++
 			records(n)
-			// Keep a request in flight while the receiver is replaced.
+			// Keep a request in flight while the receiver is turned off.
 			transport.entered, transport.release = make(chan struct{}), make(chan struct{})
 			done := make(chan error, 1)
-			go func() { _, err := continueViews[a].Predict(context.Background(), chapter, "正文。"); done <- err }()
+			go func() { _, err := predictOf(a).Predict(context.Background(), chapter, "正文。"); done <- err }()
 			<-transport.entered
 			a.setExtension("usage", false, false)
-			a.setExtension("usage", true, false)
 			close(transport.release)
 			requireExtension(t, <-done)
 			records(n)
+			a.setExtension("usage", true, false)
 			transport.entered = nil
 			predict()
 			records(n + 1)

@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"writer/ext/ai/aiapi"
-	"writer/model"
+	"writer/modules"
+	"writer/modules/ai/model"
 )
 
 // Each way into a dialog from the prose gives the keyboard back to the
@@ -44,7 +44,7 @@ func TestDialogsGiveTheKeyboardBack(t *testing.T) {
 			click("打开设置")()
 		}, escape},
 		{"提示里的打开设置", func() {
-			a.SetError(&aiapi.SetupError{Err: errors.New("尚未选择讨论模型")})
+			a.SetError(&modules.SetupError{Err: errors.New("尚未选择讨论模型")})
 			tt.Frame()
 			click("打开设置")()
 		}, escape},

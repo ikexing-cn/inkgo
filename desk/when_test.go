@@ -5,9 +5,9 @@ import "writer/workspace"
 import (
 	"testing"
 	"time"
-	"writer/ext/backup"
+	"writer/modules/backup"
 
-	"writer/ext/backup/archive"
+	"writer/modules/backup/archive"
 )
 
 // The talks and the backups say their day as kit.DayOf does.

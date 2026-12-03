@@ -1,40 +1,49 @@
 package desk
 
 import (
-	"writer/ext"
-	"writer/ext/context/contextapi"
 	"writer/workspace"
 )
 
 func (a *App) outlineValue(id string) (string, bool) {
-	if a.extensions == nil {
+	if a.modules == nil {
 		return "", false
 	}
-	service, ok := ext.Lookup(a.extensions, contextapi.Service)
-	if !ok {
+	st := a.modules.Story()
+	if st == nil {
 		return "", false
 	}
 	var text string
 	var present bool
-	err := ext.Guard(a.extensions, "context", "context.outline", func() { text, present = service.Outline(id) })
+	err := a.modules.Guard("story", "story.outline", func() { text, present = st.Outline(id) })
 	return text, err == nil && present
 }
 
 func (a *App) chapterOutline(id string) string { text, _ := a.outlineValue(id); return text }
 
-func (a *App) hasOutlines() bool { a.syncExtensions(); return a.extViews.outlines }
+func (a *App) hasOutlines() bool {
+	if a.modules == nil {
+		return false
+	}
+	st := a.modules.Story()
+	if st == nil {
+		return false
+	}
+	var has bool
+	err := a.modules.Guard("story", "story.has_outlines", func() { has = st.HasOutlines() })
+	return err == nil && has
+}
 
 func (a *App) entryValues() ([]workspace.Entry, bool) {
-	if a.extensions == nil {
+	if a.modules == nil {
 		return nil, false
 	}
-	service, ok := ext.Lookup(a.extensions, contextapi.Service)
-	if !ok {
+	st := a.modules.Story()
+	if st == nil {
 		return nil, false
 	}
 	var entries []workspace.Entry
 	var present bool
-	err := ext.Guard(a.extensions, "context", "context.entries", func() { entries, present = service.Entries() })
+	err := a.modules.Guard("story", "story.entries", func() { entries, present = st.Entries() })
 	return entries, err == nil && present
 }
 

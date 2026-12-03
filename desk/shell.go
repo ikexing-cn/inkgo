@@ -5,7 +5,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"writer/desk/kit"
-	"writer/ext/hostapi"
 	"writer/locales"
 	"writer/shelf"
 )
@@ -57,7 +56,7 @@ func (a *App) View(c *ui.Context) {
 		a.localeShown = revision
 		a.titled = ""
 	}
-	a.extensionFrame(c)
+	a.moduleFrame(c)
 	defer func() {
 		if a.MenuChanged != nil {
 			a.MenuChanged(a.SystemMenu())
@@ -70,7 +69,7 @@ func (a *App) View(c *ui.Context) {
 	if returned {
 		a.write.checked = time.Time{}
 	}
-	a.windowActivity(hostapi.WindowActivity{Active: active, Returned: returned})
+	a.moduleWindowActivity(active, returned)
 	if !a.menu.Seen {
 		a.menu = kit.MenuState{} // what it belonged to is no longer shown
 	}
@@ -83,7 +82,7 @@ func (a *App) View(c *ui.Context) {
 	c.SetTheme(a.pal.Theme)
 	a.page = a.pageShown()
 	if a.Store != nil {
-		a.extensionTicks(c)
+		a.moduleTicks(c)
 	}
 	a.turnPage()
 	a.barAct(c)
@@ -113,8 +112,17 @@ func (a *App) View(c *ui.Context) {
 	a.createDialog(c)
 	a.renameDialog(c)
 	if a.Store != nil {
+		if a.find.Sure {
+			a.confirmBookReplace(c)
+		}
+		if a.trash.TrashOpen {
+			a.trashView(c)
+		}
+		if a.export.Open {
+			a.exportView(c)
+		}
 	}
-	a.extensionOverlays(c)
+	a.moduleOverlays(c)
 	a.toasts(c) // over every dialog
 	// A key or menu may have changed the scale during this build.
 	c.SetZoom(a.Zoom())
@@ -267,5 +275,3 @@ func (a *App) nameWindow() {
 		a.titled = t
 	}
 }
-
-func (a *App) treeShown() bool { return a.pages[a.page].sidebar == nil }

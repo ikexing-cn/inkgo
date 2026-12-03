@@ -2,14 +2,6 @@ package desk
 
 import "writer/config"
 
-// Zoom is the content scale chosen on this machine; zero means actual size.
-func (a *App) Zoom() float32 {
-	if a.machineSettings.Zoom == 0 {
-		return 1
-	}
-	return a.machineSettings.Zoom
-}
-
 // zoomNext is the next step in dir, or zero at the end or beyond the screen.
 func (a *App) zoomNext(dir int) float32 {
 	steps := config.ZoomSteps()

@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"math"
 	"strings"
-	"writer/ext"
-	"writer/ext/hostapi"
 
 	"github.com/egoist/mygo/ui"
 	"writer/desk/kit"
@@ -116,9 +114,6 @@ func (a *App) titleBar(c *ui.Context) {
 // fileMenu lists the title bar's 文件.
 func (a *App) fileMenu(m *kit.Menu, later func(func()) func()) {
 	for _, row := range a.fileCommands() {
-		if row.id == "categories" {
-			continue
-		}
 		if row.cmd == nil {
 			m.Separator()
 		} else {
@@ -181,7 +176,7 @@ func (a *App) pageSwitchWidth(c *ui.Context) float32 {
 
 func (a *App) hasPane() bool {
 	p := a.pages[a.page]
-	return a.Store != nil && !a.focused() && p.hasPane != nil && p.hasPane() && ((a.page != pageTalk && a.page != pagePlan) || len(ext.Items(a.extensions, hostapi.BesideItems)) > 0)
+	return a.Store != nil && !a.focused() && p.hasPane != nil && p.hasPane() && ((a.page != pageTalk && a.page != pagePlan) || (deskHost{a}).HasBeside())
 }
 
 func (a *App) paneOpen() bool {
@@ -216,8 +211,10 @@ func (a *App) editMenu(m *kit.Menu, later func(func()) func()) {
 
 }
 
-var viewCommandRows = []namedCommand{{id: "side", cmd: cmdSide}, {id: "pane", cmd: cmdPane}, {id: "focus"},
-	{id: "view-zoom-separator"}, {id: "zoom-label"}, {id: "zoom-in", cmd: cmdZoomIn}, {id: "zoom-out", cmd: cmdZoomOut}, {id: "zoom-reset", cmd: cmdZoomReset}, {id: "view-look-separator"}, {id: "look-label"}}
+func viewCommandRows() []*ownedCommand {
+	return []*ownedCommand{{id: "side", cmd: cmdSide}, {id: "pane", cmd: cmdPane}, {id: "focus", cmd: cmdFocus},
+		{id: "view-zoom-separator"}, {id: "zoom-label"}, {id: "zoom-in", cmd: cmdZoomIn}, {id: "zoom-out", cmd: cmdZoomOut}, {id: "zoom-reset", cmd: cmdZoomReset}, {id: "view-look-separator"}, {id: "look-label"}}
+}
 
 // viewMenu lists the title bar's 视图.
 func (a *App) viewMenu(m *kit.Menu, later func(func()) func()) {
@@ -229,7 +226,6 @@ func (a *App) viewMenu(m *kit.Menu, later func(func()) func()) {
 			m.Head(locales.ViewZoom(int(math.Round(float64(a.Zoom()) * 100))))
 		case "look-label":
 			m.Draw(a.themeChoice)
-		case "focus":
 		default:
 			a.barItem(m, later, row.cmd)
 		}

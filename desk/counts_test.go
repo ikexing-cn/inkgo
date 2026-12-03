@@ -8,8 +8,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"writer/desk/kit"
-	"writer/ext/goal"
 	"writer/internal/testshot"
+	"writer/modules/extras"
 	"writer/workspace"
 )
 
@@ -116,7 +116,7 @@ func TestCountsMoveAsTyped(t *testing.T) {
 
 func TestCountsWaitForTheBook(t *testing.T) {
 	a, _, _ := writingFixture(t, "一二三")
-	goalOf(a).Counter = goal.Counter{Day: "2026-10-09", DayStart: 3, Days: map[string]int{"2026-10-08": 2}}
+	goalOf(a).Counter = extras.Counter{Day: "2026-10-09", DayStart: 3, Days: map[string]int{"2026-10-08": 2}}
 	setChapterCounts(a, nil)
 	before := goalOf(a).Counter
 	now := time.Date(2026, 10, 10, 9, 0, 0, 0, time.Local)

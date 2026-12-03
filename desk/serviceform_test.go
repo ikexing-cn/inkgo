@@ -8,16 +8,16 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"writer/ext/ai/aiapi"
+	"writer/modules/ai/backend"
 	"writer/workspace"
 )
 
 type waitingCatalog struct {
-	aiapi.Backend
+	backend.Backend
 	ready chan struct{}
 }
 
-func (s waitingCatalog) Catalog(string) (aiapi.Catalog, error) { return s, nil }
+func (s waitingCatalog) Catalog(string) (backend.Catalog, error) { return s, nil }
 
 func (s waitingCatalog) ListModels(ctx context.Context) ([]string, error) {
 	select {
@@ -36,8 +36,7 @@ func TestCatalogBelongsToItsServiceForm(t *testing.T) {
 			a, _, _ := fixture(t)
 			ready := make(chan struct{}, 1)
 			t.Cleanup(func() { close(ready) })
-			a.ai = waitingCatalog{a.ai, ready}
-			aiViewOf(a).SetBackend(a.ai)
+			aiViewOf(a).SetBackend(waitingCatalog{aiViewOf(a).Backend(), ready})
 			aiViewOf(a).ChooseProvider("deepseek")
 			aiViewOf(a).ServiceForm.Edit = "deepseek"
 			start := true

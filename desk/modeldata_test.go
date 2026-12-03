@@ -3,12 +3,14 @@ package desk
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
-	aimod "writer/ext/ai"
+	aimod "writer/modules/ai"
+	"writer/modules/ai/backend"
 )
 
 type fakeModelUpdater struct {
@@ -38,9 +40,12 @@ func (f *fakeModelUpdater) SetEnabled(on bool) { f.enabled = on }
 func (*fakeModelUpdater) OnChange(func())      {}
 func (*fakeModelUpdater) Close()               {}
 func TestAIModelData(t *testing.T) {
-	a, tt, _ := fixture(t)
 	f := &fakeModelUpdater{enabled: true}
-	aiViewOf(a).SetModelUpdater(f)
+	cfg := filepath.Join(t.TempDir(), "ai.json")
+	aiMod := aimod.New(aimod.Options{ConfigFile: cfg, Factory: func() backend.Backend { return backend.New(cfg) }, Updates: f})
+	a := newTestApp(backend.New(cfg), aiMod)
+	defer a.Close()
+	tt := stillTester(a.View, 1266, 780)
 	a.openPrefs("AI")
 	tt.Frame()
 	for _, s := range []string{"模型资料", "后台自动同步", "还没同步过，用的是软件自带的资料", "立即同步"} {
@@ -56,10 +61,8 @@ func TestAIModelData(t *testing.T) {
 	tt.Frame()
 
 	shot(t, tt, "model-data")
-	for _, setting := range a.extensions.Ledger("ai").Settings {
-		if setting.ID == "ai.models-auto" && setting.Read().(bool) {
-			t.Fatal("switch not persisted")
-		}
+	if aiMod.Settings().ModelsAuto {
+		t.Fatal("switch not persisted")
 	}
 	if f.enabled {
 		t.Fatal("switch not applied")

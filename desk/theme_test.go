@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"writer/ai"
-	"writer/writing"
+	"writer/modules/ai/backend"
+	"writer/modules/ai/writing"
 )
 
 // TestCopySaysWhereTheModelsAre holds the copy to DESIGN.md: what sends the
@@ -16,7 +16,7 @@ import (
 // when no model writes is the same here.
 func TestCopySaysWhereTheModelsAre(t *testing.T) {
 	var files []string
-	for _, dir := range []string{".", "../ai", "../model", "../writing", "../discussion"} {
+	for _, dir := range []string{".", "../modules/ai", "../modules/ai/backend", "../modules/ai/model", "../modules/ai/draft", "../modules/ai/engine", "../modules/ai/talk"} {
 		got, _ := filepath.Glob(filepath.Join(dir, "*.go"))
 		files = append(files, got...)
 	}
@@ -37,7 +37,7 @@ func TestCopySaysWhereTheModelsAre(t *testing.T) {
 			}
 		}
 	}
-	if got := testApp(ai.New("")).errText(writing.ErrNoModel); got != "请在设置中「AI」配置里选择续写和检查模型" {
+	if got := testApp(backend.New("")).errText(writing.ErrNoModel); got != "请在设置中「AI」配置里选择续写和检查模型" {
 		t.Errorf("ErrNoModel says %q, not the prototype's line", got)
 	}
 }

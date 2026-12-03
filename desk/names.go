@@ -5,42 +5,43 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"writer/editor"
-	"writer/ext"
-	"writer/ext/hostapi"
+	"writer/modules"
 )
 
-// nameFeed retains the point's borrowed results and aggregates only new revisions.
+// nameFeed retains module name results and aggregates only new revisions.
 type nameFeed struct {
 	changes uint64
-	inputs  []hostapi.Names
-	value   hostapi.Names
+	inputs  []modules.Names
+	value   modules.Names
 	builds  int
 }
 
-func (a *App) nameValues() hostapi.Names {
-	a.syncExtensions()
+func (a *App) nameValues() modules.Names {
+	a.syncModules()
 	c := &a.write.names
-	dirty := c.builds == 0 || c.changes != a.extViews.changes
+	dirty := c.builds == 0 || c.changes != a.modViews.changes
 	if dirty {
-		c.inputs = make([]hostapi.Names, len(a.extViews.names))
-		c.changes = a.extViews.changes
+		c.inputs = make([]modules.Names, len(a.modViews.completions))
+		c.changes = a.modViews.changes
 	}
-	for i, item := range a.extViews.names {
-		v, _ := ext.Call(a.extensions, ext.HookOf(ext.CallPoint[hostapi.NameProvider, struct{}, hostapi.Names]{Point: hostapi.NameHighlights}, item.ID), struct{}{}, item.Value)
-		dirty = dirty || c.inputs[i].Revision != v.Revision
-		c.inputs[i] = v
+	for i, item := range a.modViews.completions {
+		var v modules.Names
+		if a.modules.Guard(item.owner, "completions", func() { v = item.fn() }) == nil {
+			dirty = dirty || c.inputs[i].Revision != v.Revision
+			c.inputs[i] = v
+		}
 	}
 	if !dirty {
 		return c.value
 	}
-	var out hostapi.Names
-	for i, item := range a.extViews.names {
+	var out modules.Names
+	for i, item := range a.modViews.completions {
 		v := c.inputs[i]
 		out.Entities = append(out.Entities, v.Entities...)
 		out.Links = append(out.Links, v.Links...)
 		if v.Open != nil {
-			owner, id, open := item.Owner, item.ID, v.Open
-			out.Open = func(entry string) { _ = ext.Guard(a.extensions, owner, id, func() { open(entry) }) }
+			owner, open := item.owner, v.Open
+			out.Open = func(entry string) { _ = a.modules.Guard(owner, "completions.open", func() { open(entry) }) }
 		}
 	}
 	c.builds++
